@@ -161,7 +161,10 @@ def test_it_is_dispatched_before_the_system_users_are_let_through():
 def test_on_loopback_it_reaches_the_resolver_and_its_host_ports_only():
     out = _chain(_rendered(), "output")
     mine = [l for l in out if l.startswith(f"meta skuid {TESTVM_UID} ")]
-    assert mine[:5] == [
+    assert mine[:6] == [
+        # the forwarded SSH port's replies to its owner (a VM check caught
+        # these refused: the owner's connection hung)
+        f"meta skuid {TESTVM_UID} ct state established,related accept",
         f"meta skuid {TESTVM_UID} ip daddr 127.0.0.1 udp dport {nft.DNSFILTER_DNS_PORT} accept",
         f"meta skuid {TESTVM_UID} ip daddr 127.0.0.1 tcp dport {nft.DNSFILTER_DNS_PORT} accept",
         f"meta skuid {TESTVM_UID} ip daddr 127.0.0.1 tcp dport @testvm_host accept",
@@ -169,7 +172,7 @@ def test_on_loopback_it_reaches_the_resolver_and_its_host_ports_only():
         f"meta skuid {TESTVM_UID} ip daddr 127.0.0.0/8 reject",
     ]
     # ...all ahead of the general loopback accept
-    assert out.index(mine[4]) < out.index('oif "lo" accept')
+    assert out.index(mine[5]) < out.index('oif "lo" accept')
 
 
 def test_a_sessions_ssh_port_is_its_owners_alone():
@@ -272,6 +275,9 @@ def test_passt_runs_as_the_service_user_on_the_handed_socket():
     # loopback, which the firewall narrows
     assert opt("--gateway") == opt("--map-host-loopback") == "10.0.2.2"
     assert opt("--dns-forward") == opt("--dns") == "10.0.2.3"
+    # without this, passt finds only 127.0.0.1 in resolv.conf, skips it,
+    # and the guest's 10.0.2.3 answers nothing
+    assert opt("--dns-host") == "127.0.0.1"
 
 
 class FakeProc:

@@ -393,7 +393,10 @@ def render(policy: Policy, *, dns_uid: int, mitm_uid: int | None = None,
     # as a host port.
     # passt is also told not to map the guest's gateway to the host
     # (testvm.py); this holds if it ever did.
+    # Its replies on a connection already let in come first: its own
+    # SSH port's answers to the developer go out on loopback too.
     testvm_loopback = (
+        f"        meta skuid {testvm_uid} ct state established,related accept\n"
         f"        meta skuid {testvm_uid} ip daddr 127.0.0.1 udp dport {DNSFILTER_DNS_PORT} accept\n"
         f"        meta skuid {testvm_uid} ip daddr 127.0.0.1 tcp dport {DNSFILTER_DNS_PORT} accept\n"
         f"        meta skuid {testvm_uid} ip daddr 127.0.0.1 tcp dport @testvm_host accept\n"

@@ -1071,7 +1071,8 @@ def desktop_scripts(st: Stage, vm: Machine, tree: Path, gl: bool, sh) -> None:
 # come out even. A suite not listed counts as a minute.
 SUITE_SECONDS = {"10-core": 12, "20-enforcement": 32, "30-apps": 61, "40-guest": 9,
                  "50-inspect": 16, "60-persistence": 77, "70-categories": 22,
-                 "80-hardening": 51, "85-services": 30, "90-developer": 93}
+                 "80-hardening": 51, "85-services": 30, "90-developer": 93,
+                 "91-test-vms": 32}
 
 # Waits that only make a failing check slower, cut short in the fast run.
 # --full leaves them as they are. Each one is listed in the report.

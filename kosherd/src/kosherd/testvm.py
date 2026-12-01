@@ -147,7 +147,8 @@ def _alive(session: Session, svc_uid: int | None) -> bool:
         return False
     uids = next((line.split()[1:] for line in status.splitlines()
                  if line.startswith("Uid:")), [])
-    return comm == "passt" and str(svc_uid) in uids
+    # Fedora's /usr/bin/passt runs passt.avx2 where the processor has it.
+    return comm.startswith("passt") and str(svc_uid) in uids
 
 
 # -- ports ---------------------------------------------------------------------
@@ -233,7 +234,9 @@ def passt_argv(session: Session, fd: int) -> list[str]:
         "--address", GUEST_ADDRESS, "--netmask", str(GUEST_PREFIX),
         "--gateway", GATEWAY,
         "--map-host-loopback", GATEWAY,
-        "--dns-forward", GUEST_DNS, "--dns", GUEST_DNS,
+        # passt skips a loopback resolver in resolv.conf, which is all
+        # KosherOS has; the firewall sends this one to the family DNS.
+        "--dns-forward", GUEST_DNS, "--dns", GUEST_DNS, "--dns-host", "127.0.0.1",
         "--tcp-ports", f"127.0.0.1/{session.ssh_port}:{GUEST_SSH_PORT}",
         "--udp-ports", "none",
     ]

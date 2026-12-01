@@ -236,6 +236,7 @@ def test_listeners_are_read_with_their_owners(tmp_path):
     (2222, [nft.DNSFILTER_DNS_PORT], {}, "KosherOS's own"),
     (2222, [nft.MITM_PORT_BASE + 3], {}, "KosherOS's own"),
     (2222, [7101], {}, "KosherOS's own"),          # a devenv proxy port
+    (2222, [8385], {}, "KosherOS's own"),          # an account's Syncthing page
     (2222, [5078], {5078: {1001}}, "another account"),
     (2222, [5078], {5078: {0}}, "another account"),
 ])
@@ -391,6 +392,32 @@ def test_turning_it_off_ends_the_accounts_sessions(manager):
     # the kept one is back in the freshly loaded sets
     assert ["nft", "add", "element", "inet", "kosher", "testvm_fwd", "{", "2222", ".",
             "1002", "}"] in manager["nft"]
+
+
+def test_a_running_network_with_no_record_is_ended(manager):
+    stopped = []
+    real_run = manager["run"]
+
+    def run(argv, **kw):
+        if argv[:2] == ["systemctl", "list-units"]:
+            return subprocess.CompletedProcess(
+                argv, 0, "kosher-testvm-lost.scope loaded active running x\n"
+                         "kosher-testvm-k.scope loaded active running y\n", "")
+        if argv[:2] == ["systemctl", "stop"]:
+            stopped.append(argv[2])
+        return real_run(argv, **kw)
+
+    manager["alive"].add(11)
+    testvm.save([testvm.Session(id="k", uid=1002, ssh_port=2222, pid=11)])
+    testvm.apply(_policy(_dev()), run=run)
+    assert stopped == ["kosher-testvm-lost.scope"]
+
+
+def test_the_record_outlives_a_restart_of_kosherd():
+    # kosherd's RuntimeDirectory (/run/kosherd) is emptied when it stops
+    service = (ROOT / "os-image/files/usr/lib/systemd/system/kosherd.service").read_text()
+    assert "RuntimeDirectory=kosherd" in service
+    assert not str(testvm.STATE).startswith("/run/kosherd/")
 
 
 def test_only_the_owner_or_root_stops_one(manager):

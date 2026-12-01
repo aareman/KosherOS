@@ -80,7 +80,7 @@ check_contains "its DNS, even aimed elsewhere, is the family resolver's" "0.0.0.
     runuser -u kosher-testvm -- dig +time=5 +short @8.8.8.8 pornhub.com
 
 section "The session is its account's"
-guest sleep 6 >/dev/null 2>&1 &
+guest sleep 15 >/dev/null 2>&1 &
 g=$!
 for _ in $(seq 50); do
     nft list set inet kosher testvm_fwd 2>/dev/null | grep -q "$ssh_port . $dev_uid" && break
@@ -96,20 +96,28 @@ check "another account does not" 1 \
 check_contains "a KosherOS service is never a host port" "KosherOS's own" \
     timeout 20 kosherctl test-vm run --for-uid "$dev_uid" --ssh-port 2460 --host-port 8888 \
         -- python3 "$here/fake_guest.py" '{netfd}' sleep 0
+# kosherd restarting (an update, a deploy) leaves the session running,
+# still its owner's and still known to kosherd.
+systemctl restart kosherd
+for _ in $(seq 50); do busctl status org.kosherlinux.Daemon1 >/dev/null 2>&1 && break; sleep 0.2; done
+kosherctl get-policy >/dev/null 2>&1
+check "a restart of kosherd leaves it running" 0 pgrep -x 'passt|passt.avx2'
+check "and still closed to another account" 1 \
+    runuser -u "$other" -- timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$ssh_port"
 kctl test-vms "$dev_uid" off >/dev/null
 sleep 1
 check "turning it off ends the running session" 1 pgrep -x 'passt|passt.avx2'
 wait "$g" 2>/dev/null
 check "and takes its port out of the owner's set" 1 \
     sh -c "nft list set inet kosher testvm_fwd | grep -q '$ssh_port . $dev_uid'"
-check_contains "nothing is left running" '"sessions": \[\]' cat /run/kosherd/testvm.json
+check_contains "nothing is left running" '"sessions": \[\]' cat /run/kosher-testvm/sessions.json
 
 section "A session ends with its guest"
 kctl test-vms "$dev_uid" on >/dev/null
 guest sleep 0.2 >/dev/null 2>&1
 sleep 1
 check "passt is gone when the guest closes the socket" 1 pgrep -x 'passt|passt.avx2'
-check_contains "and the session with it" '"sessions": \[\]' cat /run/kosherd/testvm.json
+check_contains "and the session with it" '"sessions": \[\]' cat /run/kosher-testvm/sessions.json
 
 kctl test-vms "$dev_uid" off >/dev/null
 [ "$had_tools" = True ] || kctl developer-tools "$dev_uid" off >/dev/null

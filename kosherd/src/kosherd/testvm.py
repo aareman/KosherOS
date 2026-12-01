@@ -51,12 +51,15 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from . import devenvproxy, nft
+from . import syncthing as st
 
 log = logging.getLogger(__name__)
 
 SERVICE_USER = "kosher-testvm"
 PASST = "/usr/bin/passt"
-STATE = Path("/run/kosherd/testvm.json")
+# Not in kosherd's RuntimeDirectory, which systemd empties whenever kosherd
+# stops: the sessions outlive a restart of the daemon, so their record must.
+STATE = Path("/run/kosher-testvm/sessions.json")
 UNIT_PREFIX = "kosher-testvm-"
 MAX_PER_ACCOUNT = 8
 MAX_SECONDS = 24 * 3600
@@ -76,8 +79,11 @@ RESERVED_PORTS = frozenset({
     53, nft.MITM_PORT, nft.BUILDER_PORT, nft.SEARCH_PORT, nft.SEARCH_BACKEND_PORT,
     nft.OPEN_DNS_PORT, nft.DNSFILTER_DNS_PORT, nft.CHANNEL_SEARCH_PORT,
 })
-# One proxy listener per filtered account, from MITM_PORT_BASE up.
-RESERVED_RANGES = ((nft.MITM_PORT_BASE, nft.MITM_PORT_BASE + 4096),)
+# One proxy listener per filtered account, from MITM_PORT_BASE up; each
+# account's Syncthing page and listening port.
+RESERVED_RANGES = ((nft.MITM_PORT_BASE, nft.MITM_PORT_BASE + 4096),
+                   (st.GUI_PORT_BASE, st.GUI_PORT_BASE + st.PORT_SLOTS),
+                   (st.LISTEN_PORT_BASE, st.LISTEN_PORT_BASE + st.PORT_SLOTS))
 
 _lock = threading.RLock()
 
@@ -362,13 +368,28 @@ def stop(uid: int, session_id: str, run=subprocess.run) -> None:
         save([s for s in sessions if s.id != session_id])
 
 
+def _orphans(sessions: list[Session], run=subprocess.run) -> list[str]:
+    """Running test machine networks with no record here: their record was
+    lost (a hand-deleted file), so nobody could end them or guard their
+    port."""
+    res = run(["systemctl", "list-units", "--type=scope", "--plain", "--no-legend",
+               f"{UNIT_PREFIX}*"], capture_output=True, text=True)
+    known = {s.unit for s in sessions}
+    units = [line.split()[0] for line in (res.stdout or "").splitlines() if line.strip()]
+    return [u for u in units if u.startswith(UNIT_PREFIX) and u not in known]
+
+
 def apply(policy, run=subprocess.run) -> None:
     """After every ruleset load: end the sessions of accounts no longer
     allowed them (the switch turned off, developer tools off, the account
-    gone) and put the rest back in the freshly emptied sets."""
+    gone) and any running with no record, and put the rest back in the
+    freshly emptied sets."""
     allowed = {u.uid for u in policy.test_vm_accounts()}
     with _lock:
         sessions = prune(run=run)
+        for unit in _orphans(sessions, run=run):
+            log.warning("test machines: ending %s, which has no record", unit)
+            run(["systemctl", "stop", unit], capture_output=True, text=True)
         keep = []
         for s in sessions:
             if s.uid in allowed:

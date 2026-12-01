@@ -19,10 +19,13 @@ polkit.addRule(function(action, subject) {
     }
     // Reads of one's own settings, one's own desktop choice and the app
     // store are free for every account — an explicit answer, so the prompt
-    // below never catches them.
+    // below never catches them. So is starting one's own test machine's
+    // network: kosherd refuses it unless an administrator turned it on
+    // for the account (#307).
     if (action.id === "org.kosherlinux.use-store" ||
         action.id === "org.kosherlinux.read-own-settings" ||
-        action.id === "org.kosherlinux.set-own-desktop") {
+        action.id === "org.kosherlinux.set-own-desktop" ||
+        action.id === "org.kosherlinux.use-test-vms") {
         return polkit.Result.YES;
     }
     return polkit.Result.AUTH_ADMIN_KEEP;

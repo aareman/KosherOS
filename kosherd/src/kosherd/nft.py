@@ -181,6 +181,16 @@ SSH_PORT = 22
 SSH_PORTS_REFUSED = (53, 80, 443)
 TAILNET_RANGES4 = ("100.64.0.0/10",)
 TAILNET_RANGES6 = ("fd7a:115c:a1e0::/48",)
+# A KosherOS test machine's network (#307, testvm.py). Its traffic leaves
+# through passt running as the kosher-testvm system user, never as the
+# developer who started it, so none of the developer's own rules apply —
+# least of all the proxy, whose inspection the guest's own filter is
+# being tested against. What it gets instead is the dnsfilter resolver
+# (family DNS) and the web, mail and the git hosts' SSH at the addresses
+# that resolver handed out: no typed addresses, no home network, no
+# tailnet, no loopback service but the resolver. Its forwarded SSH port
+# on loopback belongs to the developer who started it (@testvm_fwd).
+TEST_VM_TCP_PORTS = (80, 443)
 
 
 def ssh_entry(entry: str) -> tuple[str, int]:
@@ -293,7 +303,8 @@ def render(policy: Policy, *, dns_uid: int, mitm_uid: int | None = None,
            channel_search_uid: int | None = None,
            subids: dict[int, list[tuple[int, int]]] | None = None,
            doh_block4: tuple[str, ...] = DEFAULT_DOH_BLOCK4,
-           syncthing: dict | None = None) -> str:
+           syncthing: dict | None = None,
+           testvm_uid: int | None = None) -> str:
     """Return a complete `nft -f`-loadable ruleset for this policy.
 
     dns_uid: UID dnsmasq runs as — exempt from the port-53 redirect so its
@@ -312,6 +323,11 @@ def render(policy: Policy, *, dns_uid: int, mitm_uid: int | None = None,
     syncthing: each account's Syncthing ports ({"gui": {uid: port},
     "listen": {uid: port}}, syncthing.nft_inputs): the GUI is closed to
     other accounts, and the listening port is what the LAN may reach.
+    testvm_uid: the kosher-testvm system user (#307). A test machine's
+    network runs as it; see TEST_VM_TCP_PORTS. Its sessions' forwarded
+    ports are not in the ruleset: kosherd adds them to @testvm_ports and
+    @testvm_fwd as each session starts (testvm.py), and again after every
+    load.
     """
     subids = subids or {}
     syncthing = syncthing or {}
@@ -363,6 +379,41 @@ def render(policy: Policy, *, dns_uid: int, mitm_uid: int | None = None,
         f"        meta skgid {build_gid} ip daddr 127.0.0.0/8 reject\n"
         f"        meta skgid {build_gid} ip6 daddr ::1 reject\n"
         if build_gid is not None else "")
+    # A test machine's DNS goes to the dnsfilter resolver, which feeds
+    # @dns4/@dns6 — the only addresses it may then connect to. Ahead of the
+    # loopback returns, like dnsfilter_dns below: passt asks whatever
+    # resolv.conf names, which is 127.0.0.1.
+    testvm_dns = "".join(
+        f"        meta skuid {testvm_uid} {proto} dport 53 redirect to :{DNSFILTER_DNS_PORT}\n"
+        for proto in ("udp", "tcp")) if testvm_uid is not None else ""
+    # On loopback it reaches that resolver and the host ports its sessions
+    # were started with (@testvm_host: the pr-test registry, which the
+    # guest knows as 10.0.2.2), and nothing else: not the proxies, the
+    # search backend or the plain resolver, which testvm.py never accepts
+    # as a host port.
+    # passt is also told not to map the guest's gateway to the host
+    # (testvm.py); this holds if it ever did.
+    testvm_loopback = (
+        f"        meta skuid {testvm_uid} ip daddr 127.0.0.1 udp dport {DNSFILTER_DNS_PORT} accept\n"
+        f"        meta skuid {testvm_uid} ip daddr 127.0.0.1 tcp dport {DNSFILTER_DNS_PORT} accept\n"
+        f"        meta skuid {testvm_uid} ip daddr 127.0.0.1 tcp dport @testvm_host accept\n"
+        f'        meta skuid {testvm_uid} oif "lo" reject\n'
+        f"        meta skuid {testvm_uid} ip daddr 127.0.0.0/8 reject\n"
+        f"        meta skuid {testvm_uid} ip6 daddr ::1 reject\n"
+        if testvm_uid is not None else "")
+    # A session's forwarded SSH port is its owner's: loopback is open to
+    # every account, and the guest behind it is a machine its developer
+    # is root on. Root (the harness, kosherd) is below UID_MIN.
+    testvm_fwd = (
+        "        ip daddr 127.0.0.0/8 tcp dport . meta skuid @testvm_fwd accept\n"
+        "        ip6 daddr ::1 tcp dport . meta skuid @testvm_fwd accept\n"
+        f"        ip daddr 127.0.0.0/8 tcp dport @testvm_ports meta skuid >= {UID_MIN} reject\n"
+        f"        ip6 daddr ::1 tcp dport @testvm_ports meta skuid >= {UID_MIN} reject\n"
+        if testvm_uid is not None else "")
+    # Before the system-uid accept, like the build users: kosher-testvm is
+    # below UID_MIN, and everything it sends is a guest's.
+    testvm_jump = (f"        meta skuid {testvm_uid} jump test_vm\n"
+                   if testvm_uid is not None else "")
     vmap_entries = ", ".join(
         f"{elem} : jump {MODE_CHAINS[u.mode]}"
         for u in sorted(policy.effective_users(), key=lambda u: u.uid)
@@ -546,6 +597,7 @@ def render(policy: Policy, *, dns_uid: int, mitm_uid: int | None = None,
     else:
         open_dns = ""
     dnsfilter_tcp = _ports(*DIRECT_TCP_PORTS)
+    testvm_tcp = _ports(*TEST_VM_TCP_PORTS, *DIRECT_TCP_PORTS)
     mitm_exempt = f", {mitm_uid}" if mitm_uid is not None else ""
     search_exempt = f", {search_uid}" if search_uid is not None else ""
     # Loopback is otherwise wide open (see the output chain), which is what
@@ -638,6 +690,17 @@ table {TABLE} {{
     # dnsmasq does not add to a set.
 {_set_block("dns4", "ipv4_addr", SAFESEARCH_ELEMENTS)}
 {_set_block("dns6", "ipv6_addr")}
+    # Test machines' forwarded SSH ports, and which account each belongs
+    # to (#307). Filled by kosherd as sessions start (testvm.py).
+    set testvm_ports {{
+        typeof tcp dport;
+    }}
+    set testvm_fwd {{
+        typeof tcp dport . meta skuid;
+    }}
+    set testvm_host {{
+        typeof tcp dport;
+    }}
     # UIDs granted a temporary captive-portal window (element timeout).
 {_set_block("captive", "uid", timeout=True)}
     # Same uid/timeouts, typed as marks so INPUT can look up the conntrack
@@ -649,7 +712,7 @@ table {TABLE} {{
         # Loopback is nobody's business but the machine's: a dev server or a
         # local service on any port — 443 included — is never redirected,
         # except a developer's own 80 and 443 to devenv's proxy (devenvproxy.py).
-{devenv_redirect}{dnsfilter_dns}        oif "lo" return
+{devenv_redirect}{dnsfilter_dns}{testvm_dns}        oif "lo" return
         ip daddr 127.0.0.0/8 return
         ip6 daddr ::1 return
         # Never redirect the resolver's or the proxy's own traffic, or they
@@ -664,7 +727,7 @@ table {TABLE} {{
 
     chain output {{
         type filter hook output priority filter; policy accept;
-{channel_guard}{build_loopback}{proxy_guard}{backend_guard}{open_dns_guard}{syncthing_gui}{devenv_guard}        oif "lo" accept
+{channel_guard}{build_loopback}{testvm_loopback}{proxy_guard}{backend_guard}{open_dns_guard}{syncthing_gui}{devenv_guard}{testvm_fwd}        oif "lo" accept
         # A packet the nat rules just redirected (DNS to the resolver, web to
         # the proxy) already has a loopback DESTINATION here, but this hook
         # still sees the interface of its original route — so `oif "lo"`
@@ -682,7 +745,7 @@ table {TABLE} {{
         meta skuid @captive tcp dport {{ 80, 443 }} ct mark set meta skuid ct label set {CAPTIVE_LABEL} accept
         ct label {DIRECT_LABEL} ct mark != {generation} reject
 {direct_marks}        ct state established,related accept
-{nix_build}        meta skuid < {UID_MIN} accept
+{nix_build}{testvm_jump}        meta skuid < {UID_MIN} accept
         # Kernel-generated IPv6 neighbor discovery has no socket UID.
         # Without this, even root cannot discover a next-hop neighbor.
         # Only on-link control messages; this host sends no router adverts.
@@ -768,6 +831,30 @@ table {TABLE} {{
         ip6 daddr @git6 tcp dport {{ {dnsfilter_tcp} }} accept
         ip daddr @st4 tcp dport {{ {dnsfilter_tcp} }} accept
         ip6 daddr @st6 tcp dport {{ {dnsfilter_tcp} }} accept
+        udp dport {{ {_ports(*UDP_LOW_ALLOWED)} }} accept
+        udp dport >= {UDP_HIGH} accept
+        reject
+    }}
+
+    chain test_vm {{
+        # A KosherOS test machine's network (#307): see TEST_VM_TCP_PORTS.
+        # The web, mail and the git hosts' SSH, at addresses the dnsfilter
+        # resolver handed out; never the home network or the tailnet.
+        jump evasion_block
+        meta l4proto {{ icmp, ipv6-icmp }} accept
+        ip daddr @lan4 reject
+        ip daddr {{ 100.64.0.0/10, 224.0.0.0/4, 240.0.0.0/4 }} reject
+        ip6 daddr {{ {", ".join((*LAN6, "ff00::/8", *TAILNET_RANGES6))} }} reject
+        ip daddr @dns4 tcp dport {{ {testvm_tcp} }} accept
+        ip6 daddr @dns6 tcp dport {{ {testvm_tcp} }} accept
+        ip daddr @wl4 tcp dport {{ {testvm_tcp} }} accept
+        ip6 daddr @wl6 tcp dport {{ {testvm_tcp} }} accept
+        ip daddr @sys4 tcp dport {{ {testvm_tcp} }} accept
+        ip6 daddr @sys6 tcp dport {{ {testvm_tcp} }} accept
+        ip daddr @git4 tcp dport {{ {testvm_tcp}, {GIT_SSH_PORT} }} accept
+        ip6 daddr @git6 tcp dport {{ {testvm_tcp}, {GIT_SSH_PORT} }} accept
+        ip daddr @st4 tcp dport {{ {testvm_tcp} }} accept
+        ip6 daddr @st6 tcp dport {{ {testvm_tcp} }} accept
         udp dport {{ {_ports(*UDP_LOW_ALLOWED)} }} accept
         udp dport >= {UDP_HIGH} accept
         reject

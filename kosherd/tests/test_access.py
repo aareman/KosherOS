@@ -181,6 +181,8 @@ def test_the_guardian_gate_covers_every_filter_weakening_method():
                 "SetSsh",
                 # Developer tools: the Nix daemon and the registries, directly.
                 "SetDeveloperTools",
+                # Test machines with a network the filter does not read (#307).
+                "SetTestVms",
                 # Another host a Nix build may download from (#199).
                 "SetBuildSources",
                 # The boot menu is the way round every other protection.

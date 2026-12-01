@@ -36,7 +36,9 @@ qemu_gui := if env_var_or_default("KOSHER_GL", "") != "" {
 } else {
     "qemu-system-x86_64 -device virtio-vga -display " + display
 }
-qemu_net := "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:2223-:22 -device virtio-net-pci,netdev=n0"
+# The network goes last (scripts/qemu-net.sh): a test machine's own on a
+# KosherOS computer that allows it (#307), QEMU's user network elsewhere.
+qemu_net := "scripts/qemu-net.sh 2223 --"
 # Root's ssh key, handed to the machine at boot as a systemd credential
 # (the image's tmpfiles write it to /root/.ssh/authorized_keys). A disk from
 # `just vm-rootless` has no key in it, so this is how it offers the root
@@ -314,8 +316,8 @@ vm-rootless: build
 # boots the machine `just boot-iso` installed.
 [group('image')]
 boot-image DISK="build/qcow2/disk.qcow2":
-    {{qemu_gui}} -enable-kvm -cpu host -m 4096 -smp 4 \
-        -drive file={{DISK}},if=virtio {{qemu_net}} {{ssh_cred}} \
+    {{qemu_net}} {{qemu_gui}} -enable-kvm -cpu host -m 4096 -smp 4 \
+        -drive file={{DISK}},if=virtio {{ssh_cred}} \
         -serial file:{{parent_directory(DISK)}}/console.log
 
 # Try a disk image in a window on a THROWAWAY overlay: the image itself is
@@ -324,8 +326,8 @@ boot-image DISK="build/qcow2/disk.qcow2":
 try DISK="build/qcow2/disk.qcow2":
     @mkdir -p build/try
     qemu-img create -q -f qcow2 -b "$PWD/{{DISK}}" -F qcow2 build/try/overlay.qcow2 40G
-    {{qemu_gui}} -enable-kvm -cpu host -m 4096 -smp 4 \
-        -drive file=build/try/overlay.qcow2,if=virtio {{qemu_net}} {{ssh_cred}}
+    {{qemu_net}} {{qemu_gui}} -enable-kvm -cpu host -m 4096 -smp 4 \
+        -drive file=build/try/overlay.qcow2,if=virtio {{ssh_cred}}
     rm -f build/try/overlay.qcow2
 
 # The same, headless with the console in this terminal: no video device, so

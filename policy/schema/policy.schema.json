@@ -648,6 +648,10 @@
           "type": "boolean",
           "description": "May be signed in to from another machine over SSH, with a key in the account's own ~/.ssh/authorized_keys; passwords are refused. Only takes effect with developer_tools on. Default false."
         },
+        "test_vms": {
+          "type": "boolean",
+          "description": "May run KosherOS test machines whose traffic leaves as their own identity (family DNS, only to addresses it resolved, no home network, no inspection) rather than as this account, so the machine's own filter can be tested. Only takes effect with developer_tools on. Default false."
+        },
         "approved_apps": {
           "type": "array",
           "items": {

@@ -1453,7 +1453,32 @@ class UserDetailPage(Adw.NavigationPage):
         group.add(row)
         if user.get("developer_tools"):
             group.add(self._ssh_in_row(user))
+            group.add(self._test_vms_row(user))
         return group
+
+    def _test_vms_row(self, user: dict) -> Adw.SwitchRow:
+        """KosherOS test machines with a network of their own (#307). Only
+        someone working on KosherOS itself needs it; the sentence says what
+        the machine's traffic still goes through and what it skips."""
+        row = Adw.SwitchRow(
+            title="Test KosherOS in virtual machines",
+            subtitle="For working on KosherOS itself. Test machines this account "
+                     "starts get a network of their own: family DNS still blocks "
+                     "sites, but this computer's filter doesn't read their pages, "
+                     "and whoever runs the machine controls it.",
+            subtitle_lines=5,
+            active=bool(user.get("test_vms", False)))
+
+        def on_toggle(switch, _param):
+            wanted = switch.get_active()
+            if wanted == bool(user.get("test_vms", False)):
+                return
+            self._gated(lambda pw: self.win.client.set_test_vms(user["uid"], wanted, pw),
+                        f"{user['username']}: test KosherOS in virtual machines "
+                        f"{'on' if wanted else 'off'}")
+
+        row.connect("notify::active", on_toggle)
+        return row
 
     def _ssh_in_row(self, user: dict) -> Adw.SwitchRow:
         """Signing in to this account from another machine over SSH. Keys

@@ -133,6 +133,9 @@ class FakeClient:
     def set_ssh_in(self, uid, enabled, guardian_password=""):
         self.calls.append(("set_ssh_in", uid, enabled))
 
+    def set_test_vms(self, uid, enabled, guardian_password=""):
+        self.calls.append(("set_test_vms", uid, enabled))
+
     def boot_menu_protected(self):
         return self._overrides.get("boot_menu", True)
 
@@ -3198,6 +3201,25 @@ def test_switching_sign_in_over_ssh_on_calls_the_daemon():
     _row_named(page, "Sign in over SSH").set_active(True)
     drain()
     assert ("set_ssh_in", 1001, True) in win.client.calls
+
+
+def test_test_machines_are_offered_only_with_developer_tools_on():
+    _win, page = _detail_for(a_user(mode="filtered"))
+    with pytest.raises(AssertionError):
+        _row_named(page, "Test KosherOS in virtual machines")
+    _win, page = _detail_for(a_user(mode="filtered", developer_tools=True))
+    row = _row_named(page, "Test KosherOS in virtual machines")
+    assert not row.get_active()
+    # it says what still applies and what does not
+    assert "family DNS" in row.get_subtitle()
+    assert "doesn't read" in row.get_subtitle()
+
+
+def test_switching_test_machines_on_calls_the_daemon():
+    win, page = _detail_for(a_user(mode="filtered", developer_tools=True))
+    _row_named(page, "Test KosherOS in virtual machines").set_active(True)
+    drain()
+    assert ("set_test_vms", 1001, True) in win.client.calls
 
 
 # -- the boot menu password row (#129) ------------------------------------------

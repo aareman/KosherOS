@@ -143,6 +143,13 @@ RUN dnf -y install dnsmasq nftables python3-gobject python3-jsonschema python3-p
         # containers.conf.d/ put the filter's certificate inside every
         # container; kosherd gives each account its subordinate ids.
         podman podman-docker podman-compose passt \
+        # QEMU, for working on KosherOS on KosherOS: bcvk (scripts/
+        # rootless-disk.sh) makes a test disk with the QEMU in /usr, which an
+        # account cannot add to a bootc image. The emulator only, no libvirt
+        # and no Boxes: its network is the account's own (QEMU's user
+        # network or passt), filtered as the account, and a test machine of
+        # KosherOS gets its own with "Test KosherOS in virtual machines".
+        qemu-system-x86-core \
         malcontent malcontent-tools flatpak accountsservice cage \
         # gpgv checks a developer's own signed build before the Store
         # unpacks it (kosherd/upstreamapps.py); dnf itself no longer needs it.

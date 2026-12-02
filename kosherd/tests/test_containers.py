@@ -186,6 +186,7 @@ def test_every_container_trusts_the_filters_certificate():
         f"{BUNDLE}:/etc/ssl/certs/ca-certificates.crt",
         f"{BUNDLE}:{BUNDLE}",
         f"{BUNDLE}:/etc/ssl/cert.pem",
+        f"{BUNDLE}:/etc/pki/tls/cert.pem",
     ]
 
 

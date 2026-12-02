@@ -461,6 +461,33 @@ class QMP:
         self.execute("system_powerdown")
 
 
+def own_network() -> bool:
+    """Do this run's machines get a network of their own (#307)? On a
+    KosherOS computer whose administrator turned "Test KosherOS in virtual
+    machines" on for this account: the guest's traffic is then not read by
+    this computer's filter, so the guest's own filter is what the suites
+    test. Elsewhere, or with KOSHER_TEST_VM_NETWORK=off, QEMU's user
+    network, whose traffic is this account's. Asked once per run."""
+    global _OWN_NETWORK
+    if _OWN_NETWORK is None:
+        _OWN_NETWORK = (os.environ.get("KOSHER_TEST_VM_NETWORK", "auto") != "off"
+                        and shutil.which("kosherctl") is not None
+                        and subprocess.run(["kosherctl", "test-vm", "status", "--quiet"],
+                                           capture_output=True).returncode == 0)
+    return _OWN_NETWORK
+
+
+_OWN_NETWORK: bool | None = None
+
+
+def network_label() -> str:
+    """What the report says about the machines' network."""
+    if own_network():
+        return ("the test machines' own (family DNS; this computer's filter "
+                "did not read their traffic)")
+    return "QEMU's user network (the guest's traffic went through this account's filter)"
+
+
 class Machine:
     """The test disk booted with a screen, ssh on a free port, and QMP."""
 
@@ -514,10 +541,18 @@ class Machine:
                      "-drive", f"if=pflash,format=raw,unit=1,file={variables}",
                      "-chardev", f"socket,id=chrtpm,path={control}",
                      "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]
+        if own_network():
+            # kosherctl starts the network and becomes QEMU, handing it the
+            # socket; the guest still reaches the registry at 10.0.2.2.
+            qemu = ["kosherctl", "test-vm", "run", "--ssh-port", str(self.port),
+                    "--host-port", str(REGISTRY_PORT), "--", *qemu]
+            net = ["-netdev", "stream,id=n0,server=off,addr.type=fd,addr.str={netfd}"]
+        else:
+            net = ["-netdev", f"user,id=n0,hostfwd=tcp:127.0.0.1:{self.port}-:22"]
         cmd = qemu + [
             "-enable-kvm", "-cpu", "host", "-m", str(mem), "-smp", "4",
             "-drive", f"file={overlay},if=virtio",
-            "-netdev", f"user,id=n0,hostfwd=tcp:127.0.0.1:{self.port}-:22",
+            *net,
             "-device", "virtio-net-pci,netdev=n0",
             "-qmp", f"unix:{self.qmp_path},server=on,wait=off",
             "-vnc", f"unix:{self.sockdir / 'vnc.sock'}",
@@ -1036,7 +1071,8 @@ def desktop_scripts(st: Stage, vm: Machine, tree: Path, gl: bool, sh) -> None:
 # come out even. A suite not listed counts as a minute.
 SUITE_SECONDS = {"10-core": 12, "20-enforcement": 32, "30-apps": 61, "40-guest": 9,
                  "50-inspect": 16, "60-persistence": 77, "70-categories": 22,
-                 "80-hardening": 51, "85-services": 30, "90-developer": 93}
+                 "80-hardening": 51, "85-services": 30, "90-developer": 93,
+                 "91-test-vms": 32}
 
 # Waits that only make a failing check slower, cut short in the fast run.
 # --full leaves them as they are. Each one is listed in the report.
@@ -1594,6 +1630,8 @@ def write_report(outdir: Path, summary: dict) -> None:
                   f"suites {', '.join(sel.get('suites', [])) or 'none'}.", ""]
     if summary.get("base"):
         lines += [f"Machine: {summary['base']}.", ""]
+    if summary.get("network"):
+        lines += [f"Network: {summary['network']}.", ""]
     if summary.get("caps"):
         lines += ["Waits cut short in this run: " + "; ".join(summary["caps"]) + ".", ""]
     verdict = summary.get("failures") or {}
@@ -1807,6 +1845,8 @@ def main() -> int:
                           "this harness needs KVM; without it a boot takes hours under emulation")
                 raise StageError("no KVM")
             pre.check("/dev/kvm is usable", True)
+            summary["network"] = network_label()
+            print(f"network: {summary['network']}")
             rc = subprocess.run([sys.executable, str(REPO / "scripts/check-no-sudo.py")],
                                 capture_output=True, text=True, cwd=REPO)
             pre.check("no recipe the harness calls needs sudo", rc.returncode == 0,

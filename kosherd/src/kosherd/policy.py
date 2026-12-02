@@ -330,6 +330,13 @@ class UserPolicy:
     # tools on, and off by default: what arrives over the connection is not
     # read by the filter.
     ssh_in: bool = False
+    # May this account run KosherOS test machines with a network of their
+    # own (#307, testvm.py)? Only with developer tools on, and off by
+    # default. A test machine's traffic leaves as the kosher-testvm system
+    # identity instead of as this account: family DNS, only to addresses
+    # that DNS handed out, never the home network, and no inspection, so
+    # the guest's own filter is the one under test.
+    test_vms: bool = False
     # Apps an administrator approved for this account alone (#213). Most
     # apps are approved for the whole computer in catalog.json; the few in
     # appaccess.INDIVIDUAL_APPROVAL (Syncthing) need it per account on a
@@ -400,6 +407,8 @@ class UserPolicy:
             d["developer_tools"] = True
         if self.ssh_in:
             d["ssh_in"] = True
+        if self.test_vms:
+            d["test_vms"] = True
         if self.approved_apps:
             d["approved_apps"] = sorted(set(self.approved_apps))
         if self.syncthing_lan:
@@ -573,6 +582,11 @@ class Policy:
         on, some internet, and the switch on."""
         return [u for u in self.developer_accounts() if u.ssh_in]
 
+    def test_vm_accounts(self) -> list["UserPolicy"]:
+        """The accounts that may give a test machine its own network
+        (#307): developer tools on, some internet, and the switch on."""
+        return [u for u in self.developer_accounts() if u.test_vms]
+
     def build_sources(self) -> list[str]:
         """Every host a Nix build may download from: the built-in list and
         the administrator's additions (#199)."""
@@ -646,6 +660,7 @@ class Policy:
                     ssh_anywhere=bool(u.get("ssh_anywhere", False)),
                     developer_tools=bool(u.get("developer_tools", False)),
                     ssh_in=bool(u.get("ssh_in", False)),
+                    test_vms=bool(u.get("test_vms", False)),
                     approved_apps=list(u.get("approved_apps", [])),
                     syncthing_lan=bool(u.get("syncthing_lan", False)),
                     profile=u.get("profile") or None,

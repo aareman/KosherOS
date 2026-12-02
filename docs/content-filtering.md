@@ -146,6 +146,28 @@ not checked, which is why the switch is guardian-gated. Turning developer
 tools off turns this off too. From a terminal it's
 `kosherctl ssh-in UID on`.
 
+The third switch, **Test KosherOS in virtual machines**, is for someone
+working on KosherOS itself. A test machine started with QEMU in the ordinary
+way sends everything through its developer's own filter, so the proxy reads
+the guest's HTTPS on top of the guest's own filter, and the guest's filter
+cannot be tested. With the switch on, the account's test machines can have a
+network of their own: kosherd runs the machine's network (passt) as a
+separate system user, `kosher-testvm`, and hands QEMU the socket. That
+user's traffic is not inspected, but it is not open either. Its DNS is the
+family resolver, it can connect only to addresses that resolver handed out
+(the web, mail, and SSH to the four git hosts), and it never reaches the
+home network, the tailnet, or KosherOS's own services on this computer. On
+this computer it reaches only the ports the developer named when starting
+the machine, which is how a test machine pulls from a local registry.
+
+The person running a test machine is root in it, and anything they run can
+use its network, so for that account this is a way around the proxy. Family
+DNS and the rule against typed addresses still apply. That is why the switch
+is guardian-gated, and why it is separate from developer tools: someone who
+writes software but does not work on KosherOS does not need it. Turning it
+off, or turning developer tools off, ends the account's running test
+machines' networks. From a terminal it's `kosherctl test-vms UID on`.
+
 What the switch cannot stop is a copy of Nix the account downloads itself.
 nix-portable, for one, is a single file on GitHub that brings its own Nix
 and needs no user namespaces, and the binary cache it fetches from

@@ -468,6 +468,8 @@ def change_sentence(event: dict, users_by_uid: dict | None = None) -> tuple[str,
         what = f"{who}: developer tools {'on' if arg(1) else 'off'}"
     elif method == "SetSshIn":
         what = f"{who}: sign in over SSH {'on' if arg(1) else 'off'}"
+    elif method == "SetTestVms":
+        what = f"{who}: test KosherOS in virtual machines {'on' if arg(1) else 'off'}"
     elif method == "SetBuildSources":
         what = "Sites Nix builds may download from changed"
     elif method == "SetBootMenuPassword":

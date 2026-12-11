@@ -73,12 +73,13 @@ class ContentFilter:
             for item in value.values():
                 self.tool(item)
 
-    def string(self, value: str) -> str:
-        """Inspect inline images before applying the plain-text policy."""
+    def string(self, value: str, *, score: bool = True) -> str:
+        """Inspect inline images before applying the plain-text policy
+        (`score=False`: all of it but the content score, see TextFilter)."""
         if value.lower().count("data:image/") != len(DATA_IMAGE.findall(value)):
             raise OutputBlocked("Unsupported inline generated image", reason="image")
         checked = DATA_IMAGE.sub(lambda match: self.images.data_uri(match.group()), value)
-        return self.text.check(checked)
+        return self.text.check(checked, score=score)
 
     def clean(self, value, field: str = "", depth: int = 0):
         """Inspect content fields while retaining provider IDs and protocol values."""

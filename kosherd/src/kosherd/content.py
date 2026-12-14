@@ -135,7 +135,19 @@ class Scorer:
             return None
         # Longest first so "sex video" scores as the phrase, not as "sex".
         ordered = sorted(self.terms, key=len, reverse=True)
-        alts = "|".join(_term_regex(t) for t in ordered)
+        # Factored by first letter, as the language list is: two thousand
+        # alternatives tried at every character cost about 3 µs a
+        # character, 90 ms for a 30 KB page and minutes for a long AI
+        # answer checked as it streams. One branch per first letter, with
+        # its terms behind it in the same longest-first order, matches
+        # exactly what the flat list did: at any position only one branch
+        # can begin.
+        groups: dict[str, list[str]] = {}
+        for term in ordered:
+            groups.setdefault(term[0].lower(), []).append(term)
+        alts = "|".join(
+            re.escape(head) + "(?:" + "|".join(_term_regex(t)[len(re.escape(t[0])):] for t in terms) + ")"
+            for head, terms in groups.items())
         # An optional plural on the end: a list written in the singular
         # otherwise misses "crop tops" and "mini skirts", which is how a
         # page of them scored twenty points and passed. The plural is
@@ -164,15 +176,37 @@ class Scorer:
         # Matched in the folded spelling the terms are kept in: without
         # points, without the accents people drop, one form per letter.
         text = textfold.fold(text)
-        threshold = THRESHOLD
-        if allow_help_context and HELP_CONTEXT.search(text):
-            threshold *= HELP_CONTEXT_MULTIPLIER
         counts: dict[str, int] = {}
-        for match in self._regex.finditer(text):
-            term = self._term_of(match.group(1))
-            if term is not None:
-                counts[term] = counts.get(term, 0) + 1
+        self.tally(text, counts)
+        return self.verdict(counts, allow_help_context and bool(HELP_CONTEXT.search(text)))
 
+    def tally(self, folded: str, counts: dict[str, int], start: int = 0,
+              stop: int | None = None) -> int:
+        """Add the terms found in `folded` (already folded text) to `counts`.
+
+        Only matches that begin in [start, stop) are counted; text before
+        `start` is there for the look-behind. Returns where the next tally
+        over the same text, grown longer, has to begin: after the last
+        match counted, and never before `stop`. A stream checked this way
+        counts what a single score of the whole text would (ai_text).
+        """
+        end = start
+        if self._regex is not None:
+            for match in self._regex.finditer(folded, start):
+                if stop is not None and match.start() >= stop:
+                    break
+                term = self._term_of(match.group(1))
+                if term is not None:
+                    counts[term] = counts.get(term, 0) + 1
+                end = match.end()
+        return max(end, len(folded) if stop is None else stop)
+
+    def verdict(self, counts: dict[str, int], help_context: bool = False) -> Verdict:
+        """The verdict for these term counts; `help_context` when the text
+        is plainly about the problem (HELP_CONTEXT), which raises the bar."""
+        threshold = THRESHOLD
+        if help_context:
+            threshold *= HELP_CONTEXT_MULTIPLIER
         earned = {NSFW: 0, SUGGESTIVE: 0, IMMODEST: 0}
         for term, count in counts.items():
             level, weight = self.terms[term]

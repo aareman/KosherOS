@@ -106,7 +106,7 @@ Developer tools is enabled for the account, and the image points each tool at th
 
 Nix, devbox and devenv are on every KosherOS machine, but an account may use
 them itself only when an administrator switches **Developer tools** on for it
-(the account's Apps tab; guardian-gated). Off — the default — the Store is the
+(the account's Network tab; guardian-gated). Off — the default — the Store is the
 only way to install: kosherd runs catalogue installs as root into the account's
 own profile, and the account cannot run Nix at all. The `nix` program and its
 libraries can be read only by root and the group `kosher-nix`, which kosherd
@@ -197,7 +197,7 @@ folders are kept, and its Syncthing starts again if it is turned back on.
 
 An administrator's account and an unfiltered one can install Syncthing from the
 Store like any other app. Any other account needs an administrator to allow it
-for that account, on the account's Apps tab, even when the account may use the
+for that account, on the account's Network tab, even when the account may use the
 whole store. Once it is allowed, Syncthing runs for that account in the
 background, and the Syncthing icon opens its page in the browser.
 
@@ -427,7 +427,7 @@ that site for the rest of the day with the proxy's own page; another
 calmed site is unaffected. The count is a nudge rather than a wall — a
 page could misreport its own seconds — the wall is the category block.
 
-The calmer sites are set on the person's Calm tab, and apply in Filtered
+The calmer sites are set on the person's Websites tab, and apply in Filtered
 internet mode, the only mode where the proxy sees the page.
 
 ## Ad blocking, for everyone

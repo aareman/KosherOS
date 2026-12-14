@@ -722,7 +722,7 @@ def test_an_enabled_guest_opens_the_same_page_as_anyone_without_an_apps_tab():
     drain()
     names = [page.stack.get_pages().get_item(i).get_name()
              for i in range(page.stack.get_pages().get_n_items())]
-    assert names == ["overview", "filtering", "media", "youtube", "time", "extras",
+    assert names == ["overview", "filtering", "media", "youtube", "time", "network",
                      "account"]
     titles = {r.get_title() for r in _rows(page)}
     assert "Guest account is on" in titles
@@ -1119,7 +1119,7 @@ def test_the_detail_page_has_eight_tabs_and_starts_on_the_overview():
     for i in range(stack_pages.get_n_items()):
         names.append(stack_pages.get_item(i).get_name())
     assert names == ["overview", "filtering", "media", "youtube", "time", "apps",
-                     "extras", "account"]
+                     "network", "account"]
     assert page.stack.get_visible_child_name() == "overview"
 
 
@@ -1131,6 +1131,26 @@ def test_every_setting_made_the_move():
                   "Can install apps", "Available apps", "Allow Wi-Fi sign-in",
                   "Administrator", "Remove account…"):
         assert title in titles, f"{title} was lost in the move"
+
+
+def test_each_setting_is_on_the_tab_for_what_it_controls():
+    # "The admin is very disorganized in terms of where settings are for the
+    # filters within a user." Websites, pictures and words, and the
+    # connections that are not the web each have their tab.
+    page, _w, _u = _detail()
+
+    def on(tab):
+        return {r.get_title() for r in _rows(page.stack.get_child_by_name(tab))}
+
+    assert {"Filter mode", "Group", "Page rules", "Calmer sites"} <= on("filtering")
+    assert {"Pictures and video", "Bad language"} <= on("media")
+    assert {"Allow Wi-Fi sign-in", "Video calls", "Developer tools"} <= on("network")
+    assert "Allow Wi-Fi sign-in" not in on("account")
+    assert "Video calls" not in on("filtering")
+    assert "Developer tools" not in {r.get_title() for r in _rows(page.stack.get_child_by_name("apps"))
+                                     if isinstance(r, Adw.SwitchRow) and r.get_subtitle()
+                                     and "nixpkgs" in r.get_subtitle()}
+    assert page.stack.get_child_by_name("extras") is None
 
 
 def test_drift_is_named_and_there_is_a_way_back():
@@ -3166,11 +3186,15 @@ def test_the_updates_row_says_when_the_newest_version_is_already_on_the_computer
     assert sentence == "Version 0.13.1 is available — you are on 0.12.0 (edge channel)."
 
 
-# -- developer tools: one switch on the Apps tab (#123) ---------------------------
+# -- developer tools: one switch on the Network tab (#123) ------------------------
+
+def _network(page):
+    return page.stack.get_child_by_name("network")
+
 
 def test_developer_tools_are_a_switch_that_is_off_by_default():
     win, page = _detail_for(a_user(mode="filtered"))
-    row = _row_named(page, "Developer tools")
+    row = _row_named(_network(page), "Developer tools")
     assert not row.get_active()
     assert "install anything from nixpkgs" in row.get_subtitle()
     assert "terminal and command prompt" in row.get_subtitle()
@@ -3178,7 +3202,7 @@ def test_developer_tools_are_a_switch_that_is_off_by_default():
 
 def test_switching_developer_tools_on_calls_the_daemon():
     win, page = _detail_for(a_user(mode="filtered"))
-    _row_named(page, "Developer tools").set_active(True)
+    _row_named(_network(page), "Developer tools").set_active(True)
     drain()
     assert ("set_developer_tools", 1001, True) in win.client.calls
 

@@ -34,17 +34,19 @@ from .feed import fold  # noqa: E402
 from .mediapreview import MediaPreview  # noqa: E402
 from .schedule import ScheduleGrid, legend  # noqa: E402
 
+# One tab per thing a setting controls: the websites a person may open,
+# what is shown of a page (pictures and words), YouTube, time, apps, and
+# the connections that are not the web. Each setting is where a parent
+# would look for it. The tab names stay short: a truncated tab is worse
+# than a shorter one, and "Pictures & words" truncated every tab at 1100
+# px. The Pictures tab's heading says it covers bad language too.
 TABS = (("overview", "Overview", "view-list-symbolic"),
-        ("filtering", "Filtering", "web-browser-symbolic"),
-        # "Pictures & words" no longer fits the switcher beside the
-        # sidebar, and a truncated tab is worse than a shorter one.
+        ("filtering", "Websites", "web-browser-symbolic"),
         ("media", "Pictures", "image-x-generic-symbolic"),
         ("youtube", "YouTube", "video-display-symbolic"),
         ("time", "Time", "alarm-symbolic"),
         ("apps", "Apps", "view-grid-symbolic"),
-        # Things a family turns on for one person, each with its own
-        # settings; the calmer sites are the first (#179).
-        ("extras", "Extras", "starred-symbolic"),
+        ("network", "Network", "network-wired-symbolic"),
         ("account", "Account", "system-users-symbolic"))
 
 
@@ -153,7 +155,7 @@ class UserDetailPage(Adw.NavigationPage):
         self.stack = Adw.ViewStack()
         builders = {"overview": self._overview_tab, "filtering": self._filtering_tab,
                     "media": self._media_tab, "youtube": self._youtube_tab,
-                    "extras": self._extras_tab,
+                    "network": self._network_tab,
                     "time": self._time_tab,
                     "apps": self._apps_tab, "account": self._account_tab}
         tabs = TABS
@@ -436,11 +438,43 @@ class UserDetailPage(Adw.NavigationPage):
         # "which kinds of site are blocked" is a question with no meaning
         # there — fifteen toggles that change nothing. The approved list
         # takes their place.
-        if user["mode"] == "whitelist":
-            return [self._mode_group(user), self._network_group(user), self._lan_group(user), self._ssh_group(user), self._approved_sites_group(user),
-                    self._pages_group(user)]
-        return [self._mode_group(user), self._network_group(user), self._lan_group(user), self._ssh_group(user), self._categories_group(user),
-                self._pages_group(user)]
+        sites = (self._approved_sites_group(user) if user["mode"] == "whitelist"
+                 else self._categories_group(user))
+        return [self._mode_group(user), sites, self._pages_group(user), *self._calm_groups(user)]
+
+    def _network_tab(self, user: dict) -> list[Adw.PreferencesGroup]:
+        """The connections that are not the web: Wi-Fi sign-in, video calls
+        and extra ports, devices at home, SSH out, Syncthing, and developer
+        tools with what they open. A guest has no developer tools or
+        Syncthing, as it has no Apps tab."""
+        groups = [self._wifi_group(user), self._network_group(user), self._lan_group(user),
+                  self._ssh_group(user)]
+        if not user.get("guest"):
+            if (self.win.policy.get("advanced") or {}).get("syncthing"):
+                groups.append(self._syncthing_group(user))
+            groups.append(self._developer_group(user))
+        return groups
+
+    def _wifi_group(self, user: dict) -> Adw.PreferencesGroup:
+        group = Adw.PreferencesGroup(title="Wi-Fi sign-in")
+        # Hotel and airport Wi-Fi. Without this a filtered laptop cannot
+        # reach the sign-in page, so it cannot get online at all — and the
+        # only fix was a terminal, which is not a fix.
+        captive = Adw.ActionRow(
+            title="Allow Wi-Fi sign-in",
+            subtitle="Lets this account open web pages for 10 minutes so a "
+                     "hotel or airport sign-in page can load. Other connections "
+                     "keep their limits, and the window closes on its own.",
+            subtitle_lines=3, activatable=True)
+        captive.add_suffix(Gtk.Image(icon_name="network-wireless-symbolic"))
+        captive.connect("activated", lambda _r: self.win.call(
+            lambda: self.win.client.set_captive_mode(user["uid"], 10),
+            done_msg=f"{user['username']} can sign in to Wi-Fi for 10 minutes"))
+        if user["mode"] == "unfiltered":
+            captive.set_sensitive(False)
+            captive.set_subtitle("This account can already open Wi-Fi sign-in pages.")
+        group.add(captive)
+        return group
 
     def _approved_sites_group(self, user: dict) -> Adw.PreferencesGroup:
         """The whole of what a whitelist account may reach: ready-made lists
@@ -1121,11 +1155,10 @@ class UserDetailPage(Adw.NavigationPage):
 
     # -- extras ----------------------------------------------------------------------
 
-    def _extras_tab(self, user: dict) -> list[Adw.PreferencesGroup]:
-        """Extras: a checklist of things to turn on for this person, each
-        with a Settings button for its details (#179).
-
-        The calmer sites are the first. X, Reddit, YouTube and Facebook
+    def _calm_groups(self, user: dict) -> list[Adw.PreferencesGroup]:
+        """Calmer sites, on the Websites tab: a check to turn them on and a
+        Settings button for the details (#179).
+ X, Reddit, YouTube and Facebook
         cannot always be blocked (an article links a tweet, a reddit post
         answers a bug) but their feeds are bottomless. Calmed, a feed ends
         after a set number of items, a linked post opens on its own, and
@@ -1142,8 +1175,8 @@ class UserDetailPage(Adw.NavigationPage):
         self._calm_building = True
 
         extras = Adw.PreferencesGroup(
-            title="Extras",
-            description="Extra help you can turn on for this person.")
+            title="Busy sites",
+            description="Shorter feeds and daily minutes on the sites that never end.")
         self.calm_check = Gtk.CheckButton(active=bool(self.calm_sites),
                                           valign=Gtk.Align.CENTER)
         self.calm_check.connect("toggled", self._on_calm_check)
@@ -1162,7 +1195,7 @@ class UserDetailPage(Adw.NavigationPage):
         if user["mode"] != "filtered":
             # Nothing outside the proxy can rewrite a page or count the time
             # one is on screen, so in other modes this is genuinely inert.
-            extras.set_description("Extras apply only in Filtered internet mode.")
+            extras.set_description("Calmer sites apply only in Filtered internet mode.")
             extras.set_sensitive(False)
         self._calm_building = False
         return [extras]
@@ -1623,11 +1656,9 @@ class UserDetailPage(Adw.NavigationPage):
         self.apps_list.append(Adw.ActionRow(title="Loading…"))
         self.installed_expander.add_row(self.apps_list)
         self._load_apps(user)
-        # Syncthing's group only while the computer has it switched on (#220).
-        syncthing = ([self._syncthing_group(user)]
-                     if (self.win.policy.get("advanced") or {}).get("syncthing") else [])
-        return [self.blocked_apps_group, installs_group, self._developer_group(user),
-                *syncthing, kinds_group, self.apps_group]
+        # Developer tools and Syncthing are on the Network tab: what they
+        # change is what the account may connect to.
+        return [self.blocked_apps_group, installs_group, kinds_group, self.apps_group]
 
     # -- kinds --
 
@@ -1772,23 +1803,6 @@ class UserDetailPage(Adw.NavigationPage):
 
     def _account_tab(self, user: dict) -> list[Adw.PreferencesGroup]:
         group = Adw.PreferencesGroup(title="This account")
-        # Hotel and airport Wi-Fi. Without this a filtered laptop cannot
-        # reach the sign-in page, so it cannot get online at all — and the
-        # only fix was a terminal, which is not a fix.
-        captive = Adw.ActionRow(
-            title="Allow Wi-Fi sign-in",
-            subtitle="Lets this account open web pages for 10 minutes so a "
-                     "hotel or airport sign-in page can load. Other connections "
-                     "keep their limits, and the window closes on its own.",
-            subtitle_lines=3, activatable=True)
-        captive.add_suffix(Gtk.Image(icon_name="network-wireless-symbolic"))
-        captive.connect("activated", lambda _r: self.win.call(
-            lambda: self.win.client.set_captive_mode(user["uid"], 10),
-            done_msg=f"{user['username']} can sign in to Wi-Fi for 10 minutes"))
-        if user["mode"] == "unfiltered":
-            captive.set_sensitive(False)
-            captive.set_subtitle("This account can already open Wi-Fi sign-in pages.")
-        group.add(captive)
 
         # A child who forgets their password is otherwise locked out for
         # good: there is no root on this machine to reset it with. This

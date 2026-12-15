@@ -35,6 +35,8 @@ from kosherd.policy import (  # noqa: E402
     LAYOUTS,
 )
 
+from .appearance import Appearance  # noqa: E402
+
 APP_ID = "org.kosherlinux.Look"
 
 # Written for the person choosing, in the second person, with what each
@@ -94,9 +96,9 @@ TEXT = {
     "how_much_hint": "How soft the wallpaper looks behind them.",
     "transparency": "Transparency",
     "transparency_hint": "How much of the wallpaper shows through a window.",
-    "reset": "Back to the KosherOS look",
+    "reset": "Reset glass settings",
     "rest": "Everything else",
-    "rest_row": "Wallpaper, dark mode and text size",
+    "rest_row": "Personal photos, dark mode and text size",
     "rest_hint": "Settings does these well.",
     "open_settings": "Open Settings",
     "chosen": "{title} desktop",
@@ -382,6 +384,8 @@ class Window(Adw.ApplicationWindow):
         self.compositor_group = self._compositor_group()
         if self.compositor_group is not None:
             page.add(self.compositor_group)
+        self.appearance = Appearance(self.running is not None, _run_async, self.toasts.add_toast)
+        page.add(self.appearance)
         self.glass_group = self._glass_group()
         if self.glass_group is not None:
             page.add(self.glass_group)

@@ -20,7 +20,7 @@ leaves whichever session is running: GNOME, niri, Hyprland or Umbriel.
 
 The glass: the blur behind the taskbar and the windows on or off, how
 much, and how see-through the windows are, with a way back to the
-KosherOS look. All of it is written into Blur My Shell's own settings
+POM OS look. All of it is written into Blur My Shell's own settings
 for this account. The rest of
 the taskbar is tuned in its own settings, a right-click on the bar away.
 

@@ -335,7 +335,7 @@ def test_the_machine_wide_default_is_the_classic_layout():
     assert "num-workspaces" not in cp["org/gnome/desktop/wm/preferences"]
 
 
-def test_the_start_button_is_the_bais_hamikdosh_in_the_brand_blue_and_says_apps():
+def test_the_start_button_is_a_ruby_seed_grid_and_says_apps():
     cp = _dconf(DESKTOP_DCONF)
     arc = cp["org/gnome/shell/extensions/arcmenu"]
     # A picture alone did not tell anyone where the apps were.
@@ -344,13 +344,11 @@ def test_the_start_button_is_the_bais_hamikdosh_in_the_brand_blue_and_says_apps(
     # A filled button, so it stands out from the taskbar's other icons.
     assert arc["menu-button-bg-color"].startswith("(true,")
     assert arc["menu-layout"] == "'windows'"
-    # The Bais Hamikdosh, not the KosherOS mark: the mark is the admin app's
-    # icon and read as "admin" on the taskbar. Drawn at build by branding/rasters.py.
     icon = arc["menu-button-icon"].strip("'")
     assert icon.endswith("kosheros-home.png")
     assert icon.lstrip("/") in (ROOT / "branding/rasters.py").read_text()
-    # In the brand blue, on a pill it can be seen against.
-    assert "rgb(29,78,216)" in arc["menu-button-fg-color"]
+    # In the brand red, on a pill it can be seen against.
+    assert "rgb(174,25,68)" in arc["menu-button-fg-color"]
     assert "rgba(59,110,200" not in arc["menu-button-bg-color"]
     # And the fallback, should ArcMenu be missing from a build.
     fallback = cp["org/gnome/shell/extensions/dash-to-panel"]["show-apps-icon-file"].strip("'")
@@ -467,9 +465,9 @@ def test_umbriel_is_built_from_pinned_commits_and_checked():
 
 def test_umbriels_own_starter_config_is_the_kosheros_one():
     # Umbriel's starter, which says to copy it to ~/.config, has no shell at
-    # startup and none of the KosherOS keys; a person who copied it got a
+    # startup and none of the POM OS keys; a person who copied it got a
     # black desktop with no help or settings keys. The image puts the
-    # KosherOS config in its place, after os-image/files is in.
+    # POM OS config in its place, after os-image/files is in.
     files_in = CONTAINERFILE.index("COPY os-image/files/ /")
     over = CONTAINERFILE.index(
         "install -m 0644 /etc/xdg/umbriel/config.toml /usr/share/umbriel/config.toml")
@@ -629,7 +627,7 @@ def test_the_schema_copies_agree_on_the_layout():
         assert schema["$defs"]["user"]["properties"]["layout"]["enum"] == list(LAYOUTS)
 
 
-def test_the_apps_icon_is_the_bais_hamikdosh_in_the_brand_blue():
+def test_the_apps_icon_is_a_ruby_seed_grid():
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("rasters", ROOT / "branding/rasters.py")
@@ -637,20 +635,10 @@ def test_the_apps_icon_is_the_bais_hamikdosh_in_the_brand_blue():
     spec.loader.exec_module(rasters)
     icon = rasters.home_icon(256)
     assert icon.size == (256, 256) and icon.mode == "RGBA"
-    facade = icon.getpixel((60, 100))
-    assert facade[3] == 255 and facade[2] > facade[0], "opaque, and blue"
-    # The Ulam's entrance, 20 amos wide and 40 high, has no doors: open
-    # above the Heichal's doorway, which stands 20 amos tall inside it.
-    assert icon.getpixel((128, 150))[3] == 0, "the entrance is open"
-    assert icon.getpixel((128, 200)) == rasters.BRAND_BLUE_DEEP, "the Heichal doorway"
-    # The lowest beam above the entrance is an amah wider on each side
-    # than the opening; the top one is five amos wider.
-    assert icon.getpixel((110, 135)) == rasters.BRAND_BLUE_DEEP
-    assert icon.getpixel((102, 135))[3] == 255 and icon.getpixel((102, 135)) != rasters.BRAND_BLUE_DEEP
-    assert icon.getpixel((102, 111)) == rasters.BRAND_BLUE_DEEP
-    # Steps below the facade, wider than it; nothing in the corners.
-    assert icon.getpixel((10, 240))[3] == 255, "the bottom step"
-    assert icon.getpixel((10, 200))[3] == 0, "beside the facade"
+    for x in (60, 196):
+        for y in (60, 196):
+            assert icon.getpixel((x, y)) == (174, 25, 68, 255)
+    assert icon.getpixel((128, 128))[3] == 0
     assert icon.getpixel((8, 8))[3] == 0, "transparent corners"
     # Every size comes from the one description, down to the taskbar's.
     assert rasters.home_icon(24).size == (24, 24)

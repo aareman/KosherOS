@@ -1,4 +1,4 @@
-# KosherOS seed for Noctalia, the shell of the advanced (niri) desktop.
+# POM OS seed for Noctalia, the shell of the advanced (niri) desktop.
 #
 # kosher-layout copies this to ~/.config/noctalia/config.toml the first time
 # an account signs in to the niri session, and never touches it again: from
@@ -8,7 +8,7 @@
 # Every key not listed here is Noctalia's own default. The two that matter:
 #   - the polkit agent, without which the admin app's password prompts have
 #     nowhere to appear in this session;
-#   - the KosherOS wallpaper, so the advanced desktop is still recognisably
+#   - the POM OS wallpaper, so the advanced desktop is still recognisably
 #     the same machine.
 
 [shell]
@@ -17,8 +17,8 @@ telemetry_enabled = false
 
 [theme]
 # Light, to match the login screen and the classic desktop, and the
-# KosherOS colours: Noctalia takes its palette from the wallpaper (the
-# sand, amber and olive of the artwork), so the advanced desktop looks
+# POM OS colours: Noctalia takes its palette from the wallpaper (the
+# ivory, ruby and plum of the artwork), so the advanced desktop looks
 # like this machine rather than like Noctalia's own dark default. The
 # bundled palettes (Catppuccin, Nord, Gruvbox and the rest) stay a click
 # away in the shell's settings; a choice made there is written to

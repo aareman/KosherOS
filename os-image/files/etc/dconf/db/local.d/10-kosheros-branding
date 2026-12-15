@@ -1,18 +1,15 @@
-# KosherOS desktop branding defaults (dconf; see also 10-kosheros-locks).
-# The XML, not the PNG: it lists a crop per screen shape, each keeping the
-# wordmark in the top-left corner, and gnome-bg picks the one that matches
-# the screen. "zoom" on the single 3:2 picture cropped from the centre and
-# cut the word off on 16:9 and 4:3 screens. See branding/rasters.py.
+# POM OS desktop branding defaults (dconf; see also 10-kosheros-locks).
+# The default crop keeps the fruit visible across screen shapes.
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/backgrounds/kosheros/kosheros.xml'
-picture-uri-dark='file:///usr/share/backgrounds/kosheros/kosheros.xml'
+picture-uri-dark='file:///usr/share/backgrounds/kosheros/noir.jpg'
 picture-options='zoom'
-primary-color='#0b1a33'
+primary-color='#291120'
 
 [org/gnome/desktop/screensaver]
 picture-uri='file:///usr/share/backgrounds/kosheros/kosheros.xml'
 picture-options='zoom'
-primary-color='#0b1a33'
+primary-color='#291120'
 
 [org/gnome/login-screen]
 # A small logo: GDM draws it at native size next to the login controls, and
@@ -23,8 +20,7 @@ disable-user-list=false
 banner-message-enable=false
 
 [org/gnome/desktop/interface]
-# Light by default, to match the wizard and login screen — the
-# "airy cloud" look. A preference, not locked: a user may switch to dark.
+accent-color='red'
 color-scheme='default'
 
 [org/gnome/shell]

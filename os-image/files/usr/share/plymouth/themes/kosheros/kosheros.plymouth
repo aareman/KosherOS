@@ -1,6 +1,6 @@
 [Plymouth Theme]
-Name=KosherOS
-Description=KosherOS boot splash
+Name=POM OS
+Description=POM OS boot splash
 ModuleName=script
 
 [script]

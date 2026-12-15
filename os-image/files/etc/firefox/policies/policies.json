@@ -9,13 +9,13 @@
     "SearchEngines": {
       "Add": [
         {
-          "Name": "KosherOS",
+          "Name": "POM OS",
           "URLTemplate": "http://127.0.0.1:8888/search?q={searchTerms}",
           "Method": "GET",
           "Description": "Filtered search on this computer"
         }
       ],
-      "Default": "KosherOS"
+      "Default": "POM OS"
     },
     "SearchSuggestEnabled": false,
     "DisablePocket": true,

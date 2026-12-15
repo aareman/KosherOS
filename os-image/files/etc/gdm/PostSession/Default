@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KosherOS: the guest session leaves no trace — wipe its home after every
+# POM OS: the guest session leaves no trace — wipe its home after every
 # sign-out. GDM runs this hook as root with $USER set to the session user.
 if [ "$USER" = "kosher-guest" ] && [ -d /home/kosher-guest ]; then
     rm -rf /home/kosher-guest

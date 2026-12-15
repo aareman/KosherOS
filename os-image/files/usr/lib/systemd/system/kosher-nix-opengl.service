@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS: graphics drivers for Nix apps
+Description=POM OS: graphics drivers for Nix apps
 Documentation=file:///usr/share/kosher/nix-opengl-driver.env
 # Nix apps find their OpenGL and Vulkan drivers in /run/opengl-driver, as
 # on NixOS (the tmpfiles line points it at the root this service makes).

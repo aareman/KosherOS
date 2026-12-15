@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS DNS for unfiltered users (no safe search, no family filter)
+Description=POM OS DNS for unfiltered users (no safe search, no family filter)
 After=kosher-firewall.service network.target
 # Started by kosherd only while some user is in unfiltered mode.
 StartLimitIntervalSec=0

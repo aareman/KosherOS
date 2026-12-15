@@ -1,8 +1,8 @@
 [Unit]
-Description=KosherOS: a Hyprland session
+Description=POM OS: a Hyprland session
 Documentation=file:///usr/share/doc/kosher/desktop.md
 # niri and Umbriel run as systemd user services and bring up
-# graphical-session.target themselves. Hyprland does not, so the KosherOS
+# graphical-session.target themselves. Hyprland does not, so the POM OS
 # Hyprland configuration (/etc/xdg/hypr/hyprland.lua) starts this target
 # once Hyprland is up and stops it on the way out. That is what runs the
 # sign-in helper and the time-limit warnings in a Hyprland session, as they

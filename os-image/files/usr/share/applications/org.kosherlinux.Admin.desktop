@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=KosherOS Admin
+Name=POM OS Admin
 Comment=Manage profiles, filter modes, approved apps, and updates
 Exec=kosher-admin
 Icon=org.kosherlinux.Admin
 Terminal=false
 Categories=System;Settings;
-Keywords=kosher;filter;admin;parental;
+Keywords=pom;kosher;filter;admin;parental;

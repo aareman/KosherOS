@@ -1,4 +1,4 @@
-# SearXNG configuration for KosherOS.
+# SearXNG configuration for POM OS.
 #
 # This instance is not a general-purpose metasearch engine: it is the
 # back end of kosher-search, which filters everything it returns. So it
@@ -11,7 +11,7 @@
 use_default_settings: true
 
 general:
-  instance_name: "KosherOS Search"
+  instance_name: "POM OS Search"
   # Nothing here should invite a user to reconfigure the engine.
   enable_metrics: false
   donation_url: false

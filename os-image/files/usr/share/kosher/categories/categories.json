@@ -1,6 +1,6 @@
 {
   "version": "seed-1",
-  "source": "KosherOS seed list",
+  "source": "POM OS seed list",
   "comment": "A SEED, not a filter. It exists so the mechanism works out of the box and can be tested; real coverage comes from an imported list (scripts/fetch-categories.py) and later from the portal. See docs/content-filtering.md.",
   "domains": {
     "adult": [

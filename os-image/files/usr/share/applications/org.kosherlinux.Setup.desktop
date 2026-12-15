@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=KosherOS Setup
+Name=POM OS Setup
 Comment=Finish setting up this computer
 Exec=kosher-setup
-Icon=security-high
+Icon=org.kosherlinux.Setup
 Terminal=false
 NoDisplay=true
 Categories=System;Settings;

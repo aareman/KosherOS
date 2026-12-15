@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS: per-app keys from this account's app.conf
+Description=POM OS: per-app keys from this account's app.conf
 Documentation=file:///usr/share/doc/kosher/desktop.md
 # keyd-application-mapper, upstream's, for people who wrote
 # ~/.config/keyd/app.conf. It watches which window is in front (GNOME

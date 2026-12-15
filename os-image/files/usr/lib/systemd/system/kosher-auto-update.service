@@ -1,5 +1,5 @@
 [Unit]
-Description=Download a new KosherOS version for the next restart, when one is due
+Description=Download a new POM OS version for the next restart, when one is due
 After=kosherd.service network-online.target
 Wants=network-online.target
 Requires=kosherd.service

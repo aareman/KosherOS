@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS first-boot setup wizard
+Description=POM OS first-boot setup wizard
 # Runs INSTEAD of the login screen while no admin account exists: a freshly
 # installed machine has no user to log in as. kosherd closes the setup API
 # once the wizard finishes, and FinishSetup disables this unit.

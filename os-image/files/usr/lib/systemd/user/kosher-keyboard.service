@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS: apply this account's keyboard remaps
+Description=POM OS: apply this account's keyboard remaps
 Documentation=file:///usr/share/doc/kosher/desktop.md
 # Runs for the whole graphical session, as the person signed in. It sends
 # their own keyd file (~/.config/keyd/default.conf) to kosherd at sign-in

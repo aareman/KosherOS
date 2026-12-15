@@ -1,13 +1,13 @@
 # shellcheck shell=sh
 # (sourced by every login shell, so it has no shebang of its own.)
-# KosherOS: developer tools trust the filter's certificate.
+# POM OS: developer tools trust the filter's certificate.
 #
 # In "Filtered internet" mode this computer reads the account's HTTPS with
 # its own certificate authority, which is in the system trust store. Browsers,
 # curl, git and Go read that store; the language package managers mostly
 # carry their own certificate bundles and would refuse every download with a
 # certificate error. These variables point each of them at the system bundle
-# (which contains the KosherOS authority once inspection is set up, and is
+# (which contains the POM OS authority once inspection is set up, and is
 # just Fedora's ordinary bundle otherwise, so they are harmless on an
 # account that is not inspected). Kept in step with
 # /etc/environment.d/50-kosher-ca.conf, which covers apps started from the

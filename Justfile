@@ -1,4 +1,4 @@
-# KosherOS developer workflow. Run inside the devenv shell (`devenv shell`,
+# POM OS developer workflow. Run inside the devenv shell (`devenv shell`,
 # or automatic with direnv): it brings python/pytest, just, nft, qemu,
 # cloud-localds, podman and the git hooks.
 #
@@ -418,7 +418,7 @@ vm-status:
 [group('install media')]
 iso: _sudo build (_bib "anaconda-iso" "os-image/iso-config.toml" image "bootiso")
     python3 scripts/brand-iso.py build/bootiso/install.iso
-    @echo "Copy the KosherOS-*.iso in build/bootiso onto a USB stick or Ventoy, or: just boot-iso"
+    @echo "Copy the POM-OS-*.iso in build/bootiso onto a USB stick or Ventoy, or: just boot-iso"
 
 # image-builder labels its working store, which needs real root: sudo.
 # The installed machine follows CHANNEL for its updates. This uses the
@@ -498,12 +498,12 @@ release-iso CHANNEL="stable": _sudo
         exit 1
     fi
     version="$(podman run --rm "$ref" cat /usr/share/kosher/VERSION | tr -d '[:space:]')"
-    echo "release ISO from $ref (KosherOS $version)"
+    echo "release ISO from $ref (POM OS $version)"
     just _bib anaconda-iso os-image/iso-config.toml "$ref" bootiso
     python3 scripts/brand-iso.py build/bootiso/install.iso --version "$version"
-    echo "Copy the KosherOS-*.iso in build/bootiso onto a USB stick or Ventoy. Machines installed from it follow the {{CHANNEL}} channel."
+    echo "Copy the POM-OS-*.iso in build/bootiso onto a USB stick or Ventoy. Machines installed from it follow the {{CHANNEL}} channel."
 
-# A raw disk image to write to a USB stick, so KosherOS can be tried on real
+# A raw disk image to write to a USB stick, so POM OS can be tried on real
 # hardware WITHOUT touching the machine's internal disk: the stick holds a
 # complete, persistent system that boots like an installed one. (Not a live
 # ISO — see docs/branding.md; a "try then click Install" image is still missing.)

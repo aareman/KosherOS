@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS: warn before this account's time runs out
+Description=POM OS: warn before this account's time runs out
 Documentation=file:///usr/share/doc/kosher/time-limits.md
 # Runs for the whole graphical session, as the person signed in. kosherd
 # decides when time is short and says so on the system bus; this turns

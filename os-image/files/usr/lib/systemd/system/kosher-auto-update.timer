@@ -1,5 +1,5 @@
 [Unit]
-Description=Look for a new KosherOS version on the administrator's schedule
+Description=Look for a new POM OS version on the administrator's schedule
 # kosherd enables or stops this to match the schedule in the policy
 # (updates.auto); "off" stops it. It fires once a day and kosherd decides
 # whether a check is due (kosherd/updates.py), because "every two weeks"

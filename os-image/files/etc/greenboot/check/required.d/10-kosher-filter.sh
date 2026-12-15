@@ -4,7 +4,7 @@
 # greenboot runs every required check after boot. If one fails on the first
 # boot of a newly staged image, the boot counter runs down and the machine
 # returns to the deployment it came from, by itself, with nobody present.
-# That floor matters more here than on an ordinary server: a KosherOS
+# That floor matters more here than on an ordinary server: a POM OS
 # machine has no sudo and no root shell, so a family cannot repair a bad
 # update from the inside. The update path has to be able to undo itself.
 #

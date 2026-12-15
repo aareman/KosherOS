@@ -1,7 +1,7 @@
 # bootc-image-builder config for the INSTALLER ISO (the one people install from).
 #
 # No users and no passwords are baked in: the installed machine runs the
-# KosherOS first-boot wizard, which creates the administrator account.
+# POM OS first-boot wizard, which creates the administrator account.
 #
 # The disk question is answered as far as it safely can be, and no further.
 # A %pre script looks at the machine: if there is exactly one internal,
@@ -85,7 +85,7 @@ fi
 '''
 
 [customizations.installer.modules]
-# Trim the installer to what KosherOS needs: no user creation (the wizard
+# Trim the installer to what POM OS needs: no user creation (the wizard
 # does that) and no subscription screens.
 disable = [
   "org.fedoraproject.Anaconda.Modules.Users",

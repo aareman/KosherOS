@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Welcome to KosherOS
+Name=Welcome to POM OS
 Comment=What this computer is and where things are, once per account
 Exec=kosher-welcome
 Icon=kosheros

@@ -4,7 +4,7 @@
 On a disk that already holds a system, Anaconda's web UI selects "Share
 disk with other operating systems" by itself and lists mount-point
 assignment beside it; no configuration hides either. Keeping Windows next
-to KosherOS is a way around the filter, so "Use entire disk" comes first
+to POM OS is a way around the filter, so "Use entire disk" comes first
 and is selected, and the other ways are shown only after "Other ways to
 install (advanced)" is clicked.
 

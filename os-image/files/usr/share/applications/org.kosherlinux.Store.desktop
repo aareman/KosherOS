@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=KosherOS Store
+Name=POM OS Store
 Comment=Install approved applications
 Exec=kosher-store
-Icon=system-software-install
+Icon=org.kosherlinux.Store
 Terminal=false
 Categories=System;PackageManager;
 Keywords=install;apps;software;store;

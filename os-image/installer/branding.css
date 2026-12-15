@@ -1,6 +1,6 @@
-/* KosherOS: replaces Cockpit's Fedora branding in the installer only
+/* POM OS: replaces Cockpit's Fedora branding in the installer only
    (the web UI is a Cockpit page and takes its colours and logo from here).
-   The navy is the boot splash's, as in the old installer's theme. */
+   The plum is the boot splash's, as in the old installer's theme. */
 #badge {
     inline-size: 225px;
     block-size: 80px;
@@ -10,13 +10,13 @@
 }
 
 #brand::before {
-    content: "KosherOS";
+    content: "POM OS";
 }
 
 .anaconda {
-    --brand-default-light: #6f8fc4;
-    --brand-default: #2b4a7e;
-    --brand-default-dark: #0d1729;
+    --brand-default-light: #ff98ad;
+    --brand-default: #aa1643;
+    --brand-default-dark: #291120;
 
     .logo {
         background-image: url("logo.png");

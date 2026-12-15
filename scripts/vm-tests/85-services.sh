@@ -185,4 +185,36 @@ assert int(pathlib.Path(result.stdout.strip()).read_text()) != 0
 PY
 }
 assert_that "[N9] a fresh derivation builds unprivileged, with sandbox fallback disabled" build_in_sandbox
+section "[U1] kosherd's updates can install an image with new SELinux types"
+# kosherd runs bootc itself. Started from kosherd's domain bootc must land in
+# install_t, the one domain allowed to write labels the running policy does
+# not know yet (a newer image's own); left in unconfined_service_t, an image
+# that brought a new policy module failed with fsetxattr EINVAL
+# (kosher-bootc.te). The harness switches machines from a root shell, which
+# always lands in install_t, so only this asks the kernel the kosherd case.
+bootc_domain_under_kosherd() {
+    python3 - <<'PY'
+import os, subprocess
+fs = '/sys/fs/selinux'
+proc = open(f'{fs}/class/process/index').read().strip()
+def ask(name, query):
+    fd = os.open(f'{fs}/{name}', os.O_RDWR)
+    try:
+        os.write(fd, query.encode())
+        return os.read(fd, 4096).decode().strip('\0').strip()
+    finally:
+        os.close(fd)
+pid = subprocess.run(['systemctl', 'show', '-P', 'MainPID', 'kosherd'],
+                     capture_output=True, text=True, check=True).stdout.strip()
+kosherd = open(f'/proc/{pid}/attr/current').read().strip('\0').strip()
+assert kosherd.split(':')[2] == 'unconfined_service_t', kosherd
+bootc = os.getxattr('/usr/bin/bootc', 'security.selinux').decode().strip('\0')
+new = ask('create', f'{kosherd} {bootc} {proc}')
+assert new.split(':')[2] == 'install_t', f'bootc under kosherd runs as {new}'
+allowed = int(ask('access', f'{kosherd} {new} {proc}').split()[0], 16)
+bit = int(open(f'{fs}/class/process/perms/transition').read()) - 1
+assert allowed & (1 << bit), f'{kosherd} may not enter {new}'
+PY
+}
+assert_that "[U1] bootc started by kosherd runs in install_t" bootc_domain_under_kosherd
 report

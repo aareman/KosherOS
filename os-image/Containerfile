@@ -486,9 +486,14 @@ RUN true && \
      semanage port -m -t dns_port_t -p udp 5356) && \
     (semanage port -a -t dns_port_t -p tcp 5356 || \
      semanage port -m -t dns_port_t -p tcp 5356) && \
-    checkmodule -M -m -o /tmp/kosher-dnsmasq-nftset.mod /usr/share/kosher/selinux/kosher-dnsmasq-nftset.te && \
-    semodule_package -o /tmp/kosher-dnsmasq-nftset.pp -m /tmp/kosher-dnsmasq-nftset.mod && \
-    semodule -i /tmp/kosher-dnsmasq-nftset.pp && rm -f /tmp/kosher-dnsmasq-nftset.* && \
+    # Every module in the directory (kosher-bootc.te says why bootc needs one).
+    for te in /usr/share/kosher/selinux/*.te; do \
+        m=$(basename "$te" .te) && \
+        checkmodule -M -m -o "/tmp/$m.mod" "$te" && \
+        semodule_package -o "/tmp/$m.pp" -m "/tmp/$m.mod" && \
+        semodule -i "/tmp/$m.pp" && rm -f "/tmp/$m.mod" "/tmp/$m.pp" || exit 1; \
+    done && \
+    semodule -l | grep -qx kosher-dnsmasq-nftset && semodule -l | grep -qx kosher-bootc && \
     # The Nix store: nothing in Fedora's policy names /nix, so it is
     # default_t, and systemd labels a new socket from the rule for its
     # PATH — which is how nix-daemon.socket failed with "Permission

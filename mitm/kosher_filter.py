@@ -691,7 +691,7 @@ class YouTube:
     PREVIEW_PATHS = ("/an_webp/", "/an_/")
 
     # The feeds: the home page, search results, the sidebar of suggestions.
-    # Only pruned for an account limited to approved channels, and only
+    # Only pruned for an account that can play nothing else, and only
     # then because the alternative is a wall of videos that all fail to
     # play — which teaches a child that the computer is broken rather than
     # that the choice was made deliberately.
@@ -897,6 +897,251 @@ class YouTube:
             return {k: YouTube.prune_feed(v, allowed, depth + 1)
                     for k, v in node.items()}
         return node
+
+    # -- finding an approved channel --------------------------------------
+    SEARCH_PATH = "/youtubei/v1/search"
+    INITIAL_DATA = "var ytInitialData = "
+    # What a results page says for itself, rather than shows from a channel.
+    SEARCH_NOTICES = {"messageRenderer", "backgroundPromoRenderer",
+                      "continuationItemRenderer", "showingResultsForRenderer"}
+    # How many approved channels a search that names none of them lists.
+    MAX_OFFERED = 25
+
+    @staticmethod
+    def only_approved(settings: dict) -> bool:
+        """Can this account play nothing but its approved channels? Either
+        the others are blocked, or they answer to the kinds and every kind
+        is turned off."""
+        from kosherd.policy import YOUTUBE_CATEGORIES
+
+        if not settings.get("allowed_channels"):
+            return False
+        if settings.get("other_channels") != "categories":
+            return True
+        kinds = set(YOUTUBE_CATEGORIES) - {YouTube.SHORTS_KIND}
+        return kinds <= set(settings.get("blocked_categories") or [])
+
+    @staticmethod
+    def is_suggest_api(path: str) -> bool:
+        return (path or "").split("?", 1)[0] == "/complete/search"
+
+    @staticmethod
+    def is_results_page(path: str) -> bool:
+        return (path or "").split("?", 1)[0] == "/results"
+
+    @staticmethod
+    def query_of(flow) -> str:
+        """What was searched for: the address's, or the request's JSON."""
+        from urllib.parse import parse_qs
+
+        asked = parse_qs(urlsplit(flow.request.path or "").query)
+        for name in ("search_query", "q"):
+            if asked.get(name):
+                return asked[name][0]
+        try:
+            document = json.loads(flow.request.get_text(strict=False) or "")
+            return str(document.get("query") or "")
+        except (AttributeError, ValueError):
+            return ""
+
+    @staticmethod
+    def channels_matching(query: str, settings: dict) -> list[str]:
+        """The approved channels a search names, the nearest first.
+
+        "torah anytime", "TorahAnytime" and "@torahanytime1" are one
+        channel to the person typing, so spaces and punctuation are not
+        compared. A word of the search found in the name is a match too.
+        """
+        def squash(text):
+            return "".join(ch for ch in text.lower() if ch.isalnum())
+
+        names = settings.get("channel_names") or {}
+        whole = squash(query or "")
+        words = [w for w in map(squash, (query or "").split()) if len(w) > 2]
+        found = []
+        for order, ref in enumerate(settings.get("allowed_channels") or []):
+            spelled = [squash(s) for s in (names.get(ref), YouTube.handle(ref)) if s]
+            if not whole or not spelled:
+                continue
+            if any(s.startswith(whole) for s in spelled):
+                found.append((0, order, ref))
+            elif any(whole in s or (len(s) > 2 and s in whole) for s in spelled):
+                found.append((1, order, ref))
+            elif any(w in s for w in words for s in spelled):
+                found.append((2, order, ref))
+        return [ref for _rank, _order, ref in sorted(found)]
+
+    @staticmethod
+    def handle(ref: str) -> str | None:
+        key = YouTube.channel_key(ref)
+        return key if key and key.startswith("@") else None
+
+    @staticmethod
+    def initial_picture(name: str) -> str:
+        """The channel's first letter on a circle: its real picture is
+        known only to YouTube."""
+        letter = next((ch for ch in name if ch.isalnum()), "?").upper()
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176">'
+               '<circle cx="88" cy="88" r="88" fill="#3d5a80"/><text x="88" y="88" '
+               'dy=".35em" text-anchor="middle" font-family="sans-serif" font-size="80" '
+               f'fill="#fff">{letter}</text></svg>')
+        return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+    @staticmethod
+    def channel_card(ref: str, settings: dict) -> dict | None:
+        """An approved channel as YouTube's results show one."""
+        key = YouTube.channel_key(ref)
+        if not key:
+            return None
+        handle = YouTube.handle(ref)
+        if not handle and not YouTube.CHANNEL_ID.fullmatch(key):
+            return None
+        name = (settings.get("channel_names") or {}).get(ref) or handle or key
+        url = f"/{handle}" if handle else f"/channel/{key}"
+        endpoint = {"commandMetadata": {"webCommandMetadata": {
+            "url": url, "webPageType": "WEB_PAGE_TYPE_CHANNEL", "rootVe": 3611,
+            "apiUrl": "/youtubei/v1/browse"}}}
+        if handle:
+            # Only YouTube knows the id behind a handle, and its app opens
+            # a channel by id; the address is opened as a link instead.
+            endpoint = {"commandMetadata": {"webCommandMetadata": {
+                            "url": url, "webPageType": "WEB_PAGE_TYPE_UNKNOWN", "rootVe": 83769}},
+                        "urlEndpoint": {"url": "https://www.youtube.com" + url}}
+        else:
+            endpoint["browseEndpoint"] = {"browseId": key, "canonicalBaseUrl": url}
+        return {"channelRenderer": {
+            "channelId": "" if handle else key,
+            "title": {"simpleText": name},
+            "navigationEndpoint": endpoint,
+            "thumbnail": {"thumbnails": [{"url": YouTube.initial_picture(name),
+                                          "width": 176, "height": 176}]},
+            "descriptionSnippet": {"runs": [{"text": "Approved on this computer"}]},
+            "shortBylineText": {"runs": [{"text": name, "navigationEndpoint": endpoint}]},
+        }}
+
+    @staticmethod
+    def named_anywhere(node, depth: int = 0) -> set:
+        """Every channel this entry links to, wherever in it the link is."""
+        named = set()
+        if depth > 24:
+            return named
+        if isinstance(node, dict):
+            named.update(node[key] for key in ("browseId", "channelId", "canonicalBaseUrl")
+                         if isinstance(node.get(key), str) and node[key])
+        for value in (node.values() if isinstance(node, dict)
+                      else node if isinstance(node, list) else ()):
+            named |= YouTube.named_anywhere(value, depth + 1)
+        return named
+
+    @staticmethod
+    def prune_search(document, allowed: set):
+        """Leave only approved channels' entries in search results.
+
+        prune_feed takes out the videos that name a channel. Results also
+        carry playlists, Shorts rows and shelves, which name theirs
+        elsewhere or not at all, and advertisements. Here, unlike a feed,
+        an entry has to name an approved channel to stay, or be one of the
+        page's own notices.
+        """
+        keys = YouTube.channel_keys(allowed)
+
+        def keeps(item) -> bool:
+            if isinstance(item, dict) and item.keys() & YouTube.SEARCH_NOTICES:
+                return True
+            return bool(YouTube.channel_keys(YouTube.named_anywhere(item)) & keys)
+
+        def walk(node, depth=0):
+            if depth > 24:
+                return node
+            if isinstance(node, list):
+                return [walk(item, depth + 1) for item in node]
+            if not isinstance(node, dict):
+                return node
+            out = {}
+            for key, value in node.items():
+                if key == "itemSectionRenderer" and isinstance(value, dict):
+                    contents = value.get("contents")
+                    value = {**value, "contents": [i for i in contents if keeps(i)]
+                             if isinstance(contents, list) else contents}
+                    out[key] = value
+                elif key == "secondaryContents" and not keeps(value):
+                    continue  # the panel beside the results
+                else:
+                    out[key] = walk(value, depth + 1)
+            return out
+
+        return walk(document)
+
+    @staticmethod
+    def offer_channels(document, query: str, settings: dict, always: bool):
+        """Put the approved channels a search names at the top of it.
+
+        YouTube ranks its own way, and a search for an approved channel
+        could come back without it: the rest is taken out, and there was
+        no way left to reach the channel. `always`: where nothing else can
+        be watched, a search that names none of them lists them all.
+        """
+        refs = YouTube.channels_matching(query, settings)
+        if not refs and always:
+            refs = list(settings.get("allowed_channels") or [])
+        cards = {YouTube.channel_key(r): YouTube.channel_card(r, settings)
+                 for r in refs[:YouTube.MAX_OFFERED]}
+        cards = {key: card for key, card in cards.items() if card}
+        contents = document.get("contents") if isinstance(document, dict) else None
+        if not cards or not isinstance(contents, dict):
+            return document  # not a first page: more of the same results
+        columns = contents.get("twoColumnSearchResultsRenderer")
+        holder = (columns or {}).get("primaryContents") if columns else contents
+        sections = ((holder or {}).get("sectionListRenderer") or {}).get("contents")
+        if not isinstance(sections, list):
+            return document
+        # YouTube's own card, with the picture and the Subscribe button, is
+        # better than ours wherever it is in the results already.
+        theirs = set()
+
+        def collect(node, depth=0):
+            if depth > 24:
+                return
+            if isinstance(node, dict):
+                card = node.get("channelRenderer")
+                if isinstance(card, dict):
+                    theirs.update(YouTube.channel_keys(YouTube.named_anywhere(card)))
+            for value in (node.values() if isinstance(node, dict)
+                          else node if isinstance(node, list) else ()):
+                collect(value, depth + 1)
+
+        collect(sections)
+        cards = [card for key, card in cards.items() if key not in theirs]
+        if cards:
+            import copy
+
+            document = copy.deepcopy(document)
+            holder = document["contents"]
+            if columns:
+                holder = holder["twoColumnSearchResultsRenderer"]["primaryContents"]
+            holder["sectionListRenderer"]["contents"].insert(
+                0, {"itemSectionRenderer": {"contents": cards}})
+        return document
+
+    @staticmethod
+    def suggestions(body: str, query: str, settings: dict) -> str | None:
+        """The completions, as the approved channels the typing matches.
+        None for an answer whose shape is not the known one."""
+        match = re.fullmatch(r"\s*([\w.$]+\()?(\[[\s\S]*\])(\)?;?\s*)", body)
+        try:
+            document = json.loads(match.group(2)) if match else None
+        except ValueError:
+            return None
+        if not isinstance(document, list) or len(document) < 2 \
+                or not isinstance(document[1], list):
+            return None
+        names = settings.get("channel_names") or {}
+        offered = [names.get(ref) or YouTube.handle(ref)
+                   for ref in YouTube.channels_matching(query, settings)]
+        entries = [name for name in offered if name]
+        plain = bool(document[1]) and isinstance(document[1][0], str)
+        document[1] = entries if plain else [[name, 0, [512]] for name in entries]
+        return (match.group(1) or "") + json.dumps(document) + match.group(3)
 
     @staticmethod
     def restrict_header(settings: dict) -> str | None:
@@ -3099,6 +3344,12 @@ class KosherFilter:
         settings = self.policy.youtube_for(uid)
         allowed = settings.get("allowed_channels") or []
         blocked = settings.get("blocked_categories") or []
+        # An approved channel plays whatever kinds are turned off, Shorts
+        # included, unless the admin had the kinds apply to it too.
+        kept_to_kinds = YouTube.channel_keys(settings.get("category_channels"))
+        everything = [c for c in allowed if YouTube.channel_key(c) not in kept_to_kinds]
+        others = settings.get("other_channels") == "categories"
+        only_approved = YouTube.only_approved(settings)
         path = flow.request.path or ""
         if not allowed and not blocked:
             # Said once per video rather than once per request: when a
@@ -3112,17 +3363,26 @@ class KosherFilter:
 
         no_shorts = YouTube.SHORTS_KIND in blocked
         if YouTube.is_player_api(path) or (no_shorts and YouTube.is_reel_api(path)):
-            if no_shorts and YouTube.playing_a_short(flow):
+            if (no_shorts and YouTube.playing_a_short(flow)
+                    and not self._plays_everything(flow, everything)):
                 self._refuse_youtube_player(flow, "Shorts are turned off on this computer",
                                             "shorts")
                 return
-            self._filter_youtube_player(flow, allowed, blocked)
+            self._filter_youtube_player(flow, allowed, blocked, everything, others)
             return
         if YouTube.is_feed_api(path):
             # Every feed, not only the ones whose entries need dropping:
             # the hover players come out for any account with YouTube
             # limits, since a preview answers to none of them.
-            self._filter_youtube_feed(flow, set(allowed), no_shorts)
+            self._filter_youtube_feed(flow, set(allowed) if only_approved else set(),
+                                      no_shorts, settings)
+            return
+        if YouTube.is_suggest_api(path):
+            if only_approved:
+                self._suggest_approved_channels(flow, settings)
+            return
+        if YouTube.is_results_page(path):
+            self._filter_youtube_results_page(flow, settings, only_approved, no_shorts)
             return
         if not any(path.startswith(p) for p in YouTube.WATCH_PATHS):
             return
@@ -3130,31 +3390,48 @@ class KosherFilter:
         content_type = (flow.response.headers.get("content-type") or "").lower()
         if "text/html" not in content_type:
             return
-        if no_shorts and YouTube.is_shorts_page(path):
+        if (no_shorts and YouTube.is_shorts_page(path)
+                and not self._plays_everything(flow, everything)):
             self._block(flow, flow.request.pretty_url,
                         " because Shorts are turned off", why="youtube:shorts")
             return
         body = flow.response.get_text(strict=False) or ""
-        why = self._youtube_verdict(body, allowed, blocked)
+        why = self._youtube_verdict(body, allowed, blocked, everything=everything,
+                                    others=others)
         if why:
             self._block(flow, flow.request.pretty_url, why,
                         why="youtube:" + ("channel" if "channels" in why
                                           else "category"))
 
     @staticmethod
+    def _plays_everything(flow: http.HTTPFlow, everything: list) -> bool:
+        """Is this video from a channel whose every video is allowed?"""
+        if not everything:
+            return False
+        body = flow.response.get_text(strict=False) or ""
+        return bool(YouTube.channel_keys(YouTube.channel_of(body))
+                    & YouTube.channel_keys(everything))
+
+    @staticmethod
     def _youtube_verdict(body: str, allowed: list, blocked: list,
-                         strict_unknown: bool = False) -> str | None:
+                         strict_unknown: bool = False, everything: list = (),
+                         others: bool = False) -> str | None:
         """Why this video may not be watched, or None.
 
         `strict_unknown`: a video whose category cannot be read counts as
         blocked. Right for the player JSON, where the microformat always
         names one and its absence means something is being hidden; wrong
         for a page's HTML, which may simply not carry it.
+        `everything`: the approved channels no kind is turned off for.
+        `others`: channels that are not approved answer to the kinds
+        rather than being refused outright.
         """
         if allowed:
             named = YouTube.channel_keys(YouTube.channel_of(body))
-            if not (named & YouTube.channel_keys(allowed)):
+            if not others and not (named & YouTube.channel_keys(allowed)):
                 return " because only approved channels are allowed"
+            if named & YouTube.channel_keys(everything):
+                return None
         kinds = set(blocked) - {YouTube.SHORTS_KIND}
         if kinds:
             category = YouTube.category_of(body)
@@ -3164,8 +3441,60 @@ class KosherFilter:
                 return " because the video's kind could not be checked"
         return None
 
+    @staticmethod
+    def _youtube_feed(document, allowed: set, no_shorts: bool, settings: dict,
+                      query: str | None):
+        """A feed as this account sees it; `query` when it is a search."""
+        pruned = YouTube.prune_feed(document, allowed) if allowed else document
+        if query is not None and allowed:
+            pruned = YouTube.prune_search(pruned, allowed)
+        if no_shorts:
+            pruned = YouTube.prune_shorts(pruned)
+        pruned = YouTube.prune_previews(pruned)
+        if query is not None:
+            pruned = YouTube.offer_channels(pruned, query, settings, always=bool(allowed))
+        return pruned
+
+    def _suggest_approved_channels(self, flow: http.HTTPFlow, settings: dict) -> None:
+        """The search box completes to the approved channels.
+
+        YouTube's own completions are searches whose results this account
+        then sees nothing of, and never the channel it can watch.
+        """
+        answer = YouTube.suggestions(flow.response.get_text(strict=False) or "",
+                                     YouTube.query_of(flow), settings)
+        if answer is None:
+            return
+        flow.response.text = answer
+        flow.response.headers["x-kosheros"] = "youtube-suggestions-filtered"
+        flow.response.headers.pop("content-length", None)
+
+    def _filter_youtube_results_page(self, flow: http.HTTPFlow, settings: dict,
+                                     only_approved: bool, no_shorts: bool) -> None:
+        """A results page opened by its address or reloaded: the same feed,
+        written into the page instead of fetched."""
+        body = flow.response.get_text(strict=False) or ""
+        allowed = set(settings.get("allowed_channels") or []) if only_approved else set()
+        start = body.find(YouTube.INITIAL_DATA)
+        if start < 0:
+            return
+        start += len(YouTube.INITIAL_DATA)
+        try:
+            document, end = json.JSONDecoder().raw_decode(body, start)
+        except ValueError:
+            return
+        pruned = self._youtube_feed(document, allowed, no_shorts, settings,
+                                    YouTube.query_of(flow))
+        if pruned == document:
+            return
+        # Inside a script element: nothing in it may close the element.
+        text = json.dumps(pruned, separators=(",", ":")).replace("<", "\\u003c")
+        flow.response.text = body[:start] + text + body[end:]
+        flow.response.headers["x-kosheros"] = "youtube-feed-filtered"
+        flow.response.headers.pop("content-length", None)
+
     def _filter_youtube_feed(self, flow: http.HTTPFlow, allowed: set,
-                             no_shorts: bool = False) -> None:
+                             no_shorts: bool = False, settings: dict | None = None) -> None:
         """Take videos out of the feeds that this account cannot play.
 
         Playback is already blocked; this is about what a child SEES. A
@@ -3179,10 +3508,9 @@ class KosherFilter:
             document = json.loads(body)
         except ValueError:
             return
-        pruned = YouTube.prune_feed(document, allowed) if allowed else document
-        if no_shorts:
-            pruned = YouTube.prune_shorts(pruned)
-        pruned = YouTube.prune_previews(pruned)
+        search = (flow.request.path or "").split("?", 1)[0].startswith(YouTube.SEARCH_PATH)
+        pruned = self._youtube_feed(document, allowed, no_shorts, settings or {},
+                                    YouTube.query_of(flow) if search else None)
         if pruned == document:
             return
         flow.response.text = json.dumps(pruned, separators=(",", ":"))
@@ -3190,7 +3518,8 @@ class KosherFilter:
         flow.response.headers.pop("content-length", None)
 
     def _filter_youtube_player(self, flow: http.HTTPFlow, allowed: list,
-                               blocked: list) -> None:
+                               blocked: list, everything: list = (),
+                               others: bool = False) -> None:
         """The JSON the app fetches for every video after the first.
 
         Answered with YouTube's own "cannot be played" shape rather than a
@@ -3203,7 +3532,8 @@ class KosherFilter:
             log.info("a YouTube player answer had no body to read (%s); the video played",
                      (flow.request.path or "").split("?", 1)[0])
             return
-        why = self._youtube_verdict(body, allowed, blocked, strict_unknown=True)
+        why = self._youtube_verdict(body, allowed, blocked, strict_unknown=True,
+                                    everything=everything, others=others)
         if not why:
             log.info("a YouTube video played: its kind is %s; kinds turned off: %s",
                      YouTube.category_of(body) or "unreadable", sorted(blocked) or "none")

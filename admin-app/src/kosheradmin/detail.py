@@ -35,17 +35,19 @@ from .guardian import held_by_guardian  # noqa: E402
 from .mediapreview import MediaPreview  # noqa: E402
 from .schedule import ScheduleGrid, legend  # noqa: E402
 
+# One tab per thing a setting controls: the websites a person may open,
+# what is shown of a page (pictures and words), YouTube, time, apps, and
+# the connections that are not the web. Each setting is where a parent
+# would look for it. The tab names stay short: a truncated tab is worse
+# than a shorter one, and "Pictures & words" truncated every tab at 1100
+# px. The Pictures tab's heading says it covers bad language too.
 TABS = (("overview", "Overview", "view-list-symbolic"),
-        ("filtering", "Filtering", "web-browser-symbolic"),
-        # "Pictures & words" no longer fits the switcher beside the
-        # sidebar, and a truncated tab is worse than a shorter one.
+        ("filtering", "Websites", "web-browser-symbolic"),
         ("media", "Pictures", "image-x-generic-symbolic"),
         ("youtube", "YouTube", "video-display-symbolic"),
         ("time", "Time", "alarm-symbolic"),
         ("apps", "Apps", "view-grid-symbolic"),
-        # Things a family turns on for one person, each with its own
-        # settings; the calmer sites are the first (#179).
-        ("extras", "Extras", "starred-symbolic"),
+        ("network", "Network", "network-wired-symbolic"),
         ("account", "Account", "system-users-symbolic"))
 
 
@@ -154,7 +156,7 @@ class UserDetailPage(Adw.NavigationPage):
         self.stack = Adw.ViewStack()
         builders = {"overview": self._overview_tab, "filtering": self._filtering_tab,
                     "media": self._media_tab, "youtube": self._youtube_tab,
-                    "extras": self._extras_tab,
+                    "network": self._network_tab,
                     "time": self._time_tab,
                     "apps": self._apps_tab, "account": self._account_tab}
         tabs = TABS
@@ -439,11 +441,43 @@ class UserDetailPage(Adw.NavigationPage):
         # "which kinds of site are blocked" is a question with no meaning
         # there — fifteen toggles that change nothing. The approved list
         # takes their place.
-        if user["mode"] == "whitelist":
-            return [self._mode_group(user), self._network_group(user), self._lan_group(user), self._ssh_group(user), self._approved_sites_group(user),
-                    self._pages_group(user)]
-        return [self._mode_group(user), self._network_group(user), self._lan_group(user), self._ssh_group(user), self._categories_group(user),
-                self._pages_group(user)]
+        sites = (self._approved_sites_group(user) if user["mode"] == "whitelist"
+                 else self._categories_group(user))
+        return [self._mode_group(user), sites, self._pages_group(user), *self._calm_groups(user)]
+
+    def _network_tab(self, user: dict) -> list[Adw.PreferencesGroup]:
+        """The connections that are not the web: Wi-Fi sign-in, video calls
+        and extra ports, devices at home, SSH out, Syncthing, and developer
+        tools with what they open. A guest has no developer tools or
+        Syncthing, as it has no Apps tab."""
+        groups = [self._wifi_group(user), self._network_group(user), self._lan_group(user),
+                  self._ssh_group(user)]
+        if not user.get("guest"):
+            if (self.win.policy.get("advanced") or {}).get("syncthing"):
+                groups.append(self._syncthing_group(user))
+            groups.append(self._developer_group(user))
+        return groups
+
+    def _wifi_group(self, user: dict) -> Adw.PreferencesGroup:
+        group = Adw.PreferencesGroup(title="Wi-Fi sign-in")
+        # Hotel and airport Wi-Fi. Without this a filtered laptop cannot
+        # reach the sign-in page, so it cannot get online at all — and the
+        # only fix was a terminal, which is not a fix.
+        captive = Adw.ActionRow(
+            title="Allow Wi-Fi sign-in",
+            subtitle="Lets this account open web pages for 10 minutes so a "
+                     "hotel or airport sign-in page can load. Other connections "
+                     "keep their limits, and the window closes on its own.",
+            subtitle_lines=3, activatable=True)
+        captive.add_suffix(Gtk.Image(icon_name="network-wireless-symbolic"))
+        captive.connect("activated", lambda _r: self._gated(
+            lambda _pw: self.win.client.set_captive_mode(user["uid"], 10),
+            done_msg=f"{user['username']} can sign in to Wi-Fi for 10 minutes"))
+        if user["mode"] == "unfiltered":
+            captive.set_sensitive(False)
+            captive.set_subtitle("This account can already open Wi-Fi sign-in pages.")
+        group.add(captive)
+        return group
 
     def _approved_sites_group(self, user: dict) -> Adw.PreferencesGroup:
         """The whole of what a whitelist account may reach: ready-made lists
@@ -973,6 +1007,8 @@ class UserDetailPage(Adw.NavigationPage):
         self.yt_blocked = set(settings.get("blocked_categories", []))
         self.yt_channels = list(settings.get("allowed_channels", []))
         self.yt_names = dict(settings.get("channel_names", {}))
+        self.yt_limited = set(settings.get("category_channels", []))
+        self.yt_others = settings.get("other_channels", "blocked")
         self.yt_restrict = settings.get("restrict", "moderate")
         self._yt_saved = self._youtube_settings()
         self._yt_building = True
@@ -980,8 +1016,8 @@ class UserDetailPage(Adw.NavigationPage):
 
         general = Adw.PreferencesGroup(
             title="Restricted Mode",
-            description=("Applies YouTube's Restricted Mode. You can also block categories or limit "
-                "viewing to approved channels below."))
+            description=("YouTube's own filter. It applies to every video, approved channels "
+                "included."))
         if user["mode"] != "filtered":
             # Genuinely inert here: nothing outside the proxy can see which
             # video is playing.
@@ -1002,23 +1038,11 @@ class UserDetailPage(Adw.NavigationPage):
         general.add(restrict_row)
         groups.append(general)
 
-        channels_group = Adw.PreferencesGroup(
-            title="Approved channels",
-            description="When this list has entries, only approved channels can be "
-                        "watched. Category blocks below do not apply.")
-        add = Gtk.Button(icon_name="list-add-symbolic", valign=Gtk.Align.CENTER,
-                         tooltip_text="Approve a channel")
-        add.connect("clicked", lambda _b: self._add_channel())
-        channels_group.set_header_suffix(add)
-        self.channel_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        self.channel_list.add_css_class("boxed-list")
-        channels_group.add(self.channel_list)
-        groups.append(channels_group)
-        self._rebuild_channels()
-
         categories = Adw.PreferencesGroup(
-            title="Blocked video categories",
-            description="Turn on a category to block videos with that YouTube category.")
+            title="Categories",
+            description="Videos in a blocked category do not play.")
+        self.kinds_row = Adw.ExpanderRow(title="Blocked categories")
+        categories.add(self.kinds_row)
         bulk = Gtk.Box(spacing=6)
         self.kind_switches: dict[str, Adw.SwitchRow] = {}
         all_btn = small_button("All", "flat")
@@ -1034,8 +1058,32 @@ class UserDetailPage(Adw.NavigationPage):
             row.add_css_class("blocking")
             row.connect("notify::active", self._toggle_kind, code)
             self.kind_switches[code] = row
-            categories.add(row)
+            self.kinds_row.add_row(row)
+        self._show_kinds()
         groups.append(categories)
+
+        channels_group = Adw.PreferencesGroup(
+            title="Approved channels",
+            description="Everything on an approved channel plays, even in a blocked "
+                        "category, unless you choose otherwise for that channel.")
+        add = Gtk.Button(icon_name="list-add-symbolic", valign=Gtk.Align.CENTER,
+                         tooltip_text="Approve a channel")
+        add.connect("clicked", lambda _b: self._add_channel())
+        channels_group.set_header_suffix(add)
+        self.channel_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.channel_list.add_css_class("boxed-list")
+        channels_group.add(self.channel_list)
+        groups.append(channels_group)
+        self.others_group = Adw.PreferencesGroup()
+        self.others_row = Adw.ComboRow(
+            title="All other channels",
+            model=Gtk.StringList.new(
+                [labels.YOUTUBE_OTHERS[o] for o in labels.YOUTUBE_OTHERS_ORDER]))
+        self.others_row.connect("notify::selected", self._on_other_channels)
+        self.others_group.add(self.others_row)
+        groups.append(self.others_group)
+        self._rebuild_channels()
+
         live = user["mode"] == "filtered"
         for group in groups:
             group.set_sensitive(live)
@@ -1057,6 +1105,11 @@ class UserDetailPage(Adw.NavigationPage):
             names = {c: self.yt_names[c] for c in self.yt_channels if c in self.yt_names}
             if names:
                 settings["channel_names"] = names
+            limited = [c for c in self.yt_channels if c in self.yt_limited]
+            if limited:
+                settings["category_channels"] = limited
+            if self.yt_others != "blocked":
+                settings["other_channels"] = self.yt_others
         return settings
 
     def _save_youtube(self) -> None:
@@ -1070,11 +1123,19 @@ class UserDetailPage(Adw.NavigationPage):
         self._gated(lambda pw: self.win.client.set_youtube(user["uid"], settings, pw),
                     f"YouTube settings saved for {user['username']}")
 
+    def _show_kinds(self) -> None:
+        blocked, every = len(self.yt_blocked), len(self.kind_switches)
+        self.kinds_row.set_subtitle("None" if not blocked else "All" if blocked == every
+                                    else f"{blocked} of {every}")
+
     def _toggle_kind(self, row, _param, code: str) -> None:
         if row.get_active():
             self.yt_blocked.add(code)
         else:
             self.yt_blocked.discard(code)
+        if self._yt_building:
+            return
+        self._show_kinds()
         self._save_youtube()
 
     def _set_all_kinds(self, on: bool) -> None:
@@ -1083,12 +1144,17 @@ class UserDetailPage(Adw.NavigationPage):
             row.set_active(on)
         self._yt_building = False
         self.yt_blocked = set(self.kind_switches) if on else set()
+        self._show_kinds()
         self._save_youtube()
 
     def _add_channel(self) -> None:
         def on_pick(ref: str, name: str | None) -> None:
             if ref in self.yt_channels:
                 return
+            if not self.yt_channels:
+                # Approving a channel adds to what plays. It does not block
+                # every other channel until the admin says so.
+                self.yt_others = "categories"
             self.yt_channels.append(ref)
             if name:
                 self.yt_names[ref] = name
@@ -1100,15 +1166,31 @@ class UserDetailPage(Adw.NavigationPage):
     def _remove_channel(self, ref: str) -> None:
         self.yt_channels.remove(ref)
         self.yt_names.pop(ref, None)
+        self.yt_limited.discard(ref)
         self._rebuild_channels()
+        self._save_youtube()
+
+    def _on_channel_mode(self, drop, _param, ref: str) -> None:
+        if drop.get_selected() == 1:
+            self.yt_limited.add(ref)
+        else:
+            self.yt_limited.discard(ref)
+        self._save_youtube()
+
+    def _on_other_channels(self, combo, _param) -> None:
+        self.yt_others = labels.YOUTUBE_OTHERS_ORDER[combo.get_selected()]
         self._save_youtube()
 
     def _rebuild_channels(self) -> None:
         clear(self.channel_list)
+        self.others_group.set_visible(bool(self.yt_channels))
+        building, self._yt_building = self._yt_building, True
+        self.others_row.set_selected(labels.YOUTUBE_OTHERS_ORDER.index(self.yt_others))
+        self._yt_building = building
         if not self.yt_channels:
             self.channel_list.append(Adw.ActionRow(
-                title="Every channel is allowed",
-                subtitle="Only the settings below apply."))
+                title="No approved channels",
+                subtitle="The category blocks above apply to every channel."))
             return
         for ref in self.yt_channels:
             # A channel found by search is listed by its ID, which nobody
@@ -1116,6 +1198,12 @@ class UserDetailPage(Adw.NavigationPage):
             name = self.yt_names.get(ref)
             row = Adw.ActionRow(title=name or ref, subtitle=ref if name else "",
                                 use_markup=False)
+            mode = Gtk.DropDown.new_from_strings(list(labels.YOUTUBE_CHANNEL_MODES))
+            mode.set_valign(Gtk.Align.CENTER)
+            mode.set_tooltip_text("What plays from this channel")
+            mode.set_selected(1 if ref in self.yt_limited else 0)
+            mode.connect("notify::selected", self._on_channel_mode, ref)
+            row.add_suffix(mode)
             remove = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER)
             remove.add_css_class("flat")
             remove.connect("clicked", lambda _b, r=ref: self._remove_channel(r))
@@ -1124,11 +1212,10 @@ class UserDetailPage(Adw.NavigationPage):
 
     # -- extras ----------------------------------------------------------------------
 
-    def _extras_tab(self, user: dict) -> list[Adw.PreferencesGroup]:
-        """Extras: a checklist of things to turn on for this person, each
-        with a Settings button for its details (#179).
-
-        The calmer sites are the first. X, Reddit, YouTube and Facebook
+    def _calm_groups(self, user: dict) -> list[Adw.PreferencesGroup]:
+        """Calmer sites, on the Websites tab: a check to turn them on and a
+        Settings button for the details (#179).
+ X, Reddit, YouTube and Facebook
         cannot always be blocked (an article links a tweet, a reddit post
         answers a bug) but their feeds are bottomless. Calmed, a feed ends
         after a set number of items, a linked post opens on its own, and
@@ -1145,8 +1232,8 @@ class UserDetailPage(Adw.NavigationPage):
         self._calm_building = True
 
         extras = Adw.PreferencesGroup(
-            title="Extras",
-            description="Extra help you can turn on for this person.")
+            title="Busy sites",
+            description="Shorter feeds and daily minutes on the sites that never end.")
         self.calm_check = Gtk.CheckButton(active=bool(self.calm_sites),
                                           valign=Gtk.Align.CENTER)
         self.calm_check.connect("toggled", self._on_calm_check)
@@ -1165,7 +1252,7 @@ class UserDetailPage(Adw.NavigationPage):
         if user["mode"] != "filtered":
             # Nothing outside the proxy can rewrite a page or count the time
             # one is on screen, so in other modes this is genuinely inert.
-            extras.set_description("Extras apply only in Filtered internet mode.")
+            extras.set_description("Calmer sites apply only in Filtered internet mode.")
             extras.set_sensitive(False)
         self._calm_building = False
         return [extras]
@@ -1456,7 +1543,32 @@ class UserDetailPage(Adw.NavigationPage):
         group.add(row)
         if user.get("developer_tools"):
             group.add(self._ssh_in_row(user))
+            group.add(self._test_vms_row(user))
         return group
+
+    def _test_vms_row(self, user: dict) -> Adw.SwitchRow:
+        """KosherOS test machines with a network of their own (#307). Only
+        someone working on KosherOS itself needs it; the sentence says what
+        the machine's traffic still goes through and what it skips."""
+        row = Adw.SwitchRow(
+            title="Test KosherOS in virtual machines",
+            subtitle="For working on KosherOS itself. Test machines this account "
+                     "starts get a network of their own: family DNS still blocks "
+                     "sites, but this computer's filter doesn't read their pages, "
+                     "and whoever runs the machine controls it.",
+            subtitle_lines=5,
+            active=bool(user.get("test_vms", False)))
+
+        def on_toggle(switch, _param):
+            wanted = switch.get_active()
+            if wanted == bool(user.get("test_vms", False)):
+                return
+            self._gated(lambda pw: self.win.client.set_test_vms(user["uid"], wanted, pw),
+                        f"{user['username']}: test KosherOS in virtual machines "
+                        f"{'on' if wanted else 'off'}")
+
+        row.connect("notify::active", on_toggle)
+        return row
 
     def _ssh_in_row(self, user: dict) -> Adw.SwitchRow:
         """Signing in to this account from another machine over SSH. Keys
@@ -1626,11 +1738,9 @@ class UserDetailPage(Adw.NavigationPage):
         self.apps_list.append(Adw.ActionRow(title="Loading…"))
         self.installed_expander.add_row(self.apps_list)
         self._load_apps(user)
-        # Syncthing's group only while the computer has it switched on (#220).
-        syncthing = ([self._syncthing_group(user)]
-                     if (self.win.policy.get("advanced") or {}).get("syncthing") else [])
-        return [self.blocked_apps_group, installs_group, self._developer_group(user),
-                *syncthing, kinds_group, self.apps_group]
+        # Developer tools and Syncthing are on the Network tab: what they
+        # change is what the account may connect to.
+        return [self.blocked_apps_group, installs_group, kinds_group, self.apps_group]
 
     # -- kinds --
 
@@ -1775,23 +1885,6 @@ class UserDetailPage(Adw.NavigationPage):
 
     def _account_tab(self, user: dict) -> list[Adw.PreferencesGroup]:
         group = Adw.PreferencesGroup(title="This account")
-        # Hotel and airport Wi-Fi. Without this a filtered laptop cannot
-        # reach the sign-in page, so it cannot get online at all — and the
-        # only fix was a terminal, which is not a fix.
-        captive = Adw.ActionRow(
-            title="Allow Wi-Fi sign-in",
-            subtitle="Lets this account open web pages for 10 minutes so a "
-                     "hotel or airport sign-in page can load. Other connections "
-                     "keep their limits, and the window closes on its own.",
-            subtitle_lines=3, activatable=True)
-        captive.add_suffix(Gtk.Image(icon_name="network-wireless-symbolic"))
-        captive.connect("activated", lambda _r: self._gated(
-            lambda _pw: self.win.client.set_captive_mode(user["uid"], 10),
-            f"{user['username']} can sign in to Wi-Fi for 10 minutes"))
-        if user["mode"] == "unfiltered":
-            captive.set_sensitive(False)
-            captive.set_subtitle("This account can already open Wi-Fi sign-in pages.")
-        group.add(captive)
 
         # A child who forgets their password is otherwise locked out for
         # good: there is no root on this machine to reset it with. This

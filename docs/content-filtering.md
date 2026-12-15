@@ -106,7 +106,7 @@ Developer tools is enabled for the account, and the image points each tool at th
 
 Nix, devbox and devenv are on every KosherOS machine, but an account may use
 them itself only when an administrator switches **Developer tools** on for it
-(the account's Apps tab; guardian-gated). Off — the default — the Store is the
+(the account's Network tab; guardian-gated). Off — the default — the Store is the
 only way to install: kosherd runs catalogue installs as root into the account's
 own profile, and the account cannot run Nix at all. The `nix` program and its
 libraries can be read only by root and the group `kosher-nix`, which kosherd
@@ -145,6 +145,28 @@ from the other computer unfiltered. Files copied in over the connection are
 not checked, which is why the switch is guardian-gated. Turning developer
 tools off turns this off too. From a terminal it's
 `kosherctl ssh-in UID on`.
+
+The third switch, **Test KosherOS in virtual machines**, is for someone
+working on KosherOS itself. A test machine started with QEMU in the ordinary
+way sends everything through its developer's own filter, so the proxy reads
+the guest's HTTPS on top of the guest's own filter, and the guest's filter
+cannot be tested. With the switch on, the account's test machines can have a
+network of their own: kosherd runs the machine's network (passt) as a
+separate system user, `kosher-testvm`, and hands QEMU the socket. That
+user's traffic is not inspected, but it is not open either. Its DNS is the
+family resolver, it can connect only to addresses that resolver handed out
+(the web, mail, and SSH to the four git hosts), and it never reaches the
+home network, the tailnet, or KosherOS's own services on this computer. On
+this computer it reaches only the ports the developer named when starting
+the machine, which is how a test machine pulls from a local registry.
+
+The person running a test machine is root in it, and anything they run can
+use its network, so for that account this is a way around the proxy. Family
+DNS and the rule against typed addresses still apply. That is why the switch
+is guardian-gated, and why it is separate from developer tools: someone who
+writes software but does not work on KosherOS does not need it. Turning it
+off, or turning developer tools off, ends the account's running test
+machines' networks. From a terminal it's `kosherctl test-vms UID on`.
 
 What the switch cannot stop is a copy of Nix the account downloads itself.
 nix-portable, for one, is a single file on GitHub that brings its own Nix
@@ -197,7 +219,7 @@ folders are kept, and its Syncthing starts again if it is turned back on.
 
 An administrator's account and an unfiltered one can install Syncthing from the
 Store like any other app. Any other account needs an administrator to allow it
-for that account, on the account's Apps tab, even when the account may use the
+for that account, on the account's Network tab, even when the account may use the
 whole store. Once it is allowed, Syncthing runs for that account in the
 background, and the Syncthing icon opens its page in the browser.
 
@@ -427,7 +449,7 @@ that site for the rest of the day with the proxy's own page; another
 calmed site is unaffected. The count is a nudge rather than a wall — a
 page could misreport its own seconds — the wall is the category block.
 
-The calmer sites are set on the person's Calm tab, and apply in Filtered
+The calmer sites are set on the person's Websites tab, and apply in Filtered
 internet mode, the only mode where the proxy sees the page.
 
 ## Ad blocking, for everyone

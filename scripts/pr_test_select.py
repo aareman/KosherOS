@@ -23,7 +23,8 @@ import re
 from dataclasses import dataclass, field
 
 SUITES = ["10-core", "20-enforcement", "30-apps", "35-syncthing", "40-guest", "50-inspect",
-          "60-persistence", "70-categories", "80-hardening", "85-services", "90-developer"]
+          "60-persistence", "70-categories", "80-hardening", "85-services", "90-developer",
+          "91-test-vms"]
 FILTER_SUITES = ["10-core", "20-enforcement", "35-syncthing", "50-inspect", "70-categories",
                  "80-hardening", "85-services"]
 DESKTOP_PARTS = {"session", "filter"}

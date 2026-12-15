@@ -243,6 +243,94 @@ def cmd_developer_tools(args) -> int:
     return 0
 
 
+def cmd_test_vms(args) -> int:
+    """kosherctl test-vms UID on|off
+
+    May the account run KosherOS test machines with a network of their
+    own (#307)? Needs developer tools on.
+    """
+    on = args.state == "on"
+    _client().set_test_vms(args.uid, on, _guardian_pw(args))
+    print(f"uid {args.uid}: test machines with their own network {'on' if on else 'off'}")
+    return 0
+
+
+NETFD = "{netfd}"
+
+
+def cmd_test_vm(args) -> int:
+    """kosherctl test-vm status|run|stop
+
+    status: may this account give a test machine its own network, and
+    which are running. With --quiet, only the exit status: 0 when it may.
+
+    run [--ssh-port N] [--host-port P]... -- COMMAND...: start one and run
+    COMMAND (QEMU) with the network's socket. Every {netfd} in COMMAND
+    becomes the socket's descriptor number:
+
+        kosherctl test-vm run --ssh-port 2222 -- qemu-system-x86_64 ... \\
+            -netdev stream,id=n0,server=off,addr.type=fd,addr.str={netfd}
+
+    The machine's SSH is on 127.0.0.1:N, for this account only; the guest
+    reaches each host port P at 10.0.2.2. The network ends with COMMAND.
+
+    stop ID: end one.
+    """
+    c = _client()
+    if args.action == "status":
+        try:
+            status = c.test_vm_status()
+        except Exception:  # noqa: BLE001 - a quiet answer is only an exit status
+            if args.quiet:
+                return 1
+            raise
+        usable = status.get("allowed") and status.get("available")
+        if args.quiet:
+            return 0 if usable else 1
+        if not status.get("available"):
+            print("This KosherOS cannot give test machines their own network.")
+        elif not status.get("allowed"):
+            print("Not turned on for this account. An administrator can turn on "
+                  "\"Test KosherOS in virtual machines\" under Developer tools.")
+        else:
+            print("Test machines can have their own network on this account.")
+        for s in status.get("sessions", []):
+            ports = ", ".join(str(p) for p in s["host_ports"]) or "none"
+            print(f"  {s['id']}  ssh 127.0.0.1:{s['ssh_port']}  host ports: {ports}")
+        return 0 if usable else 1
+    if args.action == "stop":
+        if not args.command:
+            print("say which: kosherctl test-vm stop ID", file=sys.stderr)
+            return 2
+        c.stop_test_vm(args.command[0])
+        print(f"stopped {args.command[0]}")
+        return 0
+    # run
+    command = list(args.command)
+    if not command:
+        print("say what to run: kosherctl test-vm run --ssh-port N -- qemu-system-x86_64 ...",
+              file=sys.stderr)
+        return 2
+    if not any(NETFD in a for a in command):
+        print(f"put {NETFD} where QEMU takes the socket: "
+              f"-netdev stream,id=n0,server=off,addr.type=fd,addr.str={NETFD}", file=sys.stderr)
+        return 2
+    fd, session = c.start_test_vm(args.ssh_port, args.host_port or [], uid=args.for_uid)
+    os.set_inheritable(fd, True)
+    command = [a.replace(NETFD, str(fd)) for a in command]
+    env = dict(os.environ, KOSHER_TEST_VM_SESSION=session["id"])
+    sys.stdout.flush()
+    try:
+        os.execvpe(command[0], command, env)
+    except OSError as e:
+        print(f"could not run {command[0]}: {e}", file=sys.stderr)
+        try:
+            c.stop_test_vm(session["id"])
+        except Exception:  # noqa: BLE001 - closing the socket ends it anyway
+            pass
+        return 127
+
+
 def cmd_ssh_in(args) -> int:
     """kosherctl ssh-in UID on|off
 
@@ -832,14 +920,21 @@ def cmd_youtube(args) -> int:
     settings = dict(user.get("youtube") or {})
     blocked = set(settings.get("blocked_categories", []))
     channels = list(settings.get("allowed_channels", []))
+    limited = [c for c in settings.get("category_channels", []) if c in channels]
 
     if args.action == "show":
         print(f"{user['username']}: Restricted Mode "
               f"{settings.get('restrict', 'moderate')}")
         names = settings.get("channel_names") or {}
         print("  approved channels: "
-              + (", ".join(f"{names[c]} ({c})" if c in names else c for c in channels)
+              + (", ".join((f"{names[c]} ({c})" if c in names else c)
+                           + (" [blocked kinds apply]" if c in limited else "")
+                           for c in channels)
                  if channels else "every channel"))
+        if channels:
+            print("  other channels: "
+                  + ("the blocked kinds decide" if settings.get("other_channels")
+                     == "categories" else "blocked"))
         print("  blocked kinds: "
               + (", ".join(f"{c} ({YOUTUBE_CATEGORIES.get(c, '?')})"
                            for c in sorted(blocked)) if blocked else "none"))
@@ -855,18 +950,31 @@ def cmd_youtube(args) -> int:
     elif args.action == "unblock":
         blocked -= set(args.value.split(","))
         settings["blocked_categories"] = sorted(blocked)
-    elif args.action == "allow-channel":
+    elif args.action == "other-channels":
+        if args.value not in ("blocked", "categories"):
+            print("other-channels is 'blocked' or 'categories'", file=sys.stderr)
+            return 1
+        settings["other_channels"] = args.value
+    elif args.action in ("allow-channel", "limit-channel"):
         if args.value not in channels:
             channels.append(args.value)
         settings["allowed_channels"] = channels
+        limited = [c for c in limited if c != args.value]
+        if args.action == "limit-channel":
+            limited.append(args.value)
     elif args.action == "remove-channel":
         settings["allowed_channels"] = [c for c in channels if c != args.value]
+        limited = [c for c in limited if c != args.value]
         names = {c: n for c, n in (settings.get("channel_names") or {}).items()
                  if c != args.value}
         if names:
             settings["channel_names"] = names
         else:
             settings.pop("channel_names", None)
+    if limited:
+        settings["category_channels"] = limited
+    else:
+        settings.pop("category_channels", None)
     c.set_youtube(args.uid, settings, _guardian_pw(args))
     print(f"YouTube settings saved for {user['username']}")
     return 0
@@ -1747,6 +1855,30 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--guardian-password")
     s.set_defaults(func=cmd_ssh_in)
 
+    s = sub.add_parser("test-vms",
+                       help="may an account with developer tools run KosherOS test machines "
+                            "with a network of their own")
+    s.add_argument("uid", type=int)
+    s.add_argument("state", choices=["on", "off"])
+    s.add_argument("--guardian-password")
+    s.set_defaults(func=cmd_test_vms)
+
+    s = sub.add_parser("test-vm",
+                       help="a KosherOS test machine's own network: status, run QEMU with "
+                            "one, stop one")
+    s.add_argument("action", choices=["status", "run", "stop"])
+    s.add_argument("command", nargs="*",
+                   help="with 'run': -- and the QEMU command, with {netfd} where the "
+                        "socket goes; with 'stop': the session")
+    s.add_argument("--ssh-port", type=int, default=2222,
+                   help="loopback port for the machine's SSH (default 2222)")
+    s.add_argument("--host-port", type=int, action="append",
+                   help="a port on this computer's loopback the machine may reach as "
+                        "10.0.2.2:PORT; repeat for more")
+    s.add_argument("--for-uid", type=int, default=-1, help=argparse.SUPPRESS)
+    s.add_argument("--quiet", action="store_true", help="with 'status': exit status only")
+    s.set_defaults(func=cmd_test_vm)
+
     s = sub.add_parser("build-sources",
                        help="where a Nix build may download from while a developer account "
                             "is on approved sites only")
@@ -1900,7 +2032,11 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("youtube", help="YouTube limits for one user")
     s.add_argument("action", choices=["show", "categories", "restrict", "block",
                                       "unblock", "allow-channel",
-                                      "remove-channel"])
+                                      "limit-channel", "remove-channel",
+                                      "other-channels"],
+                   help="allow-channel: everything on it plays; limit-channel: "
+                        "the blocked kinds apply to it too; other-channels: "
+                        "'blocked' or 'categories' (the blocked kinds decide)")
     s.add_argument("uid", type=int, nargs="?", default=0)
     s.add_argument("value", nargs="?", default="")
     s.add_argument("--guardian-password")

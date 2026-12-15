@@ -63,6 +63,9 @@ $S rm -rf "$stage"
 $S systemd-sysusers
 $S systemctl daemon-reload
 $S systemctl restart kosherd kosher-mitm kosher-search 2>&1 || true
+# polkit reads its action files when it starts: a new org.kosherlinux.*
+# action is "not registered" until it restarts.
+$S systemctl try-restart polkit 2>&1 || true
 for unit in kosherd kosher-dns kosher-mitm kosher-search; do
     printf '  %-14s %s\n' "$unit" "$($S systemctl is-active "$unit" 2>&1)"
 done

@@ -31,6 +31,19 @@
     </defaults>
   </action>
 
+  <!-- A KosherOS test machine's network (#307). Every active local user,
+       no prompt: kosherd refuses an account whose administrator has not
+       turned "Test KosherOS in virtual machines" on for it. -->
+  <action id="org.kosherlinux.use-test-vms">
+    <description>Give a KosherOS test machine its own network</description>
+    <message>Authentication is required to start a test machine's network</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
   <!-- A setting about yourself that says nothing about how you are
        filtered (the desktop layout, read by the sign-in helper). Every
        active local user, no prompt. -->

@@ -33,6 +33,7 @@ from .apps import AppError
 from .guardian import Guardian, GuardianError
 from .policy import INSPECTED_MODES, PROXIED_MODES, MODES, Policy, PolicyError, UserPolicy
 from .session import SessionStore
+from .testvm import TestVmError
 
 # A machine name for the SSH list: labels of letters, digits and hyphens,
 # with at least one dot (a short name has nothing to resolve it here).
@@ -218,6 +219,11 @@ INTROSPECTION_XML = """
       <arg direction="in" type="s" name="guardian_password"/>
     </method>
     <method name="SetSshIn">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetTestVms">
       <arg direction="in" type="i" name="uid"/>
       <arg direction="in" type="b" name="enabled"/>
       <arg direction="in" type="s" name="guardian_password"/>
@@ -442,6 +448,19 @@ INTROSPECTION_XML = """
     <method name="SystemHealth">
       <arg direction="out" type="s" name="health_json"/>
     </method>
+    <method name="StartTestVm">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="q" name="ssh_port"/>
+      <arg direction="in" type="aq" name="host_ports"/>
+      <arg direction="out" type="h" name="network"/>
+      <arg direction="out" type="s" name="session_json"/>
+    </method>
+    <method name="StopTestVm">
+      <arg direction="in" type="s" name="session_id"/>
+    </method>
+    <method name="TestVmStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
     <method name="Rollback">
       <arg direction="in" type="s" name="guardian_password"/>
     </method>
@@ -626,7 +645,9 @@ IN_BACKGROUND = frozenset({"CheckUpdate", "DeploymentStatus", "SystemHealth", "L
                            "SearchYouTubeChannels",
                            "DiskSecurity", "PrepareDiskRecovery", "ConfirmDiskRecovery",
                            "SetupDiskTpm", "EnrollDiskTpm", "DiskUnlockStatus",
-                           "TailscaleStatus", "TailscaleSignIn", "TailscaleSignOut"})
+                           "TailscaleStatus", "TailscaleSignIn", "TailscaleSignOut",
+                           # Waits for passt to listen (testvm.py).
+                           "StartTestVm"})
 # SetTailscaleEnabled is not here although it waits on systemctl: it
 # changes the policy, which only the main loop may do.
 
@@ -711,6 +732,20 @@ def write_grub_user_cfg(password_digest: str | None = None,
     return True
 
 ERROR_NAME = "org.kosherlinux.Daemon1.Error"
+
+
+class FdReply:
+    """A method's answer that carries file descriptors (StartTestVm)."""
+
+    def __init__(self, value: GLib.Variant, fds: Gio.UnixFDList):
+        self.value, self.fds = value, fds
+
+
+def _reply(invocation, result) -> None:
+    if isinstance(result, FdReply):
+        invocation.return_value_with_unix_fd_list(result.value, result.fds)
+    else:
+        invocation.return_value(result)
 
 
 
@@ -1129,11 +1164,12 @@ class Daemon:
             snapshot = copy.deepcopy(self.policy)
             result = getattr(self, f"impl_{method}")(*args, _uid=uid) \
                 if method in UID_AWARE else getattr(self, f"impl_{method}")(*args)
-            invocation.return_value(result)
+            _reply(invocation, result)
             log.info("%s by %s (uid %s): ok", method, sender, uid)
             if method in access.CHANGES:
                 self._note_change(method, args, by=uid)
-        except (auth.NotAuthorized, GuardianError, PolicyError, AppError, KeyError, ValueError) as e:
+        except (auth.NotAuthorized, GuardianError, PolicyError, AppError, KeyError, ValueError,
+                TestVmError) as e:
             self._roll_back(snapshot, method)
             log.warning("%s by %s refused: %s", method, sender, e)
             invocation.return_dbus_error(ERROR_NAME, str(e))
@@ -1156,7 +1192,7 @@ class Daemon:
         try:
             impl = getattr(self, f"impl_{method}")
             result = impl(*args, _uid=uid) if method in UID_AWARE else impl(*args)
-        except (PolicyError, KeyError, ValueError) as e:
+        except (PolicyError, KeyError, ValueError, TestVmError) as e:
             log.warning("%s by %s refused: %s", method, sender, e)
             message = str(e)
         except GLib.Error as e:
@@ -1170,7 +1206,7 @@ class Daemon:
             if message is not None:
                 invocation.return_dbus_error(ERROR_NAME, message)
                 return False
-            invocation.return_value(result)
+            _reply(invocation, result)
             log.info("%s by %s (uid %s): ok", method, sender, uid)
             if method in access.CHANGES:
                 self._note_change(method, args, by=uid)
@@ -1849,10 +1885,12 @@ class Daemon:
 
         user = self._managed(uid)
         user.developer_tools = bool(enabled)
-        # Signing in over SSH is part of developer tools: it goes with them,
-        # and does not come back on its own when they are turned on again.
+        # Signing in over SSH and test machines are part of developer
+        # tools: they go with them, and do not come back on their own when
+        # they are turned on again.
         if not enabled:
             user.ssh_in = False
+            user.test_vms = False
         if enabled:
             try:
                 home = Path(pwd.getpwuid(uid).pw_dir)
@@ -1879,6 +1917,59 @@ class Daemon:
         user.ssh_in = bool(enabled)
         self._save_and_apply()
         return None
+
+    def impl_SetTestVms(self, uid: int, enabled: bool, _guardian_pw: str):
+        """May this account run KosherOS test machines with a network of
+        their own (#307, testvm.py)?
+
+        Guardian-gated: what the machine sends is not read by this
+        computer's proxy, and its developer is root in it. Only for an
+        account with developer tools on. Off ends the account's running
+        sessions: apply does it, after the ruleset is loaded.
+        """
+        user = self._managed(uid)
+        if enabled and not user.developer_tools:
+            raise PolicyError("turn developer tools on for this account first")
+        user.test_vms = bool(enabled)
+        self._save_and_apply()
+        return None
+
+    def impl_StartTestVm(self, uid: int, ssh_port: int, host_ports: list[int], _uid: int):
+        """A test machine's network for the caller (#307): passt, as
+        kosher-testvm, on one end of a socket pair; the caller gets the
+        other end, which QEMU takes as `-netdev stream,addr.type=fd`.
+
+        `uid` is -1 or the caller's own; only root may name another
+        account, which is how the VM suites, which have no seat, test it.
+        """
+        from . import testvm
+
+        target = _uid if uid < 0 else uid
+        if target != _uid and _uid != 0:
+            raise PolicyError("a test machine's network is for your own account")
+        session, ours = testvm.start(self.policy, target, int(ssh_port),
+                                     [int(p) for p in host_ports])
+        fds = Gio.UnixFDList.new()
+        index = fds.append(ours.fileno())
+        ours.close()  # the list holds its own duplicate
+        return FdReply(GLib.Variant("(hs)", (index, json.dumps(session.public()))), fds)
+
+    def impl_StopTestVm(self, session_id: str, _uid: int):
+        from . import testvm
+
+        testvm.stop(_uid, session_id)
+        return None
+
+    def impl_TestVmStatus(self, _uid: int):
+        """May the caller run test machines with their own network, and
+        which of theirs are running."""
+        from . import testvm
+
+        allowed = _uid in {u.uid for u in self.policy.test_vm_accounts()}
+        status = {"allowed": allowed,
+                  "available": testvm.service_uid() is not None,
+                  "sessions": testvm.sessions_of(_uid)}
+        return GLib.Variant("(s)", (json.dumps(status),))
 
     def impl_SetBuildSources(self, hosts: list[str], _guardian_pw: str):
         """The hosts an administrator adds to where a Nix build may

@@ -35,6 +35,10 @@ ACTION_INSTALL_APPS = "org.kosherlinux.install-apps"
 ACTION_MANAGE_NETWORK = "org.kosherlinux.manage-network"
 ACTION_APPLY_UPDATES = "org.kosherlinux.apply-updates"
 ACTION_MANAGE_GUARDIAN = "org.kosherlinux.manage-guardian"
+# Granted to every active local user: a test machine's network (#307).
+# kosherd itself refuses anyone whose administrator has not turned "Test
+# KosherOS in virtual machines" on for them (UserPolicy.test_vms).
+ACTION_USE_TEST_VMS = "org.kosherlinux.use-test-vms"
 
 # method -> polkit action.
 ACTIONS = {
@@ -141,6 +145,15 @@ ACTIONS = {
     # Signing in to the account over SSH from another machine: what comes
     # in over the connection is not read by the filter.
     "SetSshIn": ACTION_MANAGE_FILTER,
+    # Test machines with a network of their own (#307): what the guest
+    # sends is not read by this computer's proxy, and its developer is
+    # root in the guest. Widens what the account reaches.
+    "SetTestVms": ACTION_MANAGE_FILTER,
+    # Starting, stopping and listing one's own test machines' networks.
+    # The switch above is the permission; these only use it.
+    "StartTestVm": ACTION_USE_TEST_VMS,
+    "StopTestVm": ACTION_USE_TEST_VMS,
+    "TestVmStatus": ACTION_USE_TEST_VMS,
     # Where a Nix build may download from, beyond the built-in hosts.
     "SetBuildSources": ACTION_MANAGE_FILTER,
     # The boot menu: the way round every other protection, so setting its
@@ -309,7 +322,7 @@ GUARDIAN_GATED = frozenset({"EnrollDiskTpm",
     "SetGuestConfig", "DisableGuardian", "Enrol", "Unenrol",
     "SetAdBlock", "SetAdBlockAllowed", "SetTimeLimits", "SetChannel", "TryImage", "Rollback",
     "SetNetworkAccess", "SetSsh", "SetLanHosts",
-    "SetDeveloperTools", "SetSshIn", "SetBuildSources",
+    "SetDeveloperTools", "SetSshIn", "SetTestVms", "SetBuildSources",
     "SetBootMenuPassword",
     "SetUserAppAccess", "SetUserBlockedAppKinds", "SetUserBlockedApps",
     "SetUserAppApproval", "SetSyncthingLan", "SetSyncthingEnabled",
@@ -334,7 +347,9 @@ UID_AWARE = frozenset({"Unlock", "Lock", "Status", "VerifyGuardian", "InstallApp
                        # depends on who is asking.
                        "ListInstalled", "UpdateApp", "RemoveApp",
                        # ...and whether one of them has a newer build.
-                       "ListAppUpdates", "CheckAppUpdates", "UpdateAllApps", "PendingAppUpdates"})
+                       "ListAppUpdates", "CheckAppUpdates", "UpdateAllApps", "PendingAppUpdates",
+                       # A test machine's network is the caller's own.
+                       "StartTestVm", "StopTestVm", "TestVmStatus"})
 
 # Calls that change how the machine is set up, written to the activity log
 # with the admin who made them so "who changed this?" has an answer. Reads,
@@ -347,7 +362,7 @@ CHANGES = frozenset({
     "DismissRequest", "AllowUrl", "BypassUrl", "GrantUrl", "EditList", "SetMediaLevel",
     "SetLanguageFilter", "SetYouTube", "SetCalm", "SetUserAdmin", "SetLayout",
     "SetCoverStyle", "SetAdBlock", "SetAdBlockAllowed", "SetTimeLimits", "SetNetworkAccess",
-    "SetDeveloperTools", "SetSshIn",
+    "SetDeveloperTools", "SetSshIn", "SetTestVms",
     "SetBuildSources", "SetLanHosts",
     "SetBootMenuPassword", "SetGuestConfig", "CreateUser",
     "AdoptUser", "RemoveUser", "ResetPassword", "SetUserApps", "RemoveApp", "RemoveUnusedApps",
@@ -380,7 +395,7 @@ PER_USER = frozenset({
     "SetBlockedCategories",
     "ApplyProfile", "SaveProfile", "AllowUrl", "BypassUrl", "GrantUrl", "SetMediaLevel",
     "SetLanguageFilter", "SetYouTube", "SetCalm", "SetUserAdmin", "SetLayout",
-    "SetCoverStyle", "SetTimeLimits", "SetNetworkAccess", "SetDeveloperTools", "SetSshIn", "InstallAppFor",
+    "SetCoverStyle", "SetTimeLimits", "SetNetworkAccess", "SetDeveloperTools", "SetSshIn", "SetTestVms", "InstallAppFor",
     "RemoveUser", "ResetPassword", "SetUserApps", "SetLanHosts",
     "SetUserCanInstall", "SetUserAppAccess", "SetUserBlockedAppKinds",
     "SetUserBlockedApps", "SetCaptiveMode", "SetUserAppApproval", "SetSyncthingLan",
@@ -393,7 +408,7 @@ NO_ARGS_LOGGED = frozenset({"SetGuardianPassword", "DisableGuardian", "SetBootMe
 
 # Actions every active local account has without a password
 # (49-kosher-admin.rules answers yes to these before it asks for one).
-FREE_ACTIONS = frozenset({ACTION_USE_STORE, ACTION_READ_OWN, ACTION_SET_OWN})
+FREE_ACTIONS = frozenset({ACTION_USE_STORE, ACTION_READ_OWN, ACTION_SET_OWN, ACTION_USE_TEST_VMS})
 
 
 def needs_admin_session(method: str) -> bool:

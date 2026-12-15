@@ -102,11 +102,10 @@ cmd_up() {
     # screenshot shows the button.
     local display=(-device virtio-vga -device virtio-tablet-pci -display "${KOSHER_DISPLAY:-gtk}")
     [ -z "${DEV_VM_HEADLESS:-}" ] || display=(-display none)
-    qemu-system-x86_64 \
+    # The network: the machine's own where this account may (#307).
+    "$repo/scripts/qemu-net.sh" "$port" -- qemu-system-x86_64 \
         -enable-kvm -cpu host -m 4096 -smp 4 \
         -drive file="$machine",if=virtio \
-        -netdev user,id=n0,hostfwd=tcp:127.0.0.1:"$port"-:22 \
-        -device virtio-net-pci,netdev=n0 \
         "${display[@]}" -serial "file:$vm_dir/console.log" \
         -qmp unix:"$vm_dir/qmp.sock",server=on,wait=off \
         -daemonize -pidfile "$pidfile"

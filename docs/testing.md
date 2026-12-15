@@ -257,6 +257,33 @@ what it chose and why.
 the change's own image on a fresh disk and runs every check, which is the
 most a run can do.
 
+### On a KosherOS computer
+
+`just pr-test`, `just dev-vm` and `just boot-image` work on KosherOS too.
+With **Test KosherOS in virtual machines** on for the account (see
+[developer tools](content-filtering.md#developer-tools)), each machine gets a
+network of its own from kosherd instead of QEMU's user network, so the
+guest's traffic is filtered by the guest and by family DNS, not by this
+computer's proxy. `scripts/qemu-net.sh` and the harness ask kosherd
+whether the account has it and fall back to QEMU's user network when it
+does not. The report says which one a run used. `KOSHER_TEST_VM_NETWORK=off`
+forces the user network.
+
+By hand, `kosherctl test-vm run` starts the network and then runs QEMU with
+its socket:
+
+```
+kosherctl test-vm run --ssh-port 2222 --host-port 5078 -- \
+    qemu-system-x86_64 ... \
+    -netdev stream,id=n0,server=off,addr.type=fd,addr.str={netfd} \
+    -device virtio-net-pci,netdev=n0
+```
+
+The machine's SSH is on `127.0.0.1:2222` for this account only, the guest
+reaches `127.0.0.1:5078` on this computer as `10.0.2.2:5078`, and the
+network ends when QEMU does. `kosherctl test-vm status` lists the running
+ones.
+
 ### The machine
 
 A fresh install takes about fifteen minutes: ten to make the disk and

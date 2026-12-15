@@ -638,6 +638,13 @@ def _calm_drift(before: dict, after: dict) -> list[str]:
     return out
 
 
+# What plays from an approved channel: the second is category_channels.
+YOUTUBE_CHANNEL_MODES = ("Everything", "Category blocks apply")
+# What plays from the channels that are not approved, once some are.
+YOUTUBE_OTHERS = {"categories": "Category blocks apply", "blocked": "Blocked"}
+YOUTUBE_OTHERS_ORDER = ("categories", "blocked")
+
+
 def _youtube_drift(before: dict, after: dict) -> list[str]:
     out = []
     if before.get("restrict", "moderate") != after.get("restrict", "moderate"):
@@ -654,6 +661,16 @@ def _youtube_drift(before: dict, after: dict) -> list[str]:
     if a_ch != b_ch:
         out.append(f"YouTube: {plural(len(a_ch), 'approved channel')}"
                    if a_ch else "YouTube: every channel allowed")
+    names = {**(before.get("channel_names") or {}), **(after.get("channel_names") or {})}
+    b_kept = set(before.get("category_channels") or [])
+    a_kept = set(after.get("category_channels") or [])
+    for ref in sorted((a_kept ^ b_kept) & a_ch):
+        out.append(f"YouTube: category blocks apply to {names.get(ref, ref)}" if ref in a_kept
+                   else f"YouTube: everything on {names.get(ref, ref)} allowed")
+    others = after.get("other_channels", "blocked")
+    if a_ch and (not b_ch or others != before.get("other_channels", "blocked")):
+        out.append("YouTube: category blocks apply to other channels" if others == "categories"
+                   else "YouTube: other channels blocked")
     return out
 
 
@@ -728,12 +745,14 @@ def protection_lines(user: dict) -> list[tuple[str, str, bool]]:
         video = "No YouTube"
     elif mode != "filtered":
         video = "YouTube unfiltered"
-    elif youtube.get("allowed_channels"):
+    elif youtube.get("allowed_channels") and youtube.get("other_channels") != "categories":
         video = f"YouTube: {plural(len(youtube['allowed_channels']), 'approved channel')} only"
     else:
         restrict = YOUTUBE_RESTRICT_LABELS.get(youtube.get("restrict", "moderate"), "Moderate")
         blocked = len(youtube.get("blocked_categories") or [])
         video = f"YouTube {restrict.lower()}" + (f", {plural(blocked, 'kind')} blocked" if blocked else "")
+        approved = len(youtube.get("allowed_channels") or [])
+        video += f", {plural(approved, 'approved channel')}" if approved else ""
 
     apps, apps_protect = apps_line(user)
 
@@ -751,7 +770,8 @@ def protection_lines(user: dict) -> list[tuple[str, str, bool]]:
          mode_protects and user.get("media_level", "none") != "none"),
         ("video-display-symbolic", video,
          mode in ("none", "whitelist") or (mode == "filtered" and (
-             bool(youtube.get("allowed_channels")) or bool(youtube.get("blocked_categories"))
+             (bool(youtube.get("allowed_channels"))
+              and youtube.get("other_channels") != "categories") or bool(youtube.get("blocked_categories"))
              or youtube.get("restrict", "moderate") != "none"))),
         ("night-light-symbolic", calm_text, mode == "filtered" and bool(calm_sites)),
         ("view-grid-symbolic", apps, apps_protect),

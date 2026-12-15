@@ -899,6 +899,157 @@ def test_a_channel_is_approved_however_the_admin_spelled_it(addon, spelling):
                                                strict_unknown=True) is None
 
 
+def _prime_answer(addon, settings, referer=None):
+    """The player's answer for a Science & Technology (28) video."""
+    import json
+
+    body = json.dumps(_PRIME_PLAYER)
+    flow = _player_flow(addon, body)
+    if referer:
+        flow.request.headers = {"referer": referer}
+    _yt_filter(addon, settings)._filter_youtube(flow, 1001)
+    return "plays" if flow.response.text == body else \
+        json.loads(flow.response.text)["playabilityStatus"]["reason"]
+
+
+def test_an_approved_channel_plays_everything_unless_the_kinds_apply_to_it_too(addon):
+    channel, blocked = "@ThePrimeTimeagen", "Blocked by KosherOS"
+    approved = {"allowed_channels": [channel, "@torah"], "blocked_categories": ["28"]}
+    assert _prime_answer(addon, approved) == "plays"
+    kept = {**approved, "category_channels": [channel]}
+    assert _prime_answer(addon, kept) == blocked
+    assert _prime_answer(addon, {**kept, "blocked_categories": ["24"]}) == "plays"
+    # However either list spells it, and for that channel alone.
+    assert _prime_answer(addon, {**kept, "category_channels": ["@theprimetimeagen"]}) == blocked
+    assert _prime_answer(addon, {**kept, "category_channels": ["@torah"]}) == "plays"
+
+
+def test_other_channels_are_blocked_or_answer_to_the_kinds(addon):
+    from kosherd.policy import YOUTUBE_CATEGORIES
+
+    blocked = "Blocked by KosherOS"
+    others = {"allowed_channels": ["@torah"]}
+    # A list from before there was a choice: only those channels.
+    assert _prime_answer(addon, others) == blocked
+    assert _prime_answer(addon, {**others, "other_channels": "blocked"}) == blocked
+    # Approving a channel does not switch the kinds off for the rest.
+    others["other_channels"] = "categories"
+    assert _prime_answer(addon, others) == "plays"
+    assert _prime_answer(addon, {**others, "blocked_categories": ["28"]}) == blocked
+    everything = {**others, "blocked_categories": sorted(YOUTUBE_CATEGORIES)}
+    assert _prime_answer(addon, everything) == blocked
+    assert _prime_answer(addon, {**everything,
+                                 "allowed_channels": ["@ThePrimeTimeagen"]}) == "plays"
+
+
+def test_an_approved_channels_shorts_play_unless_the_kinds_apply_to_it(addon):
+    channel = "@ThePrimeTimeagen"
+    page = "https://www.youtube.com/shorts/abc123"
+    approved = {"allowed_channels": [channel], "blocked_categories": ["shorts"]}
+    assert _prime_answer(addon, approved, page) == "plays"
+    assert _prime_answer(addon, {**approved, "category_channels": [channel]}, page) \
+        == "Blocked by KosherOS"
+
+
+# -- finding an approved channel ----------------------------------------------
+_TORAH = "UC7BFmSXP4mHMNSvWUaqg2uQ"
+
+
+def _results(*items):
+    return {"contents": {"twoColumnSearchResultsRenderer": {"primaryContents": {
+        "sectionListRenderer": {"contents": [{"itemSectionRenderer": {
+            "contents": list(items)}}]}}}}}
+
+
+def _searched(addon, settings, query, *items, page=False):
+    import json
+
+    body = json.dumps(_results(*items))
+    if page:
+        body = f"<html><script>var ytInitialData = {body};</script><p>after</p></html>"
+    flow = _player_flow(addon, body)
+    flow.request.path = "/youtubei/v1/search?prettyPrint=false"
+    flow.request.get_text = lambda strict=False: json.dumps({"query": query})
+    if page:
+        flow.request.path = "/results?search_query=" + query.replace(" ", "+")
+        flow.response.headers["content-type"] = "text/html"
+    _yt_filter(addon, settings)._filter_youtube(flow, 1001)
+    text = flow.response.text
+    if page:
+        assert text.startswith("<html><script>var ytInitialData = ")
+        assert text.endswith(";</script><p>after</p></html>")
+        text = text.split(" = ", 1)[1].rsplit(";</script>", 1)[0]
+        assert "<" not in text
+    found = []
+    for section in json.loads(text)["contents"]["twoColumnSearchResultsRenderer"][
+            "primaryContents"]["sectionListRenderer"]["contents"]:
+        for item in section["itemSectionRenderer"]["contents"]:
+            kind, value = next(iter(item.items()))
+            found.append((kind, (value.get("title") or {}).get("simpleText")))
+    return found
+
+
+_OTHERS_VIDEO = {"videoRenderer": {"videoId": "v", "ownerText": {"runs": [{
+    "text": "Somebody </script>", "navigationEndpoint": {"browseEndpoint": {
+        "browseId": "UC" + "x" * 22, "canonicalBaseUrl": "/@somebody"}}}]}}}
+_OTHERS_PLAYLIST = {"lockupViewModel": {"contentId": "PL1", "onTap": {"watchEndpoint": {
+    "videoId": "v", "playlistId": "PL1"}}}}
+_OTHERS_SHORTS = {"gridShelfViewModel": {"contents": [{"shortsLockupViewModel": {
+    "onTap": {"reelWatchEndpoint": {"videoId": "s"}}}}]}}
+_ADVERT = {"adSlotRenderer": {"slotId": "a"}}
+_NOTICE = {"messageRenderer": {"text": {"simpleText": "No more results"}}}
+
+
+@pytest.mark.parametrize("page", [False, True])
+def test_a_search_always_reaches_an_approved_channel(addon, page):
+    # "if I whitelisted channel A, when I type in channel A in the search, it
+    # may not come up, and then I have no way of getting to that channel".
+    settings = {"allowed_channels": [_TORAH, "@MathAntics"],
+                "channel_names": {_TORAH: "TorahAnytime"}}
+    junk = (_OTHERS_VIDEO, _OTHERS_PLAYLIST, _OTHERS_SHORTS, _ADVERT, _NOTICE)
+    torah, math = ("channelRenderer", "TorahAnytime"), ("channelRenderer", "@mathantics")
+    notice = ("messageRenderer", None)
+    for query in ("torah anytime", "TorahAny", "torah"):
+        assert _searched(addon, settings, query, *junk, page=page) == [torah, notice]
+    assert _searched(addon, settings, "math antics", *junk, page=page) == [math, notice]
+    # A search that names none of them says what there is.
+    assert _searched(addon, settings, "minecraft", *junk, page=page) == [torah, math, notice]
+
+
+def test_youtubes_own_card_for_the_channel_is_not_doubled(addon):
+    settings = {"allowed_channels": [_TORAH], "channel_names": {_TORAH: "TorahAnytime"}}
+    theirs = {"channelRenderer": {"channelId": _TORAH, "title": {"simpleText": "Theirs"}}}
+    assert _searched(addon, settings, "torah", theirs) == [("channelRenderer", "Theirs")]
+
+
+def test_where_other_channels_play_a_search_keeps_its_results(addon):
+    settings = {"allowed_channels": [_TORAH], "channel_names": {_TORAH: "TorahAnytime"},
+                "other_channels": "categories"}
+    assert _searched(addon, settings, "torah", _OTHERS_VIDEO) \
+        == [("channelRenderer", "TorahAnytime"), ("videoRenderer", None)]
+    assert _searched(addon, settings, "minecraft", _OTHERS_VIDEO) == [("videoRenderer", None)]
+
+
+def test_the_search_box_completes_to_approved_channels(addon):
+    import json
+
+    body = 'window.google.ac.h(["tor",[["tornado",0,[512]],["tory lanez",0,[512]]],{"k":1}])'
+
+    def typed(settings, text="tor"):
+        flow = _player_flow(addon, body)
+        flow.request.path = f"/complete/search?client=youtube&ds=yt&q={text}"
+        _yt_filter(addon, settings)._filter_youtube(flow, 1001)
+        return flow.response.text
+
+    settings = {"allowed_channels": [_TORAH], "channel_names": {_TORAH: "TorahAnytime"}}
+    answer = typed(settings)
+    assert answer.startswith("window.google.ac.h([") and answer.endswith("])")
+    assert json.loads(answer[len("window.google.ac.h("):-1]) \
+        == ["tor", [["TorahAnytime", 0, [512]]], {"k": 1}]
+    assert "tornado" not in typed(settings, "minecraft")
+    assert typed({**settings, "other_channels": "categories"}) == body
+
+
 def test_a_near_namesake_is_not_the_approved_channel(addon):
     # The same person's other channel, one word apart in the handle.
     import json

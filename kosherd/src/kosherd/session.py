@@ -36,6 +36,8 @@ class SessionStore:
         self._sessions: dict[int, float] = {}   # uid -> last activity
         # uid -> {who approved: when}; see guardian.approvers.
         self._guardian: dict[int, dict[int, float]] = {}
+        # The same, for approvals just typed that no change has used yet.
+        self._unused: dict[int, dict[int, float]] = {}
 
     # -- admin session -----------------------------------------------------
 
@@ -48,8 +50,7 @@ class SessionStore:
         if last is None:
             return False
         if self._clock() - last > self.ttl:
-            del self._sessions[uid]
-            self._guardian.pop(uid, None)  # guardian never outlives the session
+            self.lock(uid)  # guardian never outlives the session
             return False
         self._sessions[uid] = self._clock()
         return True
@@ -57,16 +58,19 @@ class SessionStore:
     def lock(self, uid: int) -> None:
         self._sessions.pop(uid, None)
         self._guardian.pop(uid, None)
+        self._unused.pop(uid, None)
 
     # -- guardian proof ----------------------------------------------------
 
     def grant_guardian(self, uid: int, approver: int = SHARED) -> None:
         self._guardian.setdefault(uid, {})[approver] = self._clock()
+        self._unused.setdefault(uid, {})[approver] = self._clock()
 
     def outstanding(self, uid: int, approvers=(SHARED,), *, fresh: bool = False) -> list[int]:
         """Which of `approvers` have not approved, or not recently enough.
-        `fresh` is for changing the guardian itself (FRESH_SECONDS)."""
-        given = self._guardian.get(uid, {})
+        `fresh` is for changing the guardian itself: an approval typed in
+        the last FRESH_SECONDS and not yet spent on another change."""
+        given = (self._unused if fresh else self._guardian).get(uid, {})
         now = self._clock()
         within = min(self.ttl, FRESH_SECONDS) if fresh else self.ttl
         return [a for a in approvers if a not in given or now - given[a] > within]
@@ -75,13 +79,15 @@ class SessionStore:
         return not self.outstanding(uid, approvers, fresh=fresh)
 
     def extend_guardian(self, uid: int, approvers=(SHARED,)) -> None:
-        """A protected change went ahead on this approval: the window slides."""
+        """A protected change goes ahead on this approval: the window slides."""
         for approver in approvers:
-            self.grant_guardian(uid, approver)
+            self._guardian.setdefault(uid, {})[approver] = self._clock()
+        self._unused.pop(uid, None)
 
     def forget_guardians(self) -> None:
         """The guardian was changed: nothing approved before counts now."""
         self._guardian.clear()
+        self._unused.clear()
 
     def seconds_remaining(self, uid: int) -> float:
         last = self._sessions.get(uid)

@@ -167,7 +167,7 @@ def test_back_goes_to_the_previous_page_not_the_start():
 def test_back_is_hidden_once_the_account_exists():
     # Nothing to go back TO: the account step is done and cannot be redone.
     win = window()
-    win._go("protect")
+    win._go("guardian")
     assert not win.back.get_visible()
 
 
@@ -175,7 +175,8 @@ def test_an_interrupted_wizard_resumes_past_the_account_step():
     # A failed finish step left "abba" created; the wizard must not demand a
     # second administrator.
     win = window(admin="abba")
-    assert page(win) == "protect"
+    assert page(win) == "guardian"
+    win._go("protect")
     assert not win.next.get_sensitive(), "the earlier administrator password is no longer in memory"
     win.grub_pw.entry.set_text("new-boot-password")
     win.grub_pw.confirm.set_text("new-boot-password")
@@ -385,7 +386,7 @@ def test_enter_walks_the_admin_form():
     win.admin_pw.confirm.emit("entry-activated")
     # _advance on a valid admin page calls create_first_admin via the fake
     # and lands on the working page (async completion needs a main loop).
-    assert page(win) in ("working", "protect")
+    assert page(win) in ("working", "guardian")
 
 
 def test_tab_from_the_confirm_field_reaches_the_next_button():
@@ -727,3 +728,97 @@ def test_disk_recovery_and_tpm_controls_can_scroll_on_a_small_laptop():
     assert scroller is not None
     assert scroller.get_policy()[1] == Gtk.PolicyType.AUTOMATIC
     assert win.next.get_ancestor(Gtk.ScrolledWindow) is None, "Continue must remain outside the form"
+
+
+# -- the guardian step (#80) ---------------------------------------------------------
+
+def _finish(win):
+    seen = []
+    win.client.finish_setup = lambda *a: seen.append(("password", a))
+    win.client.finish_setup_with_guardian_account = lambda *a: seen.append(("account", a))
+    win._finish()
+    for _ in range(200):
+        _drain_once()
+        if seen:
+            break
+    return seen
+
+
+def _drain_once():
+    import time
+
+    from gi.repository import GLib
+
+    while GLib.MainContext.default().pending():
+        GLib.MainContext.default().iteration(False)
+    time.sleep(0.01)
+
+
+def _at_guardian(admin=""):
+    win = window(admin)
+    win.username.set_text("avi")
+    win.admin_pw.entry.set_text("avi-login-1")
+    win.admin_pw.confirm.set_text("avi-login-1")
+    win._go("guardian")
+    return win
+
+
+def _type_guardian_password(win, pw="dina-login-1"):
+    win.guardian_pw.entry.set_text(pw)
+    win.guardian_pw.confirm.set_text(pw)
+
+
+def test_no_guardian_is_the_default_and_shows_nothing_to_fill_in():
+    win = _at_guardian()
+    assert win._guardian_choice() == "none" and win.next.get_sensitive()
+    for group in (win.guardian_way_group, win.guardian_name_group, win.guardian_pw_group):
+        assert not group.get_visible()
+    assert _finish(win) == [("password", ("", "avi-login-1"))]
+
+
+def test_a_guardian_password_is_also_the_boot_menus():
+    # The administrator knows their own password, and the boot menu is the
+    # way round the guardian.
+    win = _at_guardian()
+    win.guardian_kind["password"].set_active(True)
+    assert not win.guardian_name_group.get_visible() and not win.next.get_sensitive()
+    _type_guardian_password(win)
+    assert win.next.get_sensitive()
+    win._advance()
+    assert page(win) == "protect"
+    assert "guardian's password" in win.grub_switch.get_subtitle()
+    assert _finish(win) == [("password", ("dina-login-1", "dina-login-1"))]
+
+
+@pytest.mark.parametrize("way, two_way", [("two", True), ("one", False)])
+def test_a_guardian_account_is_created_with_the_guardians_password(way, two_way):
+    win = _at_guardian()
+    win.guardian_kind["account"].set_active(True)
+    win.guardian_way[way].set_active(True)
+    win.guardian_full.set_text("Dina Levi")
+    assert win.guardian_user.get_text() == "dlevi"
+    _type_guardian_password(win)
+    assert win.next.get_sensitive()
+    assert _finish(win) == [("account", ("dlevi", "Dina Levi", "dina-login-1", two_way,
+                                         "dina-login-1"))]
+
+
+@pytest.mark.parametrize("name", ["", "avi", "9lives"])
+def test_the_guardian_needs_an_account_of_their_own(name):
+    win = _at_guardian()
+    win.guardian_kind["account"].set_active(True)
+    _type_guardian_password(win)
+    win.guardian_user.set_text(name)
+    assert not win.next.get_sensitive()
+
+
+def test_a_resumed_setup_with_a_guardian_needs_no_separate_boot_password():
+    win = window("avi")
+    assert page(win) == "guardian"
+    win._go("protect")
+    assert not win._page_valid(), "nobody's password is known"
+    win._go("guardian")
+    win.guardian_kind["password"].set_active(True)
+    _type_guardian_password(win)
+    win._go("protect")
+    assert win._page_valid()

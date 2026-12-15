@@ -85,7 +85,8 @@ class GuestPage(_Page):
             win.with_guardian(lambda pw: win.call(
                 lambda: win.client.set_guest_config(enabled, new_mode, domains, pw),
                 done_msg="Guest account is on" if enabled else "Guest settings saved",
-                after_reload=open_guest_page if enabled else None))
+                after_reload=open_guest_page if enabled else None),
+                on_cancel=lambda: win.go_to("guest"))
 
         switch = Adw.SwitchRow(
             title="Guest account",

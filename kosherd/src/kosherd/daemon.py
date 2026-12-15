@@ -1142,7 +1142,7 @@ class Daemon:
                 # guardian_password is the trailing string argument.
                 self._take_approval(uid, needed, "" if method in access.GUARDIAN_FIRST
                                     else args[-1], fresh=method in access.FRESH_APPROVAL)
-            elif needed and method in access.GUARDIAN_GATED:
+            elif needed and method in access.GUARDIAN_GATED - access.FRESH_APPROVAL:
                 self.sessions.extend_guardian(uid, needed)
             if method in IN_BACKGROUND:
                 threading.Thread(target=self._answer_in_background, daemon=True,
@@ -1217,7 +1217,8 @@ class Daemon:
         if not password or len(waiting) != 1:
             raise GuardianError(self._approval_wanted(waiting))
         self._approve(uid, waiting[0], password)
-        self.sessions.extend_guardian(uid, needed)
+        if not fresh:
+            self.sessions.extend_guardian(uid, needed)
 
     def _approval_wanted(self, waiting: list[int]) -> str:
         if waiting == [SHARED]:
@@ -4475,14 +4476,13 @@ class Daemon:
 
     def impl_SetGuardianPassword(self, old_password: str, new_password: str, *, _uid: int):
         """Set the shared password, change it, or go over to it from a
-        guardian account, which takes that guardian's approval."""
-        if self.policy.guardian_mode == "account":
-            waiting = self.sessions.outstanding(_uid, approvers(self.policy, _uid), fresh=True)
-            if waiting:
-                raise GuardianError(self._approval_wanted(waiting))
-        in_use = self.policy.guardian_mode == "password"
-        self.guardian.set_password(new_password, old_password or None, replace=not in_use)
-        if not in_use:
+        guardian account. Whoever is the guardian now approves that, in a
+        call just before this one or with `old_password`."""
+        needed = approvers(self.policy, _uid)
+        if not self.sessions.has_guardian(_uid, needed, fresh=True):
+            self._take_approval(_uid, needed, old_password, fresh=True)
+        self.guardian.set_password(new_password, replace=True)
+        if self.policy.guardian_mode != "password":
             self.policy.guardian_enabled = True
             self.policy.guards = []
             self._save_and_apply()
@@ -4511,7 +4511,9 @@ class Daemon:
             if not login.is_set:
                 raise PolicyError(f"{user.username} has not chosen a password yet. They "
                                   "choose one the first time they sign in")
-            if uid != _uid and not (passwords.get(uid) and login.verify(passwords[uid])):
+            # A guardian who just approved this change has agreed to it.
+            agreed = uid == _uid or self.sessions.has_guardian(_uid, (uid,), fresh=True)
+            if not agreed and not (passwords.get(uid) and login.verify(passwords[uid])):
                 raise GuardianError(f"that is not {user.username}'s password")
         self._set_guards(guarded, guardian, two_way)
         return None

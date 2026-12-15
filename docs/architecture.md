@@ -65,15 +65,44 @@ ever reaching services, packages or the image.
 The daemon leans on the services that already exist, accountsservice,
 Flatpak, bootc and NetworkManager, rather than reimplementing them.
 
-**The guardian password.** Optionally, every call that weakens the filter
-needs a second password on top, meant for the other spouse: changing an
-account's mode, its sites, rules, categories, pictures, language, YouTube,
+**The guardian.** Optionally, every call that weakens the filter or could get
+round it needs a second person's approval: creating, adopting or removing an
+account and resetting its password; changing an account's mode, its sites, rules, categories, pictures, language, YouTube,
 time limits or ports beyond the web; putting an account in a group or
 changing the group; editing a list; approving a request; opening the store
-or changing app blocks; the guest account; ad blocking; the update channel;
+or changing app blocks; approving an app; Wi-Fi sign-in; the guest account; ad blocking; the update channel;
 going back to the previous version; enrolling in or leaving a portal; making someone an administrator; and
-turning the guardian off. It is stored as a yescrypt hash and rate limited, five tries
-and then a fifteen-minute lockout.
+changing the guardian or turning it off.
+
+There are two kinds, set in the setup wizard, under Protection and then
+Guardian in KosherOS Admin, or with `kosherctl guardian`:
+
+- **A guardian password** belongs to no account, for a guardian who does not
+  use the computer. Every administrator needs it. It is stored as a yescrypt
+  hash.
+- **A guardian account** is another administrator, who approves with their own
+  login password. kosherd checks it against `/etc/shadow`, so there is no
+  second copy. One-way, the guardian approves one administrator's changes and
+  makes their own alone. Two-way, two administrators approve each other's.
+
+With a guardian account, a caller who is not one of the two needs every
+guardian's approval. That includes another administrator, root, and a family
+member's account where KosherOS Admin was unlocked with an administrator's
+password, because polkit does not say whose password was typed.
+
+An approval covers further changes for fifteen minutes after the last one.
+Changing the guardian itself always takes an approval of its own. Five wrong
+passwords lock that guardian out for fifteen minutes. Setting up a guardian
+account takes the login password of the other administrator as their
+agreement. While the arrangement stands, neither account can be removed or
+stop being an administrator.
+
+A guardian who forgets their password cannot approve anything, and nobody
+else on the computer can reset it.
+
+The boot menu password is a way round the guardian. The wizard uses the
+guardian's password for it unless another is typed. When a guardian is added
+later, the guardian should choose a new one.
 
 ## Two planes of enforcement
 
@@ -309,7 +338,7 @@ looser policy being replayed at it. The device never signs and never holds
 a private key, so a stolen device cannot forge policy for another one.
 
 Sync is outbound only, every fifteen minutes, so no family machine opens
-an inbound port. Enrolling and unenrolling take the guardian password.
+an inbound port. Enrolling and unenrolling take the guardian's approval.
 Losing the portal does not unlock a device: the last applied policy keeps
 being enforced.
 
@@ -324,7 +353,7 @@ before this switch existed keeps Tailscale on.
 
 Once it is on, the administrator signs the computer in on the same page.
 The daemon starts the sign-in and the page shows the address to open, on
-this computer or a phone. Signing in takes the guardian password, because it puts the
+this computer or a phone. Signing in takes the guardian's approval, because it puts the
 computer on a network with other machines that every account can then
 reach. Signing out does not. `kosherctl advanced tailscale on|off` and
 `kosherctl tailscale` do the same from a terminal.
@@ -388,7 +417,7 @@ all.
 The installer creates no users and asks no passwords. On first boot a
 kiosk session runs the setup wizard instead of the login screen, so the
 machine cannot be used before it is configured. The wizard sets the time
-zone, creates the administrator, optionally sets the guardian password and
+zone, creates the administrator, optionally sets up a guardian and
 a boot-menu password, and shows the firmware checklist KosherOS cannot enforce itself:
 a firmware password, USB and network boot off, Secure Boot kept on.
 Finishing writes a stamp, disables the unit and starts the login screen.

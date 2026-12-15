@@ -387,6 +387,64 @@ section "[F13] Guardian lockout"
 check "[F13] the lockout survives a reboot (state under /var/lib)" 0 python3 -c \
     'from kosherd import guardian; import sys; sys.exit(0 if str(guardian.STATE_PATH).startswith("/var/lib") else 1)'
 
+# -- #80: an administrator as another's guardian ----------------------------------------------
+# The unit tests decide who must approve; what only a real machine has is
+# /etc/shadow, read by kosherd where it runs, and passwords hashed by the
+# system's own tools.
+
+section "[G1] Guardian accounts"
+for name in gavi gdina; do
+    userdel -rf "$name" >/dev/null 2>&1
+    useradd -m "$name" && echo "$name:$name-login-1" | chpasswd
+    kosherctl adopt "$name" filtered >/dev/null
+    kosherctl admin grant "$(id -u "$name")" --guardian-password "" >/dev/null 2>&1
+done
+guardian_check() {
+    python3 - "$(id -u gavi)" "$(id -u gdina)" "$1" <<'PY'
+import sys
+from kosherd.client import DaemonClient
+c = DaemonClient()
+avi, dina, what = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+mine = {avi: "gavi-login-1", dina: "gdina-login-1"}
+def refused(call, *args):
+    try:
+        call(*args)
+    except Exception:
+        return True
+    return False
+if what == "consent":
+    ok = refused(c.set_guardian_accounts, avi, dina, False, {**mine, dina: "wrong"})
+elif what == "set":
+    c.set_guardian_accounts(avi, dina, False, mine)
+    ok = c.guardian_needed()["approvers"] == [{"uid": dina, "username": "gdina"}]
+elif what == "gate":
+    ok = all(refused(*call) for call in (
+        (c.set_filter_mode, avi, "dnsfilter", ""), (c.set_filter_mode, avi, "dnsfilter", mine[avi]),
+        (c.create_user, "gother", "Other", "unfiltered"), (c.disable_guardian, "")))
+elif what == "approve":
+    c.set_filter_mode(avi, "dnsfilter", mine[dina])
+    ok = not c.guardian_needed()["approvers"]
+elif what == "stay":
+    ok = refused(c.remove_user, dina) and refused(c.set_user_admin, dina, False, "")
+elif what == "off":
+    ok = refused(c.disable_guardian, "")        # the approval above was for the filter
+    c.disable_guardian(mine[dina])
+    ok = ok and not c.guardian_enabled()
+sys.exit(0 if ok else 1)
+PY
+}
+check "[G1] the other administrator must agree with their login password" 0 guardian_check consent
+check "[G1] an administrator becomes another's guardian" 0 guardian_check set
+check "[G1] a change waits for the guardian's own password" 0 guardian_check gate
+check "[G1] the guardian's login password approves it" 0 guardian_check approve
+check "[G1] the guardian cannot be removed or stop being an administrator" 0 guardian_check stay
+check "[G1] turning the guardian off takes an approval of its own" 0 guardian_check off
+for name in gavi gdina; do
+    python3 -c 'import sys; from kosherd.client import DaemonClient; DaemonClient().remove_user(int(sys.argv[1]))' \
+        "$(id -u "$name")" >/dev/null 2>&1
+done
+check "[G1] with the guardian off the accounts can be removed" 1 id gdina
+
 # -- F14 --------------------------------------------------------------------------------------
 
 section "[F14] Captive window scope"

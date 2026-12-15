@@ -1407,6 +1407,7 @@ def cmd_advanced(args) -> int:
 
 
 def cmd_captive(args) -> int:
+    _guardian_pw(args, first=True)
     _client().set_captive_mode(args.uid, args.minutes)
     print(f"captive-portal window open for uid {args.uid} ({args.minutes}m)")
     return 0
@@ -1502,8 +1503,9 @@ def cmd_guardian(args) -> int:
                 print(f"{name} is not an administrator here", file=sys.stderr)
                 return 1
         _guardian_pw(args, fresh=True)
+        agreed = {os.getuid(), *(a["uid"] for a in c.guardian_needed()["everyone"])}
         passwords = {users[name]: getpass.getpass(f"{name}'s password, to agree to this: ")
-                     for name in (args.guarded, args.guardian) if users[name] != os.getuid()}
+                     for name in (args.guarded, args.guardian) if users[name] not in agreed}
         c.set_guardian_accounts(users[args.guarded], users[args.guardian], args.two_way,
                                 passwords)
         print(f"guardian: {_guardian_word(c.get_policy())}")
@@ -1986,6 +1988,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("uid", type=int)
     s.add_argument("minutes", type=int, choices=range(1, 11), nargs="?", default=5,
                    help="web-only sign-in window, 1-10 minutes (default: 5)")
+    s.add_argument("--guardian-password")
     s.set_defaults(func=cmd_captive)
 
     s = sub.add_parser("tailscale", help="this computer's Tailscale sign-in")

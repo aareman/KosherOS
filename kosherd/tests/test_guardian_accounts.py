@@ -213,8 +213,9 @@ def test_an_approval_for_one_change_does_not_switch_the_guardian_off(home):
     assert home.mode(AVI, "dnsfilter", PASSWORDS[DINA]) is None
     home.clock.t += 120
     assert home.mode(AVI, "whitelist") is None, "still inside the window"
-    home.clock.t += 120
+    # Straight after, so it is the kind of approval that counts, not the time.
     assert "approval of dina" in home.call(AVI, "DisableGuardian", "")
+    assert "approval of dina" in home.call(AVI, "SetGuardianPassword", "", "my-own-pw")
     assert home.call(AVI, "DisableGuardian", PASSWORDS[DINA]) is None
     assert home.policy.guardian_mode == "none" and home.policy.guards == []
 
@@ -272,7 +273,16 @@ def test_a_password_can_be_set_again_after_the_guardian_was_turned_off(home):
     assert home.call(AVI, "SetGuardianPassword", "", "first-pw") is None
     assert home.call(AVI, "DisableGuardian", "first-pw") is None
     assert home.call(AVI, "SetGuardianPassword", "", "second-pw") is None
-    assert "incorrect" in home.call(AVI, "SetGuardianPassword", "", "third-pw")
+    assert "needs the guardian password" in home.call(AVI, "SetGuardianPassword", "", "third-pw")
+    assert "incorrect" in home.call(AVI, "SetGuardianPassword", "first-pw", "third-pw")
+    assert home.call(AVI, "SetGuardianPassword", "second-pw", "third-pw") is None
+
+
+def test_a_guardian_who_approved_the_change_is_not_asked_to_agree_to_it_as_well(home):
+    one_way(home)
+    assert home.call(AVI, "VerifyGuardian", PASSWORDS[DINA]) is None
+    assert home.call(AVI, "SetGuardianAccounts", AVI, DINA, True, "{}") is None
+    assert home.policy.guardian_mode == "account" and len(home.policy.guards) == 2
 
 
 def test_the_guardian_can_go_over_to_a_shared_password(home):

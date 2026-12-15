@@ -111,6 +111,7 @@ def test_youtube_settings_roundtrip():
     from kosherd.policy import UserPolicy
 
     yt = {"blocked_categories": ["24"], "allowed_channels": ["@torah"],
+          "category_channels": ["@torah"], "other_channels": "categories",
           "restrict": "strict"}
     pol = Policy(users=[UserPolicy(uid=1000, username="x", mode="filtered",
                                    youtube=yt)])

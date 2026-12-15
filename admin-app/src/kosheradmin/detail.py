@@ -970,6 +970,8 @@ class UserDetailPage(Adw.NavigationPage):
         self.yt_blocked = set(settings.get("blocked_categories", []))
         self.yt_channels = list(settings.get("allowed_channels", []))
         self.yt_names = dict(settings.get("channel_names", {}))
+        self.yt_limited = set(settings.get("category_channels", []))
+        self.yt_others = settings.get("other_channels", "blocked")
         self.yt_restrict = settings.get("restrict", "moderate")
         self._yt_saved = self._youtube_settings()
         self._yt_building = True
@@ -977,8 +979,8 @@ class UserDetailPage(Adw.NavigationPage):
 
         general = Adw.PreferencesGroup(
             title="Restricted Mode",
-            description=("Applies YouTube's Restricted Mode. You can also block categories or limit "
-                "viewing to approved channels below."))
+            description=("YouTube's own filter. It applies to every video, approved channels "
+                "included."))
         if user["mode"] != "filtered":
             # Genuinely inert here: nothing outside the proxy can see which
             # video is playing.
@@ -999,24 +1001,11 @@ class UserDetailPage(Adw.NavigationPage):
         general.add(restrict_row)
         groups.append(general)
 
-        channels_group = Adw.PreferencesGroup(
-            title="Approved channels",
-            description="When this list has entries, only approved channels can be "
-                        "watched. Category blocks below do not apply, "
-                        "except Shorts.")
-        add = Gtk.Button(icon_name="list-add-symbolic", valign=Gtk.Align.CENTER,
-                         tooltip_text="Approve a channel")
-        add.connect("clicked", lambda _b: self._add_channel())
-        channels_group.set_header_suffix(add)
-        self.channel_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        self.channel_list.add_css_class("boxed-list")
-        channels_group.add(self.channel_list)
-        groups.append(channels_group)
-        self._rebuild_channels()
-
         categories = Adw.PreferencesGroup(
-            title="Blocked video categories",
-            description="Turn on a category to block videos with that YouTube category.")
+            title="Categories",
+            description="Videos in a blocked category do not play.")
+        self.kinds_row = Adw.ExpanderRow(title="Blocked categories")
+        categories.add(self.kinds_row)
         bulk = Gtk.Box(spacing=6)
         self.kind_switches: dict[str, Adw.SwitchRow] = {}
         all_btn = small_button("All", "flat")
@@ -1032,8 +1021,32 @@ class UserDetailPage(Adw.NavigationPage):
             row.add_css_class("blocking")
             row.connect("notify::active", self._toggle_kind, code)
             self.kind_switches[code] = row
-            categories.add(row)
+            self.kinds_row.add_row(row)
+        self._show_kinds()
         groups.append(categories)
+
+        channels_group = Adw.PreferencesGroup(
+            title="Approved channels",
+            description="Everything on an approved channel plays, even in a blocked "
+                        "category, unless you choose otherwise for that channel.")
+        add = Gtk.Button(icon_name="list-add-symbolic", valign=Gtk.Align.CENTER,
+                         tooltip_text="Approve a channel")
+        add.connect("clicked", lambda _b: self._add_channel())
+        channels_group.set_header_suffix(add)
+        self.channel_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.channel_list.add_css_class("boxed-list")
+        channels_group.add(self.channel_list)
+        groups.append(channels_group)
+        self.others_group = Adw.PreferencesGroup()
+        self.others_row = Adw.ComboRow(
+            title="All other channels",
+            model=Gtk.StringList.new(
+                [labels.YOUTUBE_OTHERS[o] for o in labels.YOUTUBE_OTHERS_ORDER]))
+        self.others_row.connect("notify::selected", self._on_other_channels)
+        self.others_group.add(self.others_row)
+        groups.append(self.others_group)
+        self._rebuild_channels()
+
         live = user["mode"] == "filtered"
         for group in groups:
             group.set_sensitive(live)
@@ -1055,6 +1068,11 @@ class UserDetailPage(Adw.NavigationPage):
             names = {c: self.yt_names[c] for c in self.yt_channels if c in self.yt_names}
             if names:
                 settings["channel_names"] = names
+            limited = [c for c in self.yt_channels if c in self.yt_limited]
+            if limited:
+                settings["category_channels"] = limited
+            if self.yt_others != "blocked":
+                settings["other_channels"] = self.yt_others
         return settings
 
     def _save_youtube(self) -> None:
@@ -1068,11 +1086,19 @@ class UserDetailPage(Adw.NavigationPage):
         self._gated(lambda pw: self.win.client.set_youtube(user["uid"], settings, pw),
                     f"YouTube settings saved for {user['username']}")
 
+    def _show_kinds(self) -> None:
+        blocked, every = len(self.yt_blocked), len(self.kind_switches)
+        self.kinds_row.set_subtitle("None" if not blocked else "All" if blocked == every
+                                    else f"{blocked} of {every}")
+
     def _toggle_kind(self, row, _param, code: str) -> None:
         if row.get_active():
             self.yt_blocked.add(code)
         else:
             self.yt_blocked.discard(code)
+        if self._yt_building:
+            return
+        self._show_kinds()
         self._save_youtube()
 
     def _set_all_kinds(self, on: bool) -> None:
@@ -1081,12 +1107,17 @@ class UserDetailPage(Adw.NavigationPage):
             row.set_active(on)
         self._yt_building = False
         self.yt_blocked = set(self.kind_switches) if on else set()
+        self._show_kinds()
         self._save_youtube()
 
     def _add_channel(self) -> None:
         def on_pick(ref: str, name: str | None) -> None:
             if ref in self.yt_channels:
                 return
+            if not self.yt_channels:
+                # Approving a channel adds to what plays. It does not block
+                # every other channel until the admin says so.
+                self.yt_others = "categories"
             self.yt_channels.append(ref)
             if name:
                 self.yt_names[ref] = name
@@ -1098,15 +1129,31 @@ class UserDetailPage(Adw.NavigationPage):
     def _remove_channel(self, ref: str) -> None:
         self.yt_channels.remove(ref)
         self.yt_names.pop(ref, None)
+        self.yt_limited.discard(ref)
         self._rebuild_channels()
+        self._save_youtube()
+
+    def _on_channel_mode(self, drop, _param, ref: str) -> None:
+        if drop.get_selected() == 1:
+            self.yt_limited.add(ref)
+        else:
+            self.yt_limited.discard(ref)
+        self._save_youtube()
+
+    def _on_other_channels(self, combo, _param) -> None:
+        self.yt_others = labels.YOUTUBE_OTHERS_ORDER[combo.get_selected()]
         self._save_youtube()
 
     def _rebuild_channels(self) -> None:
         clear(self.channel_list)
+        self.others_group.set_visible(bool(self.yt_channels))
+        building, self._yt_building = self._yt_building, True
+        self.others_row.set_selected(labels.YOUTUBE_OTHERS_ORDER.index(self.yt_others))
+        self._yt_building = building
         if not self.yt_channels:
             self.channel_list.append(Adw.ActionRow(
-                title="Every channel is allowed",
-                subtitle="Only the settings below apply."))
+                title="No approved channels",
+                subtitle="The category blocks above apply to every channel."))
             return
         for ref in self.yt_channels:
             # A channel found by search is listed by its ID, which nobody
@@ -1114,6 +1161,12 @@ class UserDetailPage(Adw.NavigationPage):
             name = self.yt_names.get(ref)
             row = Adw.ActionRow(title=name or ref, subtitle=ref if name else "",
                                 use_markup=False)
+            mode = Gtk.DropDown.new_from_strings(list(labels.YOUTUBE_CHANNEL_MODES))
+            mode.set_valign(Gtk.Align.CENTER)
+            mode.set_tooltip_text("What plays from this channel")
+            mode.set_selected(1 if ref in self.yt_limited else 0)
+            mode.connect("notify::selected", self._on_channel_mode, ref)
+            row.add_suffix(mode)
             remove = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER)
             remove.add_css_class("flat")
             remove.connect("clicked", lambda _b, r=ref: self._remove_channel(r))

@@ -1693,6 +1693,61 @@ def test_removing_a_channel_forgets_its_name(monkeypatch):
     assert client.saved[-1] == {"restrict": "strict", "allowed_channels": ["@kept"]}
 
 
+def test_each_approved_channel_chooses_whether_category_blocks_apply(monkeypatch):
+    client = ChannelSearching()
+    page, _opened = _youtube_page(monkeypatch, client, allowed_channels=[TORAH, "@kept"],
+                                  channel_names={TORAH: "TorahAnytime"},
+                                  category_channels=["@kept"])
+
+    def mode(title):
+        found, todo = [], [_row_named(page.channel_list, title)]
+        while todo:
+            widget = todo.pop()
+            if isinstance(widget, Gtk.DropDown):
+                found.append(widget)
+                continue
+            child = widget.get_first_child()
+            while child:
+                todo.append(child)
+                child = child.get_next_sibling()
+        return found[0]
+
+    assert (mode("TorahAnytime").get_selected(), mode("@kept").get_selected()) == (0, 1)
+    assert client.saved == []
+    mode("TorahAnytime").set_selected(1)
+    drain()
+    assert client.saved[-1]["category_channels"] == [TORAH, "@kept"]
+    mode("@kept").set_selected(0)
+    drain()
+    assert client.saved[-1]["category_channels"] == [TORAH]
+    page._remove_channel(TORAH)
+    drain()
+    assert "category_channels" not in client.saved[-1]
+
+
+def test_approving_a_first_channel_leaves_the_category_blocks_to_decide_the_rest(monkeypatch):
+    client = ChannelSearching()
+    page, opened = _youtube_page(monkeypatch, client, blocked_categories=["24"])
+    assert not page.others_group.get_visible()
+    page._add_channel()
+    opened[-1].entry.set_text("@first")
+    opened[-1].entry.emit("activate")
+    drain()
+    assert client.saved[-1]["other_channels"] == "categories"
+    assert client.saved[-1]["blocked_categories"] == ["24"]
+    assert page.others_group.get_visible()
+    page.others_row.set_selected(1)
+    drain()
+    assert "other_channels" not in client.saved[-1]  # blocked is the default
+
+
+def test_a_list_from_before_the_choice_still_blocks_other_channels(monkeypatch):
+    client = ChannelSearching()
+    page, _opened = _youtube_page(monkeypatch, client, allowed_channels=["@kept"])
+    assert page.others_row.get_selected() == 1
+    assert client.saved == []
+
+
 def test_a_channel_already_approved_says_so_instead_of_offering_approve(monkeypatch):
     client = ChannelSearching()
     page, opened = _youtube_page(monkeypatch, client, allowed_channels=["@torahanytime1"])

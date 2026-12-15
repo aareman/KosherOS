@@ -899,6 +899,28 @@ def test_a_channel_is_approved_however_the_admin_spelled_it(addon, spelling):
                                                strict_unknown=True) is None
 
 
+def test_an_approved_channel_plays_whatever_kinds_are_turned_off(addon):
+    # "a video from a channel that's whitelisted gets blocked": the admin
+    # app says category blocks do not apply once channels are approved, and
+    # the filter applied both.
+    import json
+
+    body = json.dumps(_PRIME_PLAYER)
+    settings = {"allowed_channels": ["@ThePrimeTimeagen"], "blocked_categories": ["28"]}
+    filt = _yt_filter(addon, settings)
+    flow = _player_flow(addon, body)
+    filt._filter_youtube(flow, 1001)
+    assert flow.response.content == body.encode() or flow.response.text == body
+    # A kind that cannot be read is no reason to refuse it either.
+    bare = json.dumps({"videoDetails": _PRIME_PLAYER["videoDetails"]})
+    verdict = addon.KosherFilter._youtube_verdict
+    channel = "UCUyeluBRhGPCW4rPe_UvBZQ"
+    assert verdict(bare, [channel], ["24"], strict_unknown=True) is None
+    # Any other channel stays refused, its kind turned off or not.
+    assert "approved channels" in verdict(body, ["@torah"], ["24"], strict_unknown=True)
+    assert "approved channels" in verdict(body, ["@torah"], ["28"], strict_unknown=True)
+
+
 def test_a_near_namesake_is_not_the_approved_channel(addon):
     # The same person's other channel, one word apart in the handle.
     import json

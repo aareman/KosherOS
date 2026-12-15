@@ -1002,7 +1002,8 @@ class UserDetailPage(Adw.NavigationPage):
         channels_group = Adw.PreferencesGroup(
             title="Approved channels",
             description="When this list has entries, only approved channels can be "
-                        "watched. Category blocks below do not apply.")
+                        "watched. Category blocks below do not apply, "
+                        "except Shorts.")
         add = Gtk.Button(icon_name="list-add-symbolic", valign=Gtk.Align.CENTER,
                          tooltip_text="Approve a channel")
         add.connect("clicked", lambda _b: self._add_channel())

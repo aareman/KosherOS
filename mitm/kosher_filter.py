@@ -3152,9 +3152,15 @@ class KosherFilter:
         for a page's HTML, which may simply not carry it.
         """
         if allowed:
+            # The approved list is the whole answer, as the admin app says
+            # ("Category blocks below do not apply"): a channel somebody
+            # chose plays whatever kind its videos are. Both rules used to
+            # apply, so an approved channel's videos were refused whenever
+            # their kind was turned off. Shorts are refused before this.
             named = YouTube.channel_keys(YouTube.channel_of(body))
-            if not (named & YouTube.channel_keys(allowed)):
-                return " because only approved channels are allowed"
+            if named & YouTube.channel_keys(allowed):
+                return None
+            return " because only approved channels are allowed"
         kinds = set(blocked) - {YouTube.SHORTS_KIND}
         if kinds:
             category = YouTube.category_of(body)

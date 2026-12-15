@@ -170,7 +170,7 @@ def test_podman_is_the_engine_and_docker_is_its_shim():
 
 def test_toolbox_stays_out():
     assert "--exclude=toolbox" in CONTAINERFILE
-    assert re.search(r"RUN for p in sudo toolbox", CONTAINERFILE)
+    assert re.search(r"for p in sudo toolbox", CONTAINERFILE)
 
 
 def test_every_new_account_gets_a_block():

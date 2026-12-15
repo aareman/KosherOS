@@ -885,14 +885,21 @@ def cmd_youtube(args) -> int:
     settings = dict(user.get("youtube") or {})
     blocked = set(settings.get("blocked_categories", []))
     channels = list(settings.get("allowed_channels", []))
+    limited = [c for c in settings.get("category_channels", []) if c in channels]
 
     if args.action == "show":
         print(f"{user['username']}: Restricted Mode "
               f"{settings.get('restrict', 'moderate')}")
         names = settings.get("channel_names") or {}
         print("  approved channels: "
-              + (", ".join(f"{names[c]} ({c})" if c in names else c for c in channels)
+              + (", ".join((f"{names[c]} ({c})" if c in names else c)
+                           + (" [blocked kinds apply]" if c in limited else "")
+                           for c in channels)
                  if channels else "every channel"))
+        if channels:
+            print("  other channels: "
+                  + ("the blocked kinds decide" if settings.get("other_channels")
+                     == "categories" else "blocked"))
         print("  blocked kinds: "
               + (", ".join(f"{c} ({YOUTUBE_CATEGORIES.get(c, '?')})"
                            for c in sorted(blocked)) if blocked else "none"))
@@ -908,18 +915,31 @@ def cmd_youtube(args) -> int:
     elif args.action == "unblock":
         blocked -= set(args.value.split(","))
         settings["blocked_categories"] = sorted(blocked)
-    elif args.action == "allow-channel":
+    elif args.action == "other-channels":
+        if args.value not in ("blocked", "categories"):
+            print("other-channels is 'blocked' or 'categories'", file=sys.stderr)
+            return 1
+        settings["other_channels"] = args.value
+    elif args.action in ("allow-channel", "limit-channel"):
         if args.value not in channels:
             channels.append(args.value)
         settings["allowed_channels"] = channels
+        limited = [c for c in limited if c != args.value]
+        if args.action == "limit-channel":
+            limited.append(args.value)
     elif args.action == "remove-channel":
         settings["allowed_channels"] = [c for c in channels if c != args.value]
+        limited = [c for c in limited if c != args.value]
         names = {c: n for c, n in (settings.get("channel_names") or {}).items()
                  if c != args.value}
         if names:
             settings["channel_names"] = names
         else:
             settings.pop("channel_names", None)
+    if limited:
+        settings["category_channels"] = limited
+    else:
+        settings.pop("category_channels", None)
     c.set_youtube(args.uid, settings, _guardian_pw(args))
     print(f"YouTube settings saved for {user['username']}")
     return 0
@@ -1906,7 +1926,11 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("youtube", help="YouTube limits for one user")
     s.add_argument("action", choices=["show", "categories", "restrict", "block",
                                       "unblock", "allow-channel",
-                                      "remove-channel"])
+                                      "limit-channel", "remove-channel",
+                                      "other-channels"],
+                   help="allow-channel: everything on it plays; limit-channel: "
+                        "the blocked kinds apply to it too; other-channels: "
+                        "'blocked' or 'categories' (the blocked kinds decide)")
     s.add_argument("uid", type=int, nargs="?", default=0)
     s.add_argument("value", nargs="?", default="")
     s.add_argument("--guardian-password")

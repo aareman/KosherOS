@@ -1,0 +1,21 @@
+module kosher-bootc 1.0;
+
+# kosherd downloads every update itself (Fedora's bootc timer is off), and
+# runs bootc as its child. bootc is install_exec_t, and Fedora's policy moves
+# it into install_t only when init or a root shell starts it; started by
+# kosherd it stayed in kosherd's own unconfined_service_t. That domain may
+# not set a file label the running policy does not know yet (mac_admin), and
+# a new image is labelled by ITS policy: the first build that brought a new
+# policy module (QEMU's swtpm and nbdkit) could not be installed at all —
+# "fsetxattr(security.selinux): Invalid argument" on every machine.
+# This gives bootc the same domain under kosherd that it has everywhere else.
+
+require {
+    type unconfined_service_t;
+    type install_t;
+    type install_exec_t;
+    class process transition;
+}
+
+allow unconfined_service_t install_t:process transition;
+type_transition unconfined_service_t install_exec_t:process install_t;

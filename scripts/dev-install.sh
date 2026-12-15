@@ -11,12 +11,14 @@ echo "== installing packages"
 # bind-utils: the VM suites use dig, and the Fedora 44 cloud base no longer ships it.
 dnf -y install dnsmasq nftables python3-gobject python3-jsonschema python3-pip malcontent malcontent-tools flatpak checkpolicy policycoreutils policycoreutils-python-utils accountsservice bind-utils
 
-echo "== SELinux module (dnsmasq needs netfilter netlink for nftset)"
+echo "== SELinux modules (dnsmasq's nftset, bootc's domain under kosherd)"
 tmpdir="$(mktemp -d)"
-checkmodule -M -m -o "$tmpdir/kosher-dnsmasq-nftset.mod" \
-    "$repo/os-image/files/usr/share/kosher/selinux/kosher-dnsmasq-nftset.te"
-semodule_package -o "$tmpdir/kosher-dnsmasq-nftset.pp" -m "$tmpdir/kosher-dnsmasq-nftset.mod"
-semodule -i "$tmpdir/kosher-dnsmasq-nftset.pp"
+for te in "$repo"/os-image/files/usr/share/kosher/selinux/*.te; do
+    m="$(basename "$te" .te)"
+    checkmodule -M -m -o "$tmpdir/$m.mod" "$te"
+    semodule_package -o "$tmpdir/$m.pp" -m "$tmpdir/$m.mod"
+    semodule -i "$tmpdir/$m.pp"
+done
 # The plain resolver for unfiltered users listens on 5354; SELinux must be
 # told that is a DNS port or dnsmasq cannot bind it.
 semanage port -a -t dns_port_t -p udp 5354 2>/dev/null || \

@@ -212,7 +212,15 @@ def test_the_guardian_gate_covers_every_filter_weakening_method():
                 "SetSyncthingEnabled", "SetTailscaleEnabled",
                 # Key remapping (#230): keyd reads every keyboard, and a
                 # remapped key can run a command.
-                "SetKeydEnabled"}
+                "SetKeydEnabled",
+                # Accounts (#80): a new, adopted or taken-over account can
+                # have wider settings than the administrator's own.
+                "CreateUser", "AdoptUser", "RemoveUser", "ResetPassword",
+                "SetUserCanInstall", "SetUserApps", "ApproveApp",
+                # Ten minutes of pages that are not filtered.
+                "SetCaptiveMode",
+                # The guardian itself.
+                "SetGuardianAccounts"}
     assert GUARDIAN_GATED == expected
     filter_actions = {m for m, a in ACTIONS.items()
                       if a == access.ACTION_MANAGE_FILTER}
@@ -228,7 +236,8 @@ def test_setup_methods_need_no_authorization_on_a_fresh_machine():
         assert r.allowed and r.polkit_action is None and not r.needs_guardian
 
 
-@pytest.mark.parametrize("method", ["CreateFirstAdmin", "FinishSetup"])
+@pytest.mark.parametrize("method", ["CreateFirstAdmin", "FinishSetup",
+                                    "FinishSetupWithGuardianAccount"])
 def test_setup_methods_close_permanently_once_complete(method):
     r = evaluate(method, **LOCKED)
     assert not r.allowed and r.refusal == SETUP_CLOSED

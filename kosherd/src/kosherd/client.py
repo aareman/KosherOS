@@ -72,6 +72,12 @@ class DaemonClient:
     def finish_setup(self, guardian_password: str, grub_password: str) -> None:
         self._call("Setup", "FinishSetup", "(ss)", guardian_password, grub_password)
 
+    def finish_setup_with_guardian_account(self, username: str, full_name: str, password: str,
+                                           two_way: bool, grub_password: str) -> None:
+        """Finish setup with a second administrator as the guardian."""
+        self._call("Setup", "FinishSetupWithGuardianAccount", "(sssbs)",
+                   username, full_name, password, two_way, grub_password)
+
     def disk_security(self) -> dict:
         return json.loads(self._call("Setup", "DiskSecurity")[0])
 
@@ -102,6 +108,23 @@ class DaemonClient:
 
     def verify_guardian(self, password: str) -> None:
         self._call("Session", "VerifyGuardian", "(s)", password)
+
+    def verify_guardian_account(self, approver: int, password: str) -> None:
+        self._call("Session", "VerifyGuardianAccount", "(is)", approver, password)
+
+    def guardian_needed(self) -> dict:
+        """{"mode", "minutes", "approvers": [{"uid", "username"}],
+        "everyone": [...]}: whose approval this account's next protected
+        change still needs, and everyone who approves its changes. uid -1 is
+        the shared guardian password."""
+        return json.loads(self._call("Session", "GuardianNeeded")[0])
+
+    def approve(self, approver: int, password: str) -> None:
+        """One approver from guardian_needed() enters their password."""
+        if approver < 0:
+            self.verify_guardian(password)
+        else:
+            self.verify_guardian_account(approver, password)
 
     # Profiles
     def get_policy(self) -> dict:
@@ -616,7 +639,15 @@ class DaemonClient:
     def set_guardian_password(self, old: str, new: str) -> None:
         self._call("Guardian", "SetGuardianPassword", "(ss)", old, new)
 
-    def disable_guardian(self, guardian_password: str) -> None:
+    def set_guardian_accounts(self, guarded: int, guardian: int, two_way: bool,
+                              passwords: dict[int, str]) -> None:
+        """Make `guardian` approve `guarded`'s changes, and the other way
+        round when two_way. `passwords`: the login password of each of the
+        two who is not the caller."""
+        self._call("Guardian", "SetGuardianAccounts", "(iibs)", guarded, guardian, two_way,
+                   json.dumps({str(k): v for k, v in passwords.items()}))
+
+    def disable_guardian(self, guardian_password: str = "") -> None:
         self._call("Guardian", "DisableGuardian", "(s)", guardian_password)
 
     # Portal

@@ -46,6 +46,7 @@ ACTIONS = {
     "ExistingAccounts": ACTION_READ_CONFIG,
     "CreateFirstAdmin": ACTION_MANAGE_USERS,
     "FinishSetup": ACTION_MANAGE_USERS,
+    "FinishSetupWithGuardianAccount": ACTION_MANAGE_USERS,
     "DiskSecurity": ACTION_READ_CONFIG,
     "DiskUnlockStatus": ACTION_READ_CONFIG,
     "EnrollDiskTpm": ACTION_MANAGE_USERS,
@@ -64,6 +65,9 @@ ACTIONS = {
     "Lock": ACTION_READ_CONFIG,
     "Status": ACTION_READ_CONFIG,
     "VerifyGuardian": ACTION_READ_CONFIG,
+    "VerifyGuardianAccount": ACTION_READ_CONFIG,
+    # Whose approval the caller's next protected change needs, if any.
+    "GuardianNeeded": ACTION_READ_CONFIG,
     "GetPolicy": ACTION_READ_CONFIG,
     "SetFilterMode": ACTION_MANAGE_FILTER,
     "SetWhitelist": ACTION_MANAGE_FILTER,
@@ -178,10 +182,10 @@ ACTIONS = {
     "CreateUser": ACTION_MANAGE_USERS,
     "AdoptUser": ACTION_MANAGE_USERS,
     "RemoveUser": ACTION_MANAGE_USERS,
-    # Account management, like creating one: it hands nobody a password and
-    # cannot touch an administrator's (see impl_ResetPassword), so it is not
-    # guardian-gated — a parent should not need the other parent present to
-    # let a child back into their own account.
+    # Cannot touch an administrator's password (see impl_ResetPassword), but
+    # whoever is at the keyboard next chooses the new one: an administrator
+    # could take over an account with wider settings than their own. So it
+    # takes the guardian, like creating an account does (#80).
     "ResetPassword": ACTION_MANAGE_USERS,
     # The app store is for everyone: browsing and installing from the
     # pre-approved catalog need no admin password (kosherd still checks the
@@ -297,11 +301,33 @@ ACTIONS = {
     "SetTailscaleEnabled": ACTION_MANAGE_NETWORK,
     "IsEnabled": ACTION_READ_CONFIG,
     "SetGuardianPassword": ACTION_MANAGE_GUARDIAN,
+    "SetGuardianAccounts": ACTION_MANAGE_GUARDIAN,
     "DisableGuardian": ACTION_MANAGE_GUARDIAN,
 }
 
-# Methods that can weaken the filter: guardian password required when enabled.
-GUARDIAN_GATED = frozenset({"EnrollDiskTpm",
+# Protected calls that take no password of their own: the guardian approves
+# with VerifyGuardian or VerifyGuardianAccount first. The rest carry the
+# guardian password as their last argument, which may be empty when the
+# approval was already given.
+GUARDIAN_FIRST = frozenset({
+    "EnrollDiskTpm",
+    # Accounts: a new, adopted or taken-over account can have wider settings
+    # than the administrator's own (#80).
+    "CreateUser", "AdoptUser", "RemoveUser", "ResetPassword",
+    # What an account may install, and which apps anyone may have.
+    "SetUserCanInstall", "SetUserApps", "ApproveApp",
+    # Ten minutes of web pages that are not filtered.
+    "SetCaptiveMode",
+    "SetGuardianAccounts",
+})
+
+# Changing the guardian itself is approved on its own, never by an approval
+# given earlier for something else (session.FRESH_SECONDS).
+FRESH_APPROVAL = frozenset({"SetGuardianAccounts", "DisableGuardian"})
+
+# Methods that can weaken the filter or get around it: these need the
+# guardian's approval when there is one.
+GUARDIAN_GATED = GUARDIAN_FIRST | frozenset({
     "SetFilterMode", "SetWhitelist", "SetWhitelistBundles", "SetUrlRules", "SetBlockedCategories", "ApplyProfile", "SaveProfile", "DeleteProfile", "ApproveRequest", "AllowUrl", "BypassUrl", "GrantUrl", "EditList",
     "SetUserAdmin",
     "SetMediaLevel",
@@ -319,6 +345,7 @@ GUARDIAN_GATED = frozenset({"EnrollDiskTpm",
 # First-boot only; closed forever once setup is stamped complete.
 SETUP_METHODS = frozenset({"IsComplete", "AdminExists", "ExistingAccounts",
                            "CreateFirstAdmin", "FinishSetup",
+                           "FinishSetupWithGuardianAccount",
                            "DiskSecurity", "PrepareDiskRecovery", "ConfirmDiskRecovery", "SetupDiskTpm",
                            "NetworkStatus", "ListWifi", "ConnectWifi"})
 # Readable forever: the wizard and the apps ask these on every start.
@@ -326,6 +353,9 @@ SETUP_READS = frozenset({"IsComplete", "AdminExists"})
 
 # Methods that need to know which uid called them (session management).
 UID_AWARE = frozenset({"Unlock", "Lock", "Status", "VerifyGuardian", "InstallApp",
+                       # Who has to approve depends on who is asking.
+                       "VerifyGuardianAccount", "GuardianNeeded",
+                       "SetGuardianPassword", "SetGuardianAccounts",
                        "ListStoreApps", "ListMyInstalledDetails", "GetMyLayout", "SetMyLayout", "GetMySettings",
                        "GetMyCompositor", "SetMyCompositor",
                        "SetMyKeyboard", "SetMyAppKeys",
@@ -355,7 +385,7 @@ CHANGES = frozenset({
     "UnapproveApp", "SetUserCanInstall", "SetUserAppAccess",
     "SetUserBlockedAppKinds", "SetUserBlockedApps", "SetCaptiveMode",
     "SetUserAppApproval", "SetSyncthingLan", "SetSyncthingEnabled",
-    "SetGuardianPassword", "DisableGuardian", "Enrol", "Unenrol",
+    "SetGuardianPassword", "SetGuardianAccounts", "DisableGuardian", "Enrol", "Unenrol",
     # Moving the system in either direction. The log answers "who changed
     # this machine, and when", and changing which OS image it runs is
     # exactly that — a rollback especially, since it can restore an older
@@ -386,7 +416,7 @@ PER_USER = frozenset({
     "SetUserBlockedApps", "SetCaptiveMode", "SetUserAppApproval", "SetSyncthingLan",
 })
 # Changes whose arguments are secrets or too big to be worth keeping.
-NO_ARGS_LOGGED = frozenset({"SetGuardianPassword", "DisableGuardian", "SetBootMenuPassword",
+NO_ARGS_LOGGED = frozenset({"SetGuardianPassword", "SetGuardianAccounts", "DisableGuardian", "SetBootMenuPassword",
                             "PrepareDiskRecovery", "ConfirmDiskRecovery", "SetupDiskTpm", "EnrollDiskTpm",
                             "Enrol", "EditList", "SetWhitelist",
                             "SetUrlRules"})

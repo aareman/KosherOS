@@ -41,11 +41,28 @@ def _client():
     return _shared_client
 
 
-def _guardian_pw(args) -> str:
-    if getattr(args, "guardian_password", None):
-        return args.guardian_password
-    if _client().guardian_enabled():
-        return getpass.getpass("Guardian password: ")
+def _approver_prompt(approver: dict) -> str:
+    who = approver.get("username")
+    return f"{who}'s password, to approve this: " if who else "Guardian password: "
+
+
+def _guardian_pw(args, *, first: bool = False, fresh: bool = False) -> str:
+    """The guardian's approval, when this account needs one. A
+    --guardian-password goes along with the call that is made; otherwise
+    each person who has to approve is asked here, and the call carries
+    nothing. `first` is for calls that take no password of their own, and
+    `fresh` for changing the guardian, which takes a new approval."""
+    given = getattr(args, "guardian_password", None)
+    if given and not first and not fresh:
+        return given
+    c = _client()
+    if not c.guardian_enabled():
+        return ""
+    needed = c.guardian_needed()
+    waiting = needed["everyone"] if fresh else needed["approvers"]
+    for approver in waiting:
+        c.approve(approver["uid"], given if given and len(waiting) == 1
+                  else getpass.getpass(_approver_prompt(approver)))
     return ""
 
 
@@ -78,17 +95,33 @@ def cmd_disk_tpm(args) -> int:
         if not console.secret_terminal():
             print("TPM enrollment needs a direct terminal for the disk password.", file=sys.stderr)
             return 1
-        if c.guardian_enabled():
-            c.verify_guardian(console.ask_secret("Guardian password: "))
+        _guardian_pw(args, first=True)
         c.enroll_disk_tpm(console.ask_secret("Disk password or saved recovery key: "))
         print("Automatic unlock enrolled for this boot. Keep your recovery key.")
     return 0
 
 
+def _guardian_word(policy: dict) -> str:
+    guardian = policy["guardian"]
+    if not guardian["enabled"]:
+        return "off"
+    guards = guardian.get("guards", [])
+    if not guards:
+        return "password"
+    names = {u["uid"]: u["username"] for u in policy.get("users", [])}
+
+    def name(uid):
+        return names.get(uid, f"uid {uid}")
+
+    if len(guards) == 2:
+        return f"{name(guards[0]['guarded'])} and {name(guards[0]['guardian'])} approve each other"
+    return f"{name(guards[0]['guardian'])} approves {name(guards[0]['guarded'])}"
+
+
 def cmd_status(args) -> int:
     pol = _client().get_policy()
     print(f"policy revision {pol['revision']} (source: {pol['source']}, "
-          f"guardian: {'on' if pol['guardian']['enabled'] else 'off'})")
+          f"guardian: {_guardian_word(pol)})")
     for u in pol["users"]:
         extra = f" whitelist={len(u.get('whitelist', []))} domains" if u["mode"] == "whitelist" else ""
         print(f"  {u['username']} (uid {u['uid']}): {u['mode']}{extra}")
@@ -338,6 +371,7 @@ def cmd_set_whitelist(args) -> int:
 
 
 def cmd_create_user(args) -> int:
+    _guardian_pw(args, first=True)
     uid = _client().create_user(args.username, args.full_name or args.username, args.mode)
     print(f"created {args.username} (uid {uid}, mode {args.mode})")
     return 0
@@ -352,6 +386,7 @@ def cmd_guest(args) -> int:
 
 
 def cmd_adopt(args) -> int:
+    _guardian_pw(args, first=True)
     uid = _client().adopt_user(args.username, args.mode)
     print(f"adopted {args.username} (uid {uid}, mode {args.mode})")
     return 0
@@ -726,7 +761,7 @@ def cmd_adblock(args) -> int:
     c = _client()
     if args.action in ("on", "off"):
         on = args.action == "on"
-        c.set_adblock(on, _guardian_pw(args) if not on else "")
+        c.set_adblock(on, _guardian_pw(args))
         print(f"ad and tracker blocking {'on' if on else 'off'} for every account")
         return 0
     extra = list((c.get_policy().get("adblock") or {}).get("allowed", []))
@@ -1204,7 +1239,8 @@ def cmd_setup(args) -> int:
                                    password)
         # The boot menu takes the administrator's password (#129), as the
         # wizard does by default.
-        c.finish_setup(args.guardian_password or "", password)
+        guardian = args.guardian_password or ""
+        c.finish_setup(guardian, guardian or password)
         print(f"created {args.username} (uid {uid}); setup complete")
         return 0
 
@@ -1261,16 +1297,7 @@ def cmd_setup(args) -> int:
         uid = c.create_first_admin(username, full_name, password)
         console.say(f"\nCreated {username} (uid {uid}).")
 
-    guardian = ""
-    if console.ask("\nSet a guardian password (a second password required to "
-                   "change filter settings)? [y/N]: ").strip().lower() \
-            .startswith("y"):
-        while True:
-            guardian = console.ask_secret("Guardian password: ")
-            if len(guardian) >= 6 and \
-                    guardian == console.ask_secret("Confirm: "):
-                break
-            console.say("  At least 6 characters, and both must match.")
+    guardian, guardian_account = _ask_guardian(console)
 
     disk = c.disk_security()
     console.say("\n" + disk["message"])
@@ -1305,8 +1332,17 @@ def cmd_setup(args) -> int:
             c.setup_disk_tpm(console.ask_secret("Disk password or saved recovery key: "), True)
             console.say("Enter the disk password once on the next restart. "
                         "Later normal starts will unlock automatically.")
-    c.finish_setup(guardian, password)
-    console.say("\nSetup complete. The boot menu takes the administrator's password.")
+    # With a guardian, the boot menu takes their password: editing it is the
+    # way round every other protection, and the administrator knows their own.
+    # A resumed setup asked for the boot menu password on its own.
+    theirs = guardian_account[2] if guardian_account else guardian
+    boot = password if exists else (theirs or password)
+    if guardian_account:
+        c.finish_setup_with_guardian_account(*guardian_account, boot)
+    else:
+        c.finish_setup(guardian, boot)
+    whose = "you chose for it" if exists else "of the guardian" if theirs else "of the administrator"
+    console.say(f"\nSetup complete. The boot menu takes the password {whose}.")
     console.say("Starting the login screen.\n")
     return 0
 
@@ -1408,10 +1444,76 @@ def cmd_tailscale(args) -> int:
     return 0
 
 
+def _ask_guardian(console) -> tuple[str, tuple | None]:
+    """The wizard's guardian step: (password, None), ("", account) or ("", None).
+    The account is (username, full name, password, two_way)."""
+    def new_password(prompt: str) -> str:
+        while True:
+            password = console.ask_secret(prompt)
+            if len(password) >= 6 and password == console.ask_secret("Confirm: "):
+                return password
+            console.say("  At least 6 characters, and both must match.")
+
+    console.say("\nA guardian is a second person who approves changes to accounts and filtering.")
+    console.say("  1. No guardian")
+    console.say("  2. A guardian password, for someone who will not use this computer")
+    console.say("  3. A guardian account: a second administrator")
+    while True:
+        choice = console.ask("Guardian [1]: ").strip() or "1"
+        if choice in ("1", "2", "3"):
+            break
+        console.say("  1, 2 or 3, please.")
+    if choice == "1":
+        return "", None
+    if choice == "2":
+        return new_password("Guardian password: "), None
+    while True:
+        username = console.ask("Guardian's username: ").strip()
+        if re.fullmatch(r"[a-z_][a-z0-9_-]*", username):
+            break
+        console.say("  Use lowercase letters, digits, - or _ (starting with a letter).")
+    full_name = console.ask(f"Guardian's full name [{username}]: ").strip() or username
+    console.say("\nWho approves whose changes?")
+    console.say("  1. Two-way: each of you approves the other's changes")
+    console.say("  2. One-way: the guardian approves yours, and makes their own freely")
+    two_way = (console.ask("Guardian [1]: ").strip() or "1") != "2"
+    console.say("\nThe guardian types their password now. They sign in with it too.")
+    return "", (username, full_name, new_password("Guardian's password: "), two_way)
+
+
 def cmd_guardian(args) -> int:
     c = _client()
-    if args.action == "enable" or args.action == "set-password":
-        old = getpass.getpass("Current guardian password (empty if none): ")
+    if args.action == "status":
+        print(f"guardian: {_guardian_word(c.get_policy())}")
+        waiting = c.guardian_needed()["approvers"]
+        if waiting:
+            print("changes from this account need: "
+                  + " and ".join(a["username"] or "the guardian password" for a in waiting))
+    elif args.action == "account":
+        policy = c.get_policy()
+        users = {u["username"]: u["uid"] for u in policy["users"] if u.get("admin")}
+        if not args.guarded or not args.guardian:
+            print("say whose changes need approval and who approves them: "
+                  "kosherctl guardian account --guarded NAME --guardian NAME [--two-way]",
+                  file=sys.stderr)
+            return 1
+        for name in (args.guarded, args.guardian):
+            if name not in users:
+                print(f"{name} is not an administrator here", file=sys.stderr)
+                return 1
+        _guardian_pw(args, fresh=True)
+        passwords = {users[name]: getpass.getpass(f"{name}'s password, to agree to this: ")
+                     for name in (args.guarded, args.guardian) if users[name] != os.getuid()}
+        c.set_guardian_accounts(users[args.guarded], users[args.guardian], args.two_way,
+                                passwords)
+        print(f"guardian: {_guardian_word(c.get_policy())}")
+    elif args.action == "enable" or args.action == "set-password":
+        old = ""
+        guardian = c.get_policy()["guardian"]
+        if guardian["enabled"] and not guardian.get("guards"):
+            old = getpass.getpass("Current guardian password: ")
+        else:
+            _guardian_pw(args, fresh=True)
         new = getpass.getpass("New guardian password: ")
         if new != getpass.getpass("Repeat new guardian password: "):
             print("passwords do not match", file=sys.stderr)
@@ -1419,7 +1521,7 @@ def cmd_guardian(args) -> int:
         c.set_guardian_password(old, new)
         print("guardian password set; guardian mode enabled")
     elif args.action == "disable":
-        c.disable_guardian(getpass.getpass("Guardian password: "))
+        c.disable_guardian(_guardian_pw(args, fresh=True))
         print("guardian mode disabled")
     return 0
 
@@ -1683,6 +1785,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("username")
     s.add_argument("mode", choices=policy_mod.MODES)
     s.add_argument("--full-name")
+    s.add_argument("--guardian-password")
     s.set_defaults(func=cmd_create_user)
 
     s = sub.add_parser("guest", help="enable/disable and configure the guest account")
@@ -1695,6 +1798,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("adopt", help="bring an existing user under filter management")
     s.add_argument("username")
     s.add_argument("mode", choices=policy_mod.MODES)
+    s.add_argument("--guardian-password")
     s.set_defaults(func=cmd_adopt)
 
     s = sub.add_parser("rules", help="URL rules: block, allow, pictures or bypass (filtered mode)")
@@ -1897,8 +2001,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--guardian-password")
     s.set_defaults(func=cmd_advanced)
 
-    s = sub.add_parser("guardian", help="manage the guardian password")
-    s.add_argument("action", choices=["enable", "set-password", "disable"])
+    s = sub.add_parser("guardian", help="who approves changes to accounts and filtering: "
+                                        "a guardian password, another administrator, or nobody")
+    s.add_argument("action", choices=["status", "enable", "set-password", "account", "disable"],
+                   help="account: an administrator approves another's changes with their "
+                        "own login password")
+    s.add_argument("--guarded", metavar="NAME", help="whose changes need approval")
+    s.add_argument("--guardian", metavar="NAME", help="who approves them")
+    s.add_argument("--two-way", action="store_true", help="each approves the other's changes")
     s.set_defaults(func=cmd_guardian)
 
     s = sub.add_parser("updates", help="automatic system and app update schedules")

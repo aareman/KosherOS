@@ -92,6 +92,9 @@
   transform: translate3d(0, var(--par, 0px), 0);
   will-change: transform;
 }
+[data-md-color-scheme="slate"] .ko-hero__art img {
+  content: url("../images/hero-dark.jpg");
+}
 .ko-js .ko-hero__art { animation: ko-settle 2.8s cubic-bezier(0.16, 0.84, 0.34, 1) both; }
 @keyframes ko-settle {
   from { transform: scale(1.07); }
@@ -529,16 +532,24 @@
 
 /* ---------------------------------------------------------- narrow */
 
+@media (min-width: 761px) and (max-width: 1160px) {
+  .ko-hero__lede, .ko-hero__note { max-width: 45vw; }
+  .ko-hero__art img { object-position: 66% 50%; }
+  .ko-hero__veil {
+    background: linear-gradient(to right, var(--paper) 40%, rgba(var(--scrim), .94) 49%,
+      rgba(var(--scrim), 0) 69%);
+  }
+}
 @media (max-width: 860px) {
   .ko-split, .ko-preset { grid-template-columns: 1fr; }
   .ko-list { grid-template-columns: 1fr; }
   .ko-shot--tall { max-width: 420px; margin-inline: auto; }
 }
-@media (max-width: 520px) {
+@media (max-width: 760px) {
   .ko { font-size: 17px; }
-  .ko-hero { min-height: 680px; padding-top: 250px; padding-bottom: 40px; }
-  .ko-hero__art { inset: 0 0 auto; height: 300px; }
-  .ko-hero__veil { background: linear-gradient(to bottom, transparent 0, rgba(var(--scrim), 0.2) 140px, var(--paper) 300px); }
+  .ko-hero { min-height: 680px; padding-top: clamp(250px, 54vw, 390px); padding-bottom: 40px; }
+  .ko-hero__art { inset: 0 0 auto; height: clamp(285px, 56vw, 415px); }
+  .ko-hero__veil { background: linear-gradient(to bottom, transparent 0, rgba(var(--scrim), 0.15) max(150px, 34vw), var(--paper) max(255px, 54vw)); }
   .ko-hero__title span { display: block; }
   .ko-card__head { flex-wrap: wrap; }
   .ko-card__badge { margin-inline-start: 0; }

@@ -23,7 +23,7 @@ gi.require_version("Adw", "1")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Adw, Gdk, Gtk, Pango, PangoCairo  # noqa: E402
 
-FALLBACK_ACCENT = "#3584e4"
+FALLBACK_ACCENT = "#a61743"
 FALLBACK_RED = "#e01b24"
 
 

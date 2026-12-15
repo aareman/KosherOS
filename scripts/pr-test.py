@@ -728,7 +728,7 @@ def stage_setup_over_ssh(st: Stage, disk: Path, machine: Path, outdir: Path, key
 
 
 def prompt_on_screen(png: Path) -> bool:
-    """Is GNOME's password dialog up? It is a navy box in the middle of the
+    """Is GNOME's password dialog up? Look for a dark panel in the middle of the
     screen with white title text, which no app or login screen here has."""
     try:
         from PIL import Image
@@ -740,10 +740,12 @@ def prompt_on_screen(png: Path) -> bool:
     def at(x: float, y: float) -> tuple:
         return im.getpixel((int(w * x), int(h * y)))
 
-    navy = all(r < 35 and b < 75 and b - r > 25
-               for r, _g, b in (at(0.5, 0.625), at(0.33, 0.5), at(0.67, 0.5)))
+    # A cached base can still have the old navy Shell theme.
+    samples = [at(0.5, 0.625), at(0.33, 0.5), at(0.67, 0.5)]
+    navy = all(r < 35 and b < 75 and b - r > 25 for r, _g, b in samples)
+    plum = all(r < 80 and b < 75 and r - g > 15 and b - g > 8 for r, g, b in samples)
     title = min(at(0.5, 0.3)) > 200
-    return navy and title
+    return (navy or plum) and title
 
 
 def wait_for(predicate, timeout: float, step: float = 2.0):

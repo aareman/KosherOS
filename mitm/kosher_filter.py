@@ -131,9 +131,9 @@ BLOCK_STYLE = """
  .card { max-width:32rem; padding:2.5rem; background:#381729; border-radius:1rem;
          box-shadow:0 20px 60px rgba(0,0,0,.45); }
  h1 { margin:0 0 .5rem; font-size:1.5rem; }
- p { line-height:1.6; color:#b8c6e4; }
+ p { line-height:1.6; color:#ebc9d4; }
  code { background:#291120; padding:.15rem .4rem; border-radius:.3rem;
-        color:#93b4ff; word-break:break-all; }
+        color:#ffafc5; word-break:break-all; }
  form { margin-top:1.5rem; display:flex; flex-direction:column; gap:.6rem; }
  input, button { font:inherit; padding:.6rem .8rem; border-radius:.5rem;
         border:1px solid #6a2b48; }

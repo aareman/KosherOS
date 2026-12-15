@@ -148,7 +148,7 @@ def cmd_words(args) -> int:
 
     if args.action == "show":
         print(f"{args.list_name}: {what}")
-        print(f"  {edits['shipped']} entries ship with KosherOS")
+        print(f"  {edits['shipped']} entries ship with POM OS")
         added = edits["add"]
         if added:
             print(f"  added here: {json.dumps(added)}")
@@ -1036,7 +1036,7 @@ def cmd_system(args) -> int:
                       "updates again")
             if (info.get("pending") or info.get("current")) != "stable":
                 print("\nstable is the one to be on unless you are helping "
-                      "test KosherOS")
+                      "test POM OS")
             return 0
         wanted = args.value.strip().lower()
         known = [e["name"] for e in info.get("channels", [])]
@@ -1229,7 +1229,7 @@ def cmd_setup(args) -> int:
         return 0
 
     console = _Console()
-    console.say("\nKosherOS setup\n")
+    console.say("\nPOM OS setup\n")
 
     # Resume: an earlier run may have created the administrator and then
     # failed at a later step. Do not demand a second one.

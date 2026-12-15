@@ -1,4 +1,4 @@
-"""The search page KosherOS puts in front of the web.
+"""The search page POM OS puts in front of the web.
 
 Why a front end of our own rather than a SearXNG plugin:
 
@@ -58,11 +58,11 @@ MAX_FORM_BYTES = 8192
 
 STYLE = """
 :root { color-scheme: light dark;
-  --bg:#f6f7fb; --fg:#16203a; --muted:#5b6b8c; --card:#fff; --line:#dfe4f0;
-  --accent:#1f4fd8; --accent-fg:#fff; }
+  --bg:#fff8f2; --fg:#34192a; --muted:#725060; --card:#fff; --line:#f1d8d6;
+  --accent:#a61743; --accent-fg:#fff; }
 @media (prefers-color-scheme: dark) { :root {
-  --bg:#0b1a33; --fg:#e8eefc; --muted:#9fb2d8; --card:#111f3d; --line:#22335c;
-  --accent:#7ba2ff; --accent-fg:#0b1a33; } }
+  --bg:#291120; --fg:#ffe4df; --muted:#e4acbd; --card:#381729; --line:#6a2b48;
+  --accent:#ff96af; --accent-fg:#291120; } }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55
   system-ui, -apple-system, "Cantarell", sans-serif; }
@@ -131,7 +131,7 @@ PAGE_HEAD = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <link rel="search" type="application/opensearchdescription+xml"
-      href="/opensearch.xml" title="KosherOS Search">
+      href="/opensearch.xml" title="POM OS Search">
 <style>{style}</style></head>
 <body>
 <header><div class="wrap">
@@ -146,7 +146,7 @@ PAGE_HEAD = """<!doctype html>
 <main><div class="wrap">"""
 
 PAGE_TAIL = """</div></main>
-<footer>KosherOS search &middot; results are filtered for this account</footer>
+<footer>POM OS search &middot; results are filtered for this account</footer>
 </body></html>
 """
 
@@ -154,7 +154,7 @@ PAGE = PAGE_HEAD + "{body}" + PAGE_TAIL
 
 OPENSEARCH = """<?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
-  <ShortName>KosherOS</ShortName>
+  <ShortName>POM OS</ShortName>
   <Description>Filtered search on this computer</Description>
   <InputEncoding>UTF-8</InputEncoding>
   <Url type="text/html" method="get"
@@ -290,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
             for key, label in TABS) if query else ""
 
     def _page(self, body: str, *, query: str = "", category: str = "general",
-              title: str = "KosherOS Search", status: int = 200) -> None:
+              title: str = "POM OS Search", status: int = 200) -> None:
         self._send(PAGE.format(title=esc(title), style=STYLE, query=esc(query),
                                category=esc(category),
                                tabs=self._tabs(query, category), body=body),
@@ -362,7 +362,7 @@ class Handler(BaseHTTPRequestHandler):
                     f"<p>The administrator of this computer will see "
                     f"<code>{esc(url)}</code>. Nothing has changed yet.</p>"
                     "</div>")
-        return self._page(body, title="Asked — KosherOS Search")
+        return self._page(body, title="Asked — POM OS Search")
 
     def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler's spelling
         parts = urllib.parse.urlsplit(self.path)
@@ -402,10 +402,10 @@ class Handler(BaseHTTPRequestHandler):
             tally.flush()
             return self._page(
                 '<div class="note"><strong>This search is blocked.</strong>'
-                f"<p>KosherOS did not run it because {esc(refusal)}.</p>"
+                f"<p>POM OS did not run it because {esc(refusal)}.</p>"
                 "<p>If you need it, ask the administrator of this computer.</p>"
                 "</div>",
-                query=query, category=category, title="Blocked — KosherOS Search")
+                query=query, category=category, title="Blocked — POM OS Search")
 
         def body() -> str:
             try:
@@ -427,7 +427,7 @@ class Handler(BaseHTTPRequestHandler):
             return rendered
 
         return self._page_in_two(body, query=query, category=category,
-                                 title=f"{query} — KosherOS Search")
+                                 title=f"{query} — POM OS Search")
 
     # -- rendering ------------------------------------------------------------
 
@@ -586,7 +586,7 @@ def serve(port: int = LISTEN_PORT, backend: str = BACKEND) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="KosherOS search front end")
+    parser = argparse.ArgumentParser(description="POM OS search front end")
     parser.add_argument("--port", type=int, default=LISTEN_PORT)
     parser.add_argument("--backend", default=BACKEND)
     parser.add_argument("--verbose", action="store_true")

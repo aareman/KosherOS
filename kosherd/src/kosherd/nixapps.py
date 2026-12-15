@@ -1,7 +1,7 @@
 """Apps from nixpkgs: the second kind of app the Store carries.
 
 Most AI coding tools and a few editors (issue #34) have no Flatpak, and
-KosherOS ships no package repository of its own. Nix is on every machine,
+POM OS ships no package repository of its own. Nix is on every machine,
 and nixpkgs carries them all — so a catalog entry whose ref is
 `nixpkgs#<package>` is installed from upstream nixpkgs the way a Flatpak
 entry is installed from upstream Flathub: only by kosherd, only for an

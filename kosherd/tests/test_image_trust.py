@@ -1,6 +1,6 @@
 """Image trust (#70): what the machine takes from which registry.
 
-KosherOS's own images are accepted only with the KosherOS key's signature,
+POM OS's own images are accepted only with the POM OS key's signature,
 which CI puts on every image it publishes; the public registries a
 developer pulls from are taken as they are, because rootless podman reads
 the same policy and nobody should have to override it; anything else is

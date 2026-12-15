@@ -1,6 +1,6 @@
 """Who may use the Nix daemon: rendered from the policy.
 
-Nix is on every KosherOS machine (issue #34). Its daemon runs as root and
+Nix is on every POM OS machine (issue #34). Its daemon runs as root and
 builds on behalf of whoever asks, so "who may ask" is a filter decision
 like any other: every managed account whose kind of internet is not
 "No internet". The shipped /etc/nix/nix.conf allows root alone and ends

@@ -68,7 +68,7 @@ _IMMODEST = {
 HIDDEN_GREY = "#d6d6d6"
 SKIN_FILL = "#767676"
 
-INK = "#1c2a45"  # the outline, the navy of the KosherOS wallpaper
+INK = "#1c2a45"  # the outline, the navy of the POM OS wallpaper
 SKIN = "#f2c9a0"
 BLUE = "#2563eb"  # the logo's blue
 

@@ -1,4 +1,4 @@
-"""KosherOS search: a filtered front end over a local metasearch engine."""
+"""POM OS search: a filtered front end over a local metasearch engine."""
 
 __version__ = "0.1.0"
 

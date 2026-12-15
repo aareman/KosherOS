@@ -252,7 +252,7 @@ class ListEditDialog(Adw.Dialog):
     thousands of entries and showing them would turn a two-minute job into
     an afternoon — and, worse, would invite somebody to start curating it,
     which is exactly the work this product exists to have already done.
-    So the count ships as a sentence: "119 come with KosherOS, you have
+    So the count ships as a sentence: "119 come with POM OS, you have
     added two."
     """
 
@@ -339,7 +339,7 @@ class ListEditDialog(Adw.Dialog):
     def _rebuild(self) -> None:
         added = self._added_terms()
         # The sentence that stops somebody trying to build the list.
-        parts = [f"{self.shipped} come with KosherOS"]
+        parts = [f"{self.shipped} come with POM OS"]
         if added:
             parts.append(f"you added {len(added)}")
         if self.remove:

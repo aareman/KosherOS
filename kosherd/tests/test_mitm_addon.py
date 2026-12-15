@@ -827,9 +827,9 @@ def test_a_blocked_category_is_stopped_in_the_player_api(addon):
     filt._filter_youtube(flow, 1001)
     answer = json.loads(flow.response.text)
     assert answer["playabilityStatus"]["status"] == "ERROR"
-    # One decision, one wording: the app's message names KosherOS the way
+    # One decision, one wording: the app's message names POM OS the way
     # the block page does, and gives the same reason and the same way out.
-    assert answer["playabilityStatus"]["reason"] == "Blocked by KosherOS"
+    assert answer["playabilityStatus"]["reason"] == "Blocked by POM OS"
     detail = answer["playabilityStatus"]["errorScreen"][
         "playerErrorMessageRenderer"]["subreason"]["simpleText"]
     assert "turned off" in detail and "ask the administrator" in detail.lower()
@@ -913,7 +913,7 @@ def _prime_answer(addon, settings, referer=None):
 
 
 def test_an_approved_channel_plays_everything_unless_the_kinds_apply_to_it_too(addon):
-    channel, blocked = "@ThePrimeTimeagen", "Blocked by KosherOS"
+    channel, blocked = "@ThePrimeTimeagen", "Blocked by POM OS"
     approved = {"allowed_channels": [channel, "@torah"], "blocked_categories": ["28"]}
     assert _prime_answer(addon, approved) == "plays"
     kept = {**approved, "category_channels": [channel]}
@@ -927,7 +927,7 @@ def test_an_approved_channel_plays_everything_unless_the_kinds_apply_to_it_too(a
 def test_other_channels_are_blocked_or_answer_to_the_kinds(addon):
     from kosherd.policy import YOUTUBE_CATEGORIES
 
-    blocked = "Blocked by KosherOS"
+    blocked = "Blocked by POM OS"
     others = {"allowed_channels": ["@torah"]}
     # A list from before there was a choice: only those channels.
     assert _prime_answer(addon, others) == blocked
@@ -948,7 +948,7 @@ def test_an_approved_channels_shorts_play_unless_the_kinds_apply_to_it(addon):
     approved = {"allowed_channels": [channel], "blocked_categories": ["shorts"]}
     assert _prime_answer(addon, approved, page) == "plays"
     assert _prime_answer(addon, {**approved, "category_channels": [channel]}, page) \
-        == "Blocked by KosherOS"
+        == "Blocked by POM OS"
 
 
 # -- finding an approved channel ----------------------------------------------

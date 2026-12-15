@@ -91,7 +91,7 @@ def mitm_ports(policy: Policy) -> dict[int, int]:
                    if u.mode in PROXIED_MODES and u.mode not in INSPECTED_MODES)
     return {uid: MITM_PORT_BASE + i for i, uid in enumerate(inspected + names)}
 
-# The KosherOS search front end (the page users get) and the metasearch
+# The POM OS search front end (the page users get) and the metasearch
 # engine behind it. Only the front end filters, so the backend must not be
 # reachable by a person: its raw results carry the very snippets the
 # filter exists to withhold.

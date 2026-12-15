@@ -1,4 +1,4 @@
-"""KosherOS Store — browse and install applications.
+"""POM OS Store — browse and install applications.
 
 Open to every user. What it shows is decided by kosherd for the account
 at the keyboard (kosherd.appaccess): the apps an administrator has
@@ -352,7 +352,7 @@ class ShelfTile(Gtk.Box):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, **kwargs):
-        super().__init__(**kwargs, title="KosherOS Store",
+        super().__init__(**kwargs, title="POM OS Store",
                          default_width=980, default_height=700)
         self.client = DaemonClient()
         self.installed: set[str] = set()
@@ -795,7 +795,7 @@ class Window(Adw.ApplicationWindow):
         if total:
             return (f"{total} approved {'app' if total == 1 else 'apps'}. "
                     "Browse a category or search by name.")
-        return ("Ask an administrator to approve apps in KosherOS Admin.")
+        return ("Ask an administrator to approve apps in POM OS Admin.")
 
     def _on_tile(self, _box, child) -> None:
         self.show_shelf(getattr(child, "key", "all"))
@@ -930,7 +930,7 @@ class Window(Adw.ApplicationWindow):
             elif not self.catalog:
                 self.empty.set_title("No apps are approved yet")
                 self.empty.set_description(
-                    "Ask an administrator to approve apps in KosherOS Admin.")
+                    "Ask an administrator to approve apps in POM OS Admin.")
             else:
                 self.empty.set_title("No apps in this category")
                 self.empty.set_description("Try another category.")

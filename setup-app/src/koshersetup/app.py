@@ -1,4 +1,4 @@
-"""KosherOS first-boot wizard.
+"""POM OS first-boot wizard.
 
 Seven steps: welcome, an optional internet connection (Wi-Fi, through
 kosherd), the time zone, administrator account, protection (guardian + boot password),
@@ -192,7 +192,7 @@ def _load_css() -> None:
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, **kwargs):
-        super().__init__(**kwargs, title="Welcome to KosherOS",
+        super().__init__(**kwargs, title="Welcome to POM OS",
                          default_width=860, default_height=700)
         _load_css()
         self.add_css_class("kosher-wizard")
@@ -299,10 +299,10 @@ class Window(Adw.ApplicationWindow):
 
     def _welcome_page(self) -> Gtk.Widget:
         page = Adw.StatusPage(
-            title="Welcome to KosherOS",
-            description="A filtered, family-safe computer.\n\n"
-                        "Next you'll create the administrator account — the person "
-                        "who manages profiles, filtering, and apps on this machine.")
+            title="Welcome to POM OS",
+            description="One computer. Many ways to use it.\n\n"
+                        "Create an administrator account to choose "
+                        "apps, access and time limits for each person.")
         try:
             page.set_paintable(Gtk.Image.new_from_file(LOGO).get_paintable())
         except Exception:  # noqa: BLE001 - artwork is optional
@@ -317,7 +317,7 @@ class Window(Adw.ApplicationWindow):
         connection, and Continue once there is."""
         box, group = _page(
             "Connect to the internet",
-            "Optional. KosherOS works without it, but updates and the filter "
+            "Optional. POM OS works without it, but updates and the filter "
             "lists need it. A network cable works too — plug one in and this "
             "page will notice.")
         self.online = False
@@ -586,7 +586,7 @@ class Window(Adw.ApplicationWindow):
         box, group = _page(
             "Administrator account",
             "This account manages the computer. It cannot bypass filtering — "
-            "nobody on KosherOS has root access.")
+            "nobody on POM OS has root access.")
         self.full_name = Adw.EntryRow(title="Full name")
         self.username = Adw.EntryRow(title="Username")
         # An installer or image may already have made a login account. Say
@@ -630,7 +630,7 @@ class Window(Adw.ApplicationWindow):
     def _protect_page(self) -> Gtk.Widget:
         box, group = _page(
             "Protection",
-            "Both are optional and can be set later in KosherOS Admin.")
+            "Both are optional and can be set later in POM OS Admin.")
 
         self.guardian_switch = Adw.SwitchRow(
             title="Guardian password",
@@ -808,8 +808,8 @@ class Window(Adw.ApplicationWindow):
 
     def _firmware_page(self) -> Gtk.Widget:
         box, group = _page(
-            "One last step, outside KosherOS",
-            "KosherOS protects this system once it starts. These firmware "
+            "One last step, outside POM OS",
+            "POM OS protects this system once it starts. These firmware "
             "settings stop someone starting a different system instead — "
             "please set them in your computer's BIOS/UEFI menu.")
         for title, subtitle in [

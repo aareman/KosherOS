@@ -1,4 +1,4 @@
-/* KosherOS page filter: what the proxy cannot see, the page shows it.
+/* POM OS page filter: what the proxy cannot see, the page shows it.
  *
  * The proxy cleans and judges a page's HTML on the way in. What a page
  * draws afterwards — a chat message, a feed item, a search result

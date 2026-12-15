@@ -1,4 +1,4 @@
-"""The polkit rules for KosherOS's own actions, and who is an administrator.
+"""The polkit rules for POM OS's own actions, and who is an administrator.
 
 An administrator signed in at the computer is never asked for a password —
 "its my account". Anyone else at the keyboard may unlock the admin tools

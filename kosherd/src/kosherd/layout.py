@@ -19,7 +19,7 @@ The advanced layout is the Noctalia shell in a separate session rather
 than GNOME, on niri, Hyprland or Umbriel as the person chose, picked for
 the account at the login screen by kosherd. Under any of the three this
 only seeds Noctalia's configuration once, so the shell starts with the
-polkit agent on and the KosherOS wallpaper, and leaves the person's own
+polkit agent on and the POM OS wallpaper, and leaves the person's own
 edits alone afterwards. The compositors need no seed: each reads a
 system-wide configuration the image ships until the person writes their
 own. Should someone with the advanced layout sign in to GNOME
@@ -149,7 +149,7 @@ def seed_noctalia(home: Path, seed: Path = NOCTALIA_SEED) -> bool:
     Noctalia reads only the person's own ~/.config; there is no system-wide
     layer to put defaults in. What matters in the seed is the polkit agent
     (without one the admin app's prompts have nowhere to appear) and the
-    KosherOS wallpaper. Everything else is Noctalia's own default.
+    POM OS wallpaper. Everything else is Noctalia's own default.
     """
     target = home / NOCTALIA_CONFIG
     if target.exists() or not seed.exists():
@@ -185,7 +185,7 @@ def fetch_layout(deadline: float = 10.0, delay: float = 1.0) -> str:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="apply this account's KosherOS desktop layout")
+    p = argparse.ArgumentParser(description="apply this account's POM OS desktop layout")
     p.add_argument("--layout", choices=LAYOUTS,
                    help="apply this layout instead of asking kosherd")
     p.add_argument("--dry-run", action="store_true",

@@ -159,7 +159,7 @@ def test_shipped_catalog_entries_are_well_formed():
             continue
         if entry["ref"].startswith("upstream#"):
             from kosherd import upstreamapps
-            upstreamapps.package(entry["ref"])  # one KosherOS knows how to fetch
+            upstreamapps.package(entry["ref"])  # one POM OS knows how to fetch
             continue
         assert entry["ref"].count(".") >= 2, f"{entry['ref']} is not an app id"
 

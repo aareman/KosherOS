@@ -156,7 +156,7 @@ def test_the_tag_lands_first_then_the_image_then_the_release(repo, github, regis
     # is the argument GitHub refuses from Actions — and it is the latest.
     [create] = github.created
     assert create[2] == "v0.6.1" and "--target" not in create and "--latest=false" not in create
-    assert "KosherOS 0.6.1" in create
+    assert "POM OS 0.6.1" in create
     assert notes == [dict(version="0.6.1", previous="v0.6.0", commit=c["head"],
                           built="yes", image_failed=False)]
 

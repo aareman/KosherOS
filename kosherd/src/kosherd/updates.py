@@ -122,7 +122,7 @@ CHANNELS: tuple[dict, ...] = (
         "description": "Updates arrive here after they have been tested, so "
                        "they come less often and are less likely to break "
                        "something. Stay on this one unless you are helping "
-                       "test KosherOS.",
+                       "test POM OS.",
     },
     {
         "name": "edge",
@@ -303,8 +303,8 @@ def reconcile(info: dict, deployment: dict, registry: dict | None) -> dict:
 
 # -- image trust (#70) -------------------------------------------------------
 #
-# /etc/containers/policy.json holds an image from KosherOS's own repository
-# to the KosherOS key's signature. bootc checks that policy only for a
+# /etc/containers/policy.json holds an image from POM OS's own repository
+# to the POM OS key's signature. bootc checks that policy only for a
 # deployment that says so: the installer records the image as unverified
 # (every machine installed from the ISO starts that way, and so does one
 # bootc installed for a VM), and `bootc upgrade` keeps whatever the

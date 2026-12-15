@@ -689,7 +689,7 @@ class UpdatesPage(_Page):
     def __init__(self, win):
         super().__init__(win, "Updates", "updates")
         group = Adw.PreferencesGroup()
-        pretty = "KosherOS"
+        pretty = "POM OS"
         try:
             for line in Path("/etc/os-release").read_text().splitlines():
                 if line.startswith("PRETTY_NAME="):
@@ -898,7 +898,7 @@ class UpdatesPage(_Page):
         target = self.rollback_target or {}
         version = target.get("version") or "the previous version"
         confirm(self.win, f"Go back to {version}?",
-                "This computer will start the previous version of KosherOS at "
+                "This computer will start the previous version of POM OS at "
                 "its next restart. Settings and files are kept. Do this if an "
                 "update broke something.", "Go back",
                 # The older version brings its own filter with it, so going

@@ -89,7 +89,7 @@ def boot_policy() -> None:
             raise ValueError('PCRs do not match the boot log')
     except (OSError, ValueError, KeyError, struct.error, disk.DiskError):
         raise disk.DiskError('Automatic unlock needs TPM 2.0, Secure Boot, and a measured '
-                             'KosherOS boot. Keep using the disk password on this computer.') from None
+                             'POM OS boot. Keep using the disk password on this computer.') from None
 
 
 def _read(name: str) -> dict:

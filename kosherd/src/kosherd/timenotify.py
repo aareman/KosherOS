@@ -20,7 +20,7 @@ import os
 
 log = logging.getLogger("kosher-time-notify")
 
-APP_NAME = "KosherOS"
+APP_NAME = "POM OS"
 ICON = "alarm-symbolic"
 # freedesktop urgency levels: a five-minute warning should stay on screen.
 URGENCY_NORMAL = 1

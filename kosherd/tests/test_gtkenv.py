@@ -1,4 +1,4 @@
-"""The KosherOS apps run from a Nix terminal without loading Nix's GTK.
+"""The POM OS apps run from a Nix terminal without loading Nix's GTK.
 
 Ghostty from nixpkgs left GI_TYPELIB_PATH and its kin pointing at Nix's
 GTK in every shell it opened, and kosher-admin and kosher-look then failed

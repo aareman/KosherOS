@@ -51,7 +51,7 @@ its bindings to kosherd (SetMyAppKeys). They are checked like a file's
 lines, applied only for the person on the screen, and dropped when
 anyone else's session takes it.
 
-keyd compiled for KosherOS reads /run/keyd (not /etc/keyd), so nothing
+keyd compiled for POM OS reads /run/keyd (not /etc/keyd), so nothing
 here writes /etc and a reboot always starts from the machine's config;
 keyd.service puts /etc/keyd/default.conf there, alone, each time it
 starts.
@@ -940,7 +940,7 @@ def main(argv=None) -> int:  # pragma: no cover - needs a session and kosherd
                 "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
                 "org.freedesktop.Notifications", "Notify",
                 GLib.Variant("(susssasa{sv}i)", (
-                    "KosherOS", 0, "input-keyboard-symbolic",
+                    "POM OS", 0, "input-keyboard-symbolic",
                     "Your keyboard files were not applied",
                     f"{problem}\n\nThe keys work as they did before you saved.",
                     [], {}, 20000)),

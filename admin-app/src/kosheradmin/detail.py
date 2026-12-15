@@ -1642,7 +1642,7 @@ class UserDetailPage(Adw.NavigationPage):
                         "from their menus; this does not stop every program from running "
                         "another way. The account's network filter still applies.")
         installs = Adw.SwitchRow(title="Can install apps",
-                                 subtitle="From the KosherOS Store, within the limits below",
+                                 subtitle="From the POM OS Store, within the limits below",
                                  active=user.get("can_install_apps", True))
         installs.connect("notify::active", lambda s, _p: (
             s.get_active() != user.get("can_install_apps", True) and self.win.call(

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "kosheradmin"
 version = "0.1.0"
-description = "KosherOS admin app — profiles, apps, updates, guardian"
+description = "POM OS admin app — profiles, apps, updates, guardian"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"

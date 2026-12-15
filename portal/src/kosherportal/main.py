@@ -1,4 +1,4 @@
-"""KosherOS portal API.
+"""POM OS portal API.
 
 Two audiences:
 
@@ -27,7 +27,7 @@ from .store import Store, StoreError
 DB_PATH = Path(os.environ.get("KOSHER_PORTAL_DB", "/var/lib/kosher-portal/portal.db"))
 ADMIN_TOKEN = os.environ.get("KOSHER_PORTAL_ADMIN_TOKEN", "")
 
-app = FastAPI(title="KosherOS portal", version="0.1.0")
+app = FastAPI(title="POM OS portal", version="0.1.0")
 store = Store(DB_PATH)
 
 

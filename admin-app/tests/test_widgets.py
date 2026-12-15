@@ -335,7 +335,7 @@ def test_the_summary_says_how_many_ship_and_how_many_you_changed():
                                        "remove": ["heck"], "shipped": 119}))
     dialog = dialogs.ListEditDialog(win, "wordlist.json", "Bad language", "", "word")
     drain()
-    assert dialog.summary.get_title() == "119 come with KosherOS · you added 1 · you removed 1"
+    assert dialog.summary.get_title() == "119 come with POM OS · you added 1 · you removed 1"
 
 
 def test_saving_a_list_sends_exactly_what_is_shown():
@@ -2519,7 +2519,12 @@ def _real_window():
     was_admin = admin.Window._not_an_admin
     admin.Window._not_an_admin = lambda self: False
     win = admin.Window()
-    drain()
+    # Wait for the sample family to load even on a busy builder.
+    import time
+    until = time.monotonic() + 3
+    while not win._landed and time.monotonic() < until:
+        time.sleep(0.005)
+        drain()
 
     def restore():
         admin.DaemonClient = original

@@ -241,7 +241,7 @@ def _size_words(size: int) -> str:
 
 def cmd_clean(args, client, wait=_wait_for) -> int:
     """Remove the runtimes no installed app needs any more (#115): what
-    `flatpak uninstall --unused` would do, which KosherOS reserves for
+    `flatpak uninstall --unused` would do, which POM OS reserves for
     the daemon."""
     leftovers = client.list_unused_apps()
     if not leftovers:
@@ -337,7 +337,7 @@ COMMANDS: dict[str, Callable] = {
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog=PROG, description="The KosherOS Store, from a terminal.")
+    p = argparse.ArgumentParser(prog=PROG, description="The POM OS Store, from a terminal.")
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("search", help="what this account may install, matching the words")
     s.add_argument("words", nargs="*")

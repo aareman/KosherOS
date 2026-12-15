@@ -1,4 +1,4 @@
-"""Nix on KosherOS (issue #34): the image carries it, the store lives on
+"""Nix on POM OS (issue #34): the image carries it, the store lives on
 /var, the build users are fenced in by the firewall, and who may use the
 daemon is the policy's decision.
 

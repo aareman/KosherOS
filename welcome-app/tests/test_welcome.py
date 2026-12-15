@@ -75,10 +75,10 @@ def _window(settings, tmp_path):
 def test_an_administrator_is_told_admin_things(monkeypatch):
     monkeypatch.setattr(app.GLib, "get_real_name", lambda: "Avi Areman")
     pages = app.pages_for(ADMIN)
-    assert pages[0][0] == "Welcome to KosherOS, Avi"
+    assert pages[0][0] == "Welcome to POM OS, Avi"
     text = "\n".join(t + b + "".join(n + w for _, n, w in r) for t, b, r in pages)
     assert "you are an administrator" in text
-    assert "KosherOS Admin" in text and "Look" in text and "My Filter" in text
+    assert "POM OS Admin" in text and "Look" in text and "My Filter" in text
     assert "guardian password" in text
     assert "Ask for this page" not in text, "admins are not told how to ask themselves"
     assert "Your time" not in text
@@ -92,7 +92,7 @@ def test_a_managed_user_is_told_their_account_is_filtered_and_how_much_time_they
     assert "your account is filtered" in text
     assert "Ask for this page" in text
     assert "1 h 30 min on this computer each day" in text
-    assert "KosherOS Admin" not in text, "nothing an admin would open"
+    assert "POM OS Admin" not in text, "nothing an admin would open"
 
 
 def test_no_time_limit_means_no_time_row():

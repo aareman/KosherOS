@@ -901,6 +901,10 @@ class DemoClient:
     def connect_update_ready(self, on_ready):
         return 3
 
+    def system_health(self):
+        """The sample computer has no failed services."""
+        return {"failed": []}
+
     def deployment_status(self):
         channel = getattr(self, "_demo_channel", "edge")
         image = f"ghcr.io/aareman/kosher-linux:{channel}"

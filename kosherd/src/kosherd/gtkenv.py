@@ -1,9 +1,9 @@
-"""Keep a Nix program's GTK out of the KosherOS apps.
+"""Keep a Nix program's GTK out of the POM OS apps.
 
 A GTK app from nixpkgs (Ghostty, kitty and the like) starts through a
 wrapper that points GI_TYPELIB_PATH, GIO_EXTRA_MODULES and their kin at its
 own copies of GTK in /nix/store, and every shell opened in that terminal
-inherits them. The KosherOS apps run on Fedora's Python and GTK, so started
+inherits them. The POM OS apps run on Fedora's Python and GTK, so started
 from such a shell they loaded Nix's GTK into a Fedora process, and that GTK
 needs a newer C library than Fedora's: "version `GLIBC_2.44' not found".
 Started from the app launcher or Ptyxis they were fine.

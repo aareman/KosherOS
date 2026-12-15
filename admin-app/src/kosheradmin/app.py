@@ -1,4 +1,4 @@
-"""KosherOS Admin — GTK4/libadwaita client of kosherd.
+"""POM OS Admin — GTK4/libadwaita client of kosherd.
 
 The window: unlocked by the admin's own sign-in, then a sidebar down the left with
 everywhere the app goes — the family, each on a full page of their own,
@@ -37,7 +37,7 @@ EDITABLE_LISTS = labels.EDITABLE_LISTS
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, **kwargs):
-        super().__init__(**kwargs, title="KosherOS Admin", default_width=1280,
+        super().__init__(**kwargs, title="POM OS Admin", default_width=1280,
                          default_height=840)
         load_css()
         self.client = DaemonClient()
@@ -86,7 +86,7 @@ class Window(Adw.ApplicationWindow):
         self.sidebar = Sidebar(self)
         self.split = Adw.NavigationSplitView(
             sidebar=self.sidebar,
-            content=Adw.NavigationPage(child=self.nav, title="KosherOS Admin"),
+            content=Adw.NavigationPage(child=self.nav, title="POM OS Admin"),
             min_sidebar_width=210, max_sidebar_width=280,
             sidebar_width_fraction=0.24)
         self.content = self.split
@@ -109,7 +109,7 @@ class Window(Adw.ApplicationWindow):
         # once, and kosherd keeps the session for the sitting.
         self.lock_view = Adw.StatusPage(
             icon_name="changes-prevent-symbolic",
-            title="KosherOS Admin",
+            title="POM OS Admin",
             description="Unlock to see the family, answer requests and change settings.")
         unlock_btn = Gtk.Button(label="Unlock", halign=Gtk.Align.CENTER)
         unlock_btn.add_css_class("suggested-action")

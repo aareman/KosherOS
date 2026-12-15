@@ -1,4 +1,4 @@
-# KosherOS portal — self-hostable, single-tenant.
+# POM OS portal — self-hostable, single-tenant.
 #   podman build -t kosher-portal -f portal/Containerfile portal
 #   podman run -p 8000:8000 -v kosher-portal:/var/lib/kosher-portal \
 #       -e KOSHER_PORTAL_ADMIN_TOKEN=... kosher-portal

@@ -32,12 +32,12 @@ from . import updates
 
 log = logging.getLogger("kosher-update-notify")
 
-APP_NAME = "KosherOS"
+APP_NAME = "POM OS"
 ICON = "software-update-available-symbolic"
 INDICATOR_ID = "kosheros-update"
 INDICATOR_TITLE = "Update ready — restart to use it"
 EXPLAIN_SUMMARY = "Update ready"
-EXPLAIN_BODY = ("A new version of KosherOS is downloaded. Restart the computer "
+EXPLAIN_BODY = ("A new version of POM OS is downloaded. Restart the computer "
                 "to start using it. Anything open will be closed, so save your "
                 "work first.")
 RESTART_ACTION = "restart"

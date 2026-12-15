@@ -143,7 +143,7 @@ DEFAULT_LAYOUT = "classic"
 COMPOSITORS = ("niri", "hyprland", "umbriel")
 DEFAULT_COMPOSITOR = "niri"
 
-# How often the computer fetches a new KosherOS version on its own (#19).
+# How often the computer fetches a new POM OS version on its own (#19).
 # The download is staged for the next restart; nothing restarts by itself.
 #   off       only when an administrator presses Check
 #   daily … monthly   that often, counted from the last check that worked

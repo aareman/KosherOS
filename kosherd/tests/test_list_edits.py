@@ -194,7 +194,7 @@ def test_an_edit_round_trips(monkeypatch, shipped):
 
 
 def test_the_shipped_count_is_reported_so_the_scale_is_visible(monkeypatch, shipped):
-    # "119 ship with KosherOS, you have added two" is the sentence that
+    # "119 ship with POM OS, you have added two" is the sentence that
     # stops somebody trying to build the list themselves.
     ship, _ = shipped
     (ship / "search-blocklist.json").write_text(

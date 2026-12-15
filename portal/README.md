@@ -1,4 +1,4 @@
-# KosherOS portal
+# POM OS portal
 
 Self-hostable, single-tenant remote configuration for enrolled devices.
 Devices poll it for **signed** policy documents; it never connects *to* a

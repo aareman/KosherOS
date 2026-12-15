@@ -1,7 +1,7 @@
 """An administrator can read the filter's log without root.
 
 Asked for the journal while chasing a YouTube block that did not happen,
-the user answered "i can't run sudo" — and on KosherOS nobody can. kosherd
+the user answered "i can't run sudo" — and on POM OS nobody can. kosherd
 reads the filter's own units for them.
 """
 

@@ -349,7 +349,7 @@
             "monthly"
           ],
           "default": "weekly",
-          "description": "How often this computer looks for a new KosherOS version on its own and downloads it, ready for the next restart. It never restarts by itself. off = only when an administrator checks. Absent means weekly."
+          "description": "How often this computer looks for a new POM OS version on its own and downloads it, ready for the next restart. It never restarts by itself. off = only when an administrator checks. Absent means weekly."
         },
         "notify": {
           "type": "boolean",
@@ -490,7 +490,7 @@
         "can_install_apps": {
           "type": "boolean",
           "default": true,
-          "description": "May this user install apps through the KosherOS Store? What the Store offers is decided by app_access and the blocks below, so this is on by default, including for supervised users."
+          "description": "May this user install apps through the POM OS Store? What the Store offers is decided by app_access and the blocks below, so this is on by default, including for supervised users."
         },
         "app_access": {
           "type": "string",

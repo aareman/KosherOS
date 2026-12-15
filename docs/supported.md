@@ -54,6 +54,7 @@ implicit browsing permissions for an approved-sites account.
 | nix, nix-shell, nix build | `ssl-cert-file` in `/etc/nix/nix.conf`; `NIX_SSL_CERT_FILE` for what a Nix shell brings | cache.nixos.org, channels.nixos.org, GitHub (nixpkgs and flakes) |
 | devenv | ships as a launcher; the first run adds it to the account's own Nix profile from nixpkgs | devenv.cachix.org, and nix's |
 | devbox | ships in the image, pinned by hash; uses the nix above | search.devbox.sh, and nix's |
+| QEMU test machines of KosherOS | `kosherctl test-vm run` with **Test KosherOS in virtual machines** on; otherwise QEMU's user network, through the account's filter | the guest's own network: family DNS, addresses it resolved, not inspected ([details](content-filtering.md#developer-tools)) |
 | Java (Maven, Gradle) | not set automatically | Fedora extracts a Java keystore at `/etc/pki/ca-trust/extracted/java/cacerts`; `JAVA_TOOL_OPTIONS` was left out because it prints a line on every JVM start. |
 
 The environment points at the system bundle

@@ -391,11 +391,30 @@ class DemoClient:
         self._user(uid)["developer_tools"] = bool(enabled)
         if not enabled:
             self._user(uid).pop("ssh_in", None)
+            self._user(uid).pop("test_vms", None)
         self._change(uid, "SetDeveloperTools", [uid, bool(enabled)])
 
     def set_ssh_in(self, uid, enabled, pw=""):
         self._user(uid)["ssh_in"] = bool(enabled)
         self._change(uid, "SetSshIn", [uid, bool(enabled)])
+
+    def set_test_vms(self, uid, enabled, pw=""):
+        self._user(uid)["test_vms"] = bool(enabled)
+        self._change(uid, "SetTestVms", [uid, bool(enabled)])
+
+    # Test machines and system health belong to kosherctl, not to any
+    # screen; the demo answers them so nothing it is asked is missing.
+    def start_test_vm(self, ssh_port, host_ports=(), uid=-1):
+        raise RuntimeError("the demo cannot start a test machine's network")
+
+    def stop_test_vm(self, session_id):
+        return None
+
+    def test_vm_status(self):
+        return {"allowed": False, "available": False, "sessions": []}
+
+    def system_health(self):
+        return {"failed": []}
 
     def set_build_sources(self, hosts, pw=""):
         self.policy.setdefault("developer", {})["build_sources_extra"] = sorted(set(hosts))

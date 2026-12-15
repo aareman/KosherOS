@@ -243,6 +243,30 @@ class DaemonClient:
         developer tools on."""
         self._call("Profiles", "SetSshIn", "(ibs)", uid, bool(enabled), guardian_password)
 
+    def set_test_vms(self, uid: int, enabled: bool, guardian_password: str = "") -> None:
+        """May the account run KosherOS test machines with a network of
+        their own (#307)? Needs developer tools on."""
+        self._call("Profiles", "SetTestVms", "(ibs)", uid, bool(enabled), guardian_password)
+
+    def start_test_vm(self, ssh_port: int, host_ports: list[int] = (),
+                      uid: int = -1) -> tuple[int, dict]:
+        """A test machine's network: (fd, session). The fd is a connected
+        socket for QEMU's `-netdev stream,addr.type=fd`; the caller owns
+        it. `uid` other than -1 is for root only."""
+        params = GLib.Variant("(iqaq)", (int(uid), int(ssh_port), [int(p) for p in host_ports]))
+        result, fds = self._conn.call_with_unix_fd_list_sync(
+            BUS_NAME, OBJECT_PATH, "org.kosherlinux.Daemon1.System", "StartTestVm",
+            params, GLib.VariantType("(hs)"), Gio.DBusCallFlags.NONE, GLib.MAXINT, None, None)
+        index, session = result.unpack()
+        return fds.get(index), json.loads(session)
+
+    def stop_test_vm(self, session_id: str) -> None:
+        self._call("System", "StopTestVm", "(s)", session_id)
+
+    def test_vm_status(self) -> dict:
+        """{"allowed", "available", "sessions"} for the calling account."""
+        return json.loads(self._call("System", "TestVmStatus")[0])
+
     def set_build_sources(self, hosts: list[str], guardian_password: str = "") -> None:
         """The hosts added to where a Nix build may download from; the
         built-in ones always apply."""

@@ -1,6 +1,6 @@
 # The desktop: three layouts, one setting
 
-KosherOS is for people who know Windows, a Mac or a Chromebook, and for the
+POM OS is for people who know Windows, a Mac or a Chromebook, and for the
 relative who knows none of them. It is also for the one person in the
 family who wants a tiling window manager. One per-account setting, the
 **layout**, serves all of them. The person picks it for themselves in the
@@ -47,22 +47,29 @@ which also takes the account from the connection) and the login screen is
 pointed at that session. When the session running is not the one chosen,
 the app offers to sign out of it.
 
-The app also has the glass: a switch for the blur behind the taskbar and
-the windows, how much they are blurred, how see-through the windows are
-(never more than half), and a button back to the KosherOS look. The rest of the taskbar has its own settings: right-click it and
-choose the taskbar's settings. What a person changes in either place is
-theirs, and the sign-in helper leaves it alone (it writes its plan when the
-layout changes, not at every sign-in). Wallpaper, dark mode and text size stay in GNOME Settings, which
-the app points to.
+### Wallpaper and color
 
-GNOME Settings has no way to add a panel, which is why these controls
-are an app of their own rather than a section of its Appearance page. The
-Look app is also the first piece of what may one day be a KosherOS
-settings app in place of GNOME's.
+Open **Look → Wallpaper and color** and choose one of the six pictures. Move **Hue**
+to preview the fruit in another color. Turn off **Recolor the fruit** to change the
+desktop accent while keeping the picture as it was. **Match the wallpaper** picks an
+accent from the original instead. Turn it off to choose your own hue again.
+
+Choose **Apply** to save the picture for this account. **Original colors** restores
+the selected picture and the pomegranate accent in the preview. Choose **Apply** again
+to keep them. Startup belongs to the shared computer and keeps the classic colors.
+
+GNOME uses the closest built-in accent for compatible apps. The Classic panel also
+uses the selected hue for its indicators. On Advanced, Noctalia sets the picture
+on all displays and manages shell colors according to its own theme settings.
+Personal photos, dark mode and text size remain available in the desktop settings.
+
+On GNOME, **Glass** controls the blur and transparency of windows and the taskbar.
+Right-click the taskbar for more options. Switching to a different layout keeps
+the account's rules in place.
 
 ## Remapping keys
 
-KosherOS runs [keyd](https://github.com/rvaiya/keyd), which can change what
+POM OS runs [keyd](https://github.com/rvaiya/keyd), which can change what
 any key does: Caps Lock as Control when held and Escape when tapped, a
 layer of arrow keys under the home row, a different letter layout. It
 works the same under every layout and session, and at the level of the
@@ -216,7 +223,7 @@ shipped Noctalia configuration into the user's home if there is none yet,
 then never touches it again. The one seed serves all three, so moving
 between compositors keeps the same shell settings. The seed carries the settings that matter: the polkit
 agent on, without which a password prompt has nowhere to appear; the
-KosherOS wallpaper; and a light theme whose colours Noctalia takes from
+POM OS wallpaper; and a light theme whose colours Noctalia takes from
 that wallpaper, so the advanced desktop looks like this machine. The
 bundled palettes stay a click away in the shell's settings, and a choice
 made there wins over the seed.
@@ -225,25 +232,25 @@ made there wins over the seed.
 
 GNOME's "Welcome to GNOME" dialog, with its tour, is off: gnome-tour is
 not in the image and the Shell's last-shown-version key is preset and
-locked. In its place a KosherOS welcome opens the first time an account
+locked. In its place a POM OS welcome opens the first time an account
 signs in to GNOME, from an autostart entry, and leaves a stamp in the
 account's config folder so it does not come back; "Welcome" in the Apps
 menu opens it again. It asks kosherd the same question My Filter does, so
-an administrator is told what the computer is, where KosherOS Admin, the
+an administrator is told what the computer is, where POM OS Admin, the
 Store, Look and My Filter are, and what to do first, and a managed user is
 told that their account is filtered, where their apps are, how to ask for
 a blocked page, and how much time they have each day.
 
 ### The appearance
 
-The classic taskbar uses a translucent navy background, rounded controls,
-blue running-app indicators, and a cream Apps button. It sits flush with the
+The classic taskbar uses a translucent plum background, rounded controls,
+rose running-app indicators, and a cream Apps button. It sits flush with the
 bottom and sides of the screen. These are editable defaults, not locked
 settings.
 
 Both GNOME layouts include an Aura Glass **shell preset**: its Quick Settings,
 menus, notifications, and dialog styles over GNOME's base shell theme, tinted
-to match KosherOS. The image builds Blur My Shell with Aura's patches from
+to match POM OS. The image builds Blur My Shell with Aura's patches from
 pinned commits; it never runs a theme installer or downloads shell code at
 login. Static wallpaper blur keeps the cost down. Windows are blurred as
 well: each one is slightly see-through over a blurred copy of the wallpaper,
@@ -275,7 +282,7 @@ reopening to refresh their font lists.
   packages against the COPR's signing key, and the repository is removed
   once they are in. Hyprland's bundled wallpapers include anime drawings of
   its mascot, so they are deleted, and the configuration turns its logo and
-  splash text off. Noctalia draws the KosherOS wallpaper.
+  splash text off. Noctalia draws the POM OS wallpaper.
 - Umbriel and its screen-capture portal have no release tag and no Fedora
   package, so a builder stage builds both from pinned commits against
   Fedora's wlroots 0.20 and refuses a checkout whose commit is not the
@@ -283,11 +290,8 @@ reopening to refresh their font lists.
   packages their binaries link against.
 - ArcMenu is not packaged by Fedora and needs build tools, so a builder
   stage, pinned to a release, builds it and only the result is copied in.
-  The button says "Apps" beside the front of the Bais Hamikdosh in the
-  brand blue, because a picture alone did not tell anyone where the apps
-  were, and the KosherOS mark is the admin app's icon and read as "admin"
-  on the taskbar. If a build ships without ArcMenu, Dash to Panel's own
-  apps button with the same picture is the fallback.
+  The Apps button uses a grid of four seeds. The same icon appears on the
+  fallback launcher when ArcMenu is unavailable.
 - **Hebrew out of the box.** Every account gets English first and Hebrew
   second, the login screen the same, and the advanced session reads the
   system keymap. Super+Space and Alt+Shift both switch, and the indicator

@@ -404,7 +404,7 @@ The proxy still applies its image policy independently of the status script.
 **A tzniut classifier.** The `immodest` level is weaker than the two above
 it, and the way to strengthen it is not to train "is this immodest"
 directly: that needs tens of thousands of labelled examples, and
-assembling such a corpus is work a frum organisation cannot ask anyone to
+assembling such a corpus is work the project cannot ask anyone to
 do. Two paths avoid it. Off-the-shelf pose and clothing-segmentation
 models, trained on ordinary photographs, give joint positions and which
 pixels are skin versus fabric, and halachic criteria become readable rules

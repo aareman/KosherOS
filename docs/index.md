@@ -1,6 +1,6 @@
 ---
 template: home.html
-title: KosherOS
+title: One computer. Many ways to use it.
 hide:
   - navigation
   - toc

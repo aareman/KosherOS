@@ -1,6 +1,6 @@
 # How to contribute
 
-KosherOS is built by a small number of people for families who will never
+POM OS is built by a small number of people for families who will never
 read this page. That sets the bar for every change: a parent installs the
 system, puts each person in a group, and is done. Nothing you add should
 require them to understand it.
@@ -69,8 +69,8 @@ time on first use. `KOSHER_DEV_MODELS=1 devenv shell` brings them in, and
 | Path | What lives there |
 |---|---|
 | `kosherd/` | the privileged daemon, the policy engine, the filtering modules, the activity log and the `kosherctl` command line (Python) |
-| `admin-app/` | KosherOS Admin, the parent's app (GTK4, libadwaita) |
-| `store-app/` | KosherOS Store, open to every account |
+| `admin-app/` | POM OS Admin, the parent's app (GTK4, libadwaita) |
+| `store-app/` | POM OS Store, open to every account |
 | `myfilter-app/` | My Filter, a read-only view of your own rules |
 | `welcome-app/` | the welcome an account sees at its first sign-in, admin or managed |
 | `look-app/` | Look, where each person picks their desktop |
@@ -196,7 +196,7 @@ The subject does two jobs after the merge. It decides the version: a
 `!` after the type or a `BREAKING CHANGE` line in the body moves the minor
 while the product is at 0.x. The major never moves on its own. And it is
 what the release notes are generated from, so write it for the person
-running KosherOS, not for whoever wrote the code.
+running POM OS, not for whoever wrote the code.
 
 ## Pull requests
 
@@ -217,7 +217,7 @@ image: that is built once, from the merge, so several open pull requests
 do not each cost an eleven-minute build for an image nobody will run. A
 change that should be seen on a real machine first gets the `try-image`
 label, which builds the branch's image on every push and says in a comment
-how to run it on a KosherOS machine without losing the version it has;
+how to run it on a POM OS machine without losing the version it has;
 [trying a pull request's build](deployment.md#trying-a-pull-requests-build)
 explains what the machine does with it.
 
@@ -242,7 +242,7 @@ decision is the only way to understand it, give it one sentence.
 ## Reporting a problem
 
 Say which build it happened on. The version is on the Updates page of
-KosherOS Admin, and in Settings under About.
+POM OS Admin, and in Settings under About.
 
 Three commands on the machine help, and none needs root:
 
@@ -252,7 +252,7 @@ kosherctl log -g youtube   # the filter services' recent journal, filtered by a 
 kosherctl system health    # each failed system service, and the last lines it logged
 ```
 
-There is no `sudo` and no root shell on an installed KosherOS, so a report
+There is no `sudo` and no root shell on an installed POM OS, so a report
 will never be asked to run anything that needs one.
 
 

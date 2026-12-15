@@ -1,49 +1,21 @@
 # Licensing, and what the lists permit
 
-*KosherOS is released under AGPL-3.0-or-later, and the text is in the
+*POM OS is released under AGPL-3.0-or-later, and the text is in the
 repository's `LICENSE` file. This page records the intent, the agreement
 contributors make, the licence of every list the filter imports, and the
 files still to add. It is not legal advice.*
 
 ## Intent
 
-The goal is a good operating system for a family: powerful, private and
-secure, and easy for a family to configure to its own needs. It is also
-meant for people who use Linux, which many developers do and which has not
-had a kosher filter. That it costs a family nothing is a consequence of how
-it is built rather than the reason for it. The goal is not a business:
-there is no product to protect, no revenue to preserve, and no reason to
-make anything harder than it needs to be.
-
-Within that, three things at once:
-
-1. **Free and open source.** Nobody should have to pay to protect their
-   family.
-2. **Nobody takes it closed.** It must not be possible to take this work,
-   close the source and sell it.
-3. **People can set it up for themselves and for others**, and frum
-   developers can contribute.
-
-The third point is easy to get wrong. Someone installing and configuring
-KosherOS for another family, for their shul or for a school is a use to
-encourage. "Stolen" means somebody closing the source, not a neighbour
-helping a neighbour. No licence term and no activation gate should make
-third-party setup awkward.
+POM OS is intended for anyone setting up a computer for themselves or for others.
+Families, neighbours, schools and community groups should be able to help each other
+install and configure it. The project began with Jewish families looking for a Linux
+desktop that could support both everyday work and their own standards for filtering.
 
 ## The licence
 
-**AGPL-3.0-or-later for the code, a contributor licence agreement for
-contributions, and a trademark on the name.** Each piece does one job.
-
-| Piece | What it does |
-|---|---|
-| AGPL-3.0-or-later | nobody can close it, including behind a network service, which the plain GPL would permit |
-| contributor licence agreement | a contributor keeps their copyright and gives the project a licence to their work that includes the right to change the project's licence later |
-| trademark on "KosherOS" | a fork may use the code but must rebrand |
-
-AGPL fits the third requirement rather than fighting it. Setting KosherOS
-up for other families is permitted outright, and the only obligation that
-travels with it is passing along the source, which is a URL.
+The code is distributed under AGPL-3.0-or-later. The repository includes
+the licence text and records third-party notices separately.
 
 Contributions come in under the [contributor licence agreement](https://github.com/aareman/KosherOS/blob/master/CLA.md).
 The contributor keeps the copyright in their work and grants the project a
@@ -57,14 +29,8 @@ published under AGPL stays available under AGPL whatever happens later.
 Agreeing takes one line in the description of a contributor's first pull
 request.
 
-The trademark protects families rather than revenue. A sloppy or malicious
-fork calling itself KosherOS, with the filter quietly weakened, would be
-believed by exactly the people least able to check. Owning the name is how
-that gets stopped.
-
-A permissive licence (MIT, Apache-2.0) would satisfy the first and third
-requirements and fail the second outright: nothing would stand in the way
-of a closed derivative.
+Use a distinct name and artwork for independent distributions so families can
+identify which project supplied an image and its updates.
 
 ## The imported lists
 
@@ -102,7 +68,7 @@ its own maintainer under MIT, CC BY, CC BY-SA, CC0 or an explicit grant on
 the maintainer's page. Two well-known lists are left out on purpose: MVPS
 hosts and someonewhocares, both non-commercial.
 
-They are left out even though KosherOS is free, because of licence
+They are left out even though POM OS is free, because of licence
 incompatibility inside the database. The Toulouse data is BY-SA 4.0,
 share-alike requires the adaptation to be BY-SA 4.0, and BY-SA 4.0 permits
 commercial use. A work cannot be licensed under terms permitting commercial
@@ -119,13 +85,13 @@ The image bundles separate programs that run in their own processes, which
 is aggregation rather than derivation, so none of their licences reaches
 the daemon's own. The obligations that travel with the binaries still
 apply. mitmproxy is MIT. SearXNG is AGPLv3, cloned at build time and run
-behind the KosherOS search front end; any modification to SearXNG itself
+behind the POM OS search front end; any modification to SearXNG itself
 must be published. PaperWM and ArcMenu are GPL-family GNOME extensions.
 
 The base image is Fedora, so the ISO redistributes a great deal of GPL and
 LGPL software; Fedora publishes its own sources, which is ordinarily what
 satisfies the offer-of-source obligation. "Fedora" is a trademark of Red
-Hat. KosherOS is a Fedora Remix, and Fedora's trademark guidelines govern
+Hat. POM OS is a Fedora Remix, and Fedora's trademark guidelines govern
 the "powered by Fedora" attribution.
 
 ## Files still to add

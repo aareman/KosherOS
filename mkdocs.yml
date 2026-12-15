@@ -1,5 +1,5 @@
-site_name: KosherOS
-site_description: A better everyday computer for frum families. Explore KosherOS, with filtering and family settings built in, and help test an early build.
+site_name: POM OS
+site_description: One computer. Many ways to use it. A shared Linux desktop with individual workspaces, app choices and family protections.
 site_url: https://aareman.github.io/KosherOS/
 repo_url: https://github.com/aareman/KosherOS
 repo_name: aareman/KosherOS
@@ -15,7 +15,7 @@ theme:
   favicon: images/logo.png
   palette:
     # "custom" hands the colours to docs/stylesheets/brand.css, which takes
-    # them from the artwork (branding/wallpaper.png) rather than a stock
+    # them from the artwork (branding/wallpapers/pair.jpg) rather than a stock
     # Material palette.
     - scheme: default
       primary: custom
@@ -46,6 +46,7 @@ nav:
   - What it is: overview.md
   - Try on a spare computer: install.md
   - What works: supported.md
+  - Test a workflow: workflows.md
   - Releases: releases.md
   - Blog: blog/index.md
   - How it is built:

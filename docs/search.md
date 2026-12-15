@@ -8,7 +8,7 @@ to guess which. In approved-sites mode it is harder: the list is invisible,
 so there is no way to find out what the computer will open short of typing
 addresses and seeing what happens.
 
-So KosherOS filters the results with the same policy that filters the
+So POM OS filters the results with the same policy that filters the
 traffic. A filtered account never sees a link into a blocked category. An
 approved-sites account searching for "kosher recipes" gets back the
 approved sites that match, which makes the list browsable for the first
@@ -22,7 +22,7 @@ time.
                   │  may this result be shown?
                   └─ read the page if nothing knows it
 
-The KosherOS front end is a small standard-library HTTP server. It accepts
+The POM OS front end is a small standard-library HTTP server. It accepts
 the connection itself, which is the only reliable way to learn the
 client's source port and therefore which account is searching. Filtering
 is per account, so that identity is the whole point.

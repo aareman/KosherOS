@@ -1,6 +1,6 @@
 # Content filtering
 
-A kosher filter has to do more than block known bad sites. It has to read
+A family filter has to do more than block known bad sites. It has to read
 the page, because the immodest picture is on an allowed news site and the
 bad language is on a page that is otherwise fine. This page describes what
 the filter looks at, in the order it looks, and what a parent can change.
@@ -104,7 +104,7 @@ Developer tools is enabled for the account, and the image points each tool at th
 
 ### Developer tools
 
-Nix, devbox and devenv are on every KosherOS machine, but an account may use
+Nix, devbox and devenv are on every POM OS machine, but an account may use
 them itself only when an administrator switches **Developer tools** on for it
 (the account's Network tab; guardian-gated). Off — the default — the Store is the
 only way to install: kosherd runs catalogue installs as root into the account's
@@ -151,7 +151,7 @@ nix-portable, for one, is a single file on GitHub that brings its own Nix
 and needs no user namespaces, and the binary cache it fetches from
 (cache.nixos.org and its mirrors) is an ordinary site to the filter. That is
 the same as any other program downloaded and run from the home folder, which
-KosherOS does not prevent today. Everything such a program fetches still goes
+POM OS does not prevent today. Everything such a program fetches still goes
 through the account's own filter.
 
 A build's own downloads — `fetchurl`, `fetchFromGitHub` — run as the Nix build
@@ -326,8 +326,7 @@ The setting is per account, and the strict default has it on.
 
 ## Other languages
 
-The word lists ship in sixteen languages, chosen for where Jewish families
-live: English, Hebrew, Yiddish, Russian, Ukrainian, French, Spanish,
+The word lists cover sixteen languages, including English, Hebrew, Yiddish, Russian, Ukrainian, French, Spanish,
 Portuguese, German, Italian, Dutch, Hungarian, Polish, Arabic, Persian and
 Turkish. Each is one file under `os-image/lists/`, and the three shipped
 files are built from them with `just lists`. A test fails if they drift.
@@ -383,10 +382,10 @@ and a blocked video is answered in YouTube's own "cannot be played" shape
 rather than with a block page, because the player consumes the answer and
 a page where it expected JSON is a broken app.
 
-A video opened by its address is a page and gets the KosherOS block page
+A video opened by its address is a page and gets the POM OS block page
 with its "ask for this page" form. A video clicked inside the app gets
 YouTube's error frame. The words are the same in both: "Blocked by
-KosherOS", the reason, and that the administrator of this computer can be
+POM OS", the reason, and that the administrator of this computer can be
 asked for it. A third message is YouTube's own, when Restricted Mode blocks
 a video by itself.
 

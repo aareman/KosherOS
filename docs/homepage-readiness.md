@@ -1,6 +1,6 @@
 # Homepage launch checklist
 
-Maintainer notes for revisiting marketing claims before a release. The homepage leads with a better computer for frum families. Version 1 focuses on families; professional daily use and further quality-of-life improvements are longer-term goals.
+Maintainer notes for revisiting marketing claims before a release. The homepage leads with one computer serving many people and tasks. Version 1 focuses on families; professional daily use and further quality-of-life improvements are longer-term goals.
 
 ## Experimental features to revisit
 

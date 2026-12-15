@@ -75,7 +75,7 @@ def releases_from_git() -> list[dict]:
         span = f"{prev}..{tag}" if prev else tag
         log = subprocess.run(["git", "log", "--format=- %s", span], check=True,
                              capture_output=True, text=True, cwd=ROOT).stdout.strip()
-        found.append({"tagName": tag, "name": f"KosherOS {tag[1:]}",
+        found.append({"tagName": tag, "name": f"POM OS {tag[1:]}",
                       "isPrerelease": "-pre." in tag, "publishedAt": "", "isLatest": False,
                       "body": log or "(no commits recorded locally)"})
     return found
@@ -169,8 +169,9 @@ def digest(body: str) -> dict:
 def version_of(release: dict) -> str:
     """'0.1.0-pre.057' — the heading, short enough for a table of contents."""
     name = release.get("name") or ""
-    if name.startswith("KosherOS "):
-        return name[len("KosherOS "):]
+    for prefix in ("POM OS ", "KosherOS "):
+        if name.startswith(prefix):
+            return name[len(prefix):]
     tag = release.get("tagName") or name
     return tag[1:] if tag.startswith("v") else tag
 

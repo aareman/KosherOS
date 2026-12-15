@@ -2,7 +2,7 @@
  * touches a documentation page.
  *
  * The palette is the one in brand.css, which was sampled from the wallpaper
- * the desktop wears: sepia paper, warm ink, brass. The two state colours —
+ * the desktop wears: ivory, plum and ruby. The two state colours —
  * a cyan for what the filter holds and an amber for what it leaves open —
  * are the admin app's own banner colours, so a screenshot and the page
  * around it agree.
@@ -18,16 +18,16 @@
 .md-footer__inner:not([hidden]) { display: none; }
 
 .ko {
-  --paper: #faf7f0;
-  --paper-2: #f2ede2;
-  --scrim: 250, 247, 240;
-  --ink: #48423a;
-  --ink-soft: #6b6157;
-  --ink-faint: #6b6157;
-  --rule: #e0d9ca;
-  --brass: #8f6a3f;
-  --plate: #1b1813;
-  --plate-2: #262019;
+  --paper: #fff8f2;
+  --paper-2: #fae9e6;
+  --scrim: 255, 248, 242;
+  --ink: #34192a;
+  --ink-soft: #725060;
+  --ink-faint: #725060;
+  --rule: #f1d8d6;
+  --ruby: #a61743;
+  --plate: #291120;
+  --plate-2: #42192b;
   --on-plate: #ede6db;
   --on-plate-soft: #b3a795;
   --guard: #2f7f92;          /* what the filter holds */
@@ -45,14 +45,14 @@
 }
 
 [data-md-color-scheme="slate"] .ko {
-  --paper: #1b1813;
-  --paper-2: #221e18;
-  --scrim: 27, 24, 19;
+  --paper: #291120;
+  --paper-2: #381729;
+  --scrim: 41, 17, 32;
   --ink: #ede6db;
   --ink-soft: #c9c0b2;
   --ink-faint: #c9c0b2;
   --rule: #3b332a;
-  --brass: #c99a66;
+  --ruby: #ff96af;
   --plate: #120f0c;
   --plate-2: #1d1913;
   --guard: #6fd2e4;
@@ -83,12 +83,12 @@
   min-height: 620px;
   padding: 80px 24px;
 }
-.ko-hero__art { position: absolute; inset: 0 0 0 40%; z-index: 0; }
+.ko-hero__art { position: absolute; inset: 0 0 0 16%; z-index: 0; }
 .ko-hero__art img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 50%;
+  object-position: 78% 50%;
   transform: translate3d(0, var(--par, 0px), 0);
   will-change: transform;
 }
@@ -102,8 +102,8 @@
   inset: 0;
   z-index: 1;
   background: linear-gradient(to right, rgb(var(--scrim)) 34%,
-    rgba(var(--scrim), 0.97) 43%, rgba(var(--scrim), 0.6) 58%,
-    rgba(var(--scrim), 0) 80%);
+    rgba(var(--scrim), 0.97) 43%, rgba(var(--scrim), 0.64) 51%,
+    rgba(var(--scrim), 0) 66%);
 }
 .ko-hero__inner {
   position: relative;
@@ -114,7 +114,7 @@
 }
 .ko-hero__title {
   margin: 10px 0 0;
-  font-size: clamp(40px, 5vw, 64px);
+  font-size: clamp(38px, 4.5vw, 62px);
   line-height: 1.05;
 }
 .ko-hero__title span { display: block; }
@@ -159,7 +159,7 @@
   font-weight: 700;
   letter-spacing: 0.17em;
   text-transform: uppercase;
-  color: var(--brass);
+  color: var(--ruby);
 }
 .ko-eyebrow::before {
   content: "";
@@ -177,17 +177,17 @@
 .ko-btn {
   display: inline-block;
   padding: 11px 22px;
-  border: 1px solid var(--brass);
+  border: 1px solid var(--ruby);
   border-radius: 999px;
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
-  color: var(--brass);
+  color: var(--ruby);
   background: rgba(var(--scrim), 0.6);
   transition: background 0.25s ease, color 0.25s ease, transform 0.25s ease;
 }
-.ko-btn:hover { background: var(--brass); color: var(--paper); transform: translateY(-2px); }
-.ko .ko-btn--solid { background: var(--brass); color: var(--paper); }
+.ko-btn:hover { background: var(--ruby); color: var(--paper); transform: translateY(-2px); }
+.ko .ko-btn--solid { background: var(--ruby); color: var(--paper); }
 .ko .ko-btn:hover { color: var(--paper); }
 .ko-btn--solid:hover { background: var(--ink); border-color: var(--ink); }
 .ko-btn--quiet {
@@ -195,7 +195,7 @@
   color: var(--ink-soft);
   background: transparent;
 }
-.ko-btn--quiet:hover { background: transparent; color: var(--brass); transform: none; text-decoration: underline; }
+.ko-btn--quiet:hover { background: transparent; color: var(--ruby); transform: none; text-decoration: underline; }
 
 .ko-band { padding: clamp(56px, 8.5vw, 116px) 24px; }
 .ko-band--tint { background: var(--paper-2); }
@@ -349,7 +349,7 @@
   background: var(--plate);
   color: var(--on-plate);
 }
-.ko-plate .ko-eyebrow { color: #c99a66; }
+.ko-plate .ko-eyebrow { color: #ff96af; }
 .ko-plate .ko-lede { color: var(--on-plate-soft); }
 .ko-shot { margin: clamp(34px, 4.5vw, 56px) auto 0; max-width: 1060px; }
 .ko-shot img {
@@ -397,7 +397,7 @@
   top: 11px;
   width: 11px;
   height: 1px;
-  background: var(--brass);
+  background: var(--ruby);
 }
 .ko-list em { font-style: italic; color: var(--ink); }
 
@@ -438,7 +438,7 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--brass);
+  background: var(--ruby);
   color: var(--paper);
   font-family: "Frank Ruhl Libre", Georgia, serif;
   font-size: 18px;
@@ -515,7 +515,7 @@
   transition: opacity 0.75s ease, transform 0.75s cubic-bezier(0.16, 0.84, 0.34, 1);
   transition-delay: var(--d, 0s);
 }
-.ko :focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; border-radius: 4px; }
+.ko :focus-visible { outline: 2px solid var(--ruby); outline-offset: 3px; border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   .ko-js .ko-rise,
@@ -562,7 +562,7 @@
   letter-spacing: 0.06em;
 }
 .ko-preview figcaption a { letter-spacing: normal; font-size: 16px; }
-.ko-number { display: block; color: var(--brass); margin-bottom: 16px; font-size: 14px; }
+.ko-number { display: block; color: var(--ruby); margin-bottom: 16px; font-size: 14px; }
 .ko-pillar p { font-size: 17px; }
 .ko-pillar a { display: inline-block; margin-top: 16px; }
 .ko-work { background: var(--paper); }

@@ -1,6 +1,6 @@
-# KosherOS Contributor Licence Agreement
+# POM OS Contributor Licence Agreement
 
-Thank you for contributing to KosherOS. This agreement says what rights you
+Thank you for contributing to POM OS. This agreement says what rights you
 give the project in the work you contribute. You keep the copyright in your
 work, and you remain free to use it anywhere else, under any terms you
 choose.
@@ -10,7 +10,7 @@ choose.
 In the description of your first pull request, add this line with your own
 name:
 
-> I have read the KosherOS Contributor Licence Agreement and I agree to it.
+> I have read the POM OS Contributor Licence Agreement and I agree to it.
 > — Your Name
 
 That one line covers that pull request and every later contribution you
@@ -20,7 +20,7 @@ made on its behalf, and you confirm you are allowed to make it.
 
 ## Definitions
 
-**"The Project"** is KosherOS, the software and documentation in this
+**"The Project"** is POM OS, the software and documentation in this
 repository.
 
 **"The Maintainer"** is Avi Areman, who owns and maintains the Project, and

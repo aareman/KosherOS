@@ -2,7 +2,7 @@
 
 Besides what a person may reach, a parent can say how long and when the
 computer may be used at all. Both are set per account on the **Time** tab
-of the person's page in KosherOS Admin, and both are off until a parent
+of the person's page in POM OS Admin, and both are off until a parent
 turns them on. An account nobody has thought about has no daily limit and
 may sign in at any hour, so a family that never opens the tab sees no
 change.

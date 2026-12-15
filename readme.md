@@ -1,13 +1,14 @@
 <div align="center">
 
-<img src="branding/logo.png" alt="KosherOS" width="150">
+<img src="branding/logo.png" alt="POM OS" width="150">
 
-# KosherOS
+# POM OS
 
-**A family computer that is filtered, locked down, and still a real computer.**
+**One computer. Many ways to use it.**
 
-A Linux distribution for frum families. A modern GNOME desktop on an immutable Fedora base,
-with the filter on the machine itself, no account or subscription, and a parent in charge.
+A classroom in the morning, an art studio after school and a place to write code in the evening.
+POM OS is a Linux desktop for shared computers. Set up the apps, internet access and hours
+that fit each person in the family. Everyone gets their own desktop.
 
 *Powered by Fedora.*
 
@@ -18,17 +19,22 @@ with the filter on the machine itself, no account or subscription, and a parent 
 
 </div>
 
-![The KosherOS desktop artwork: a warm landscape of Jerusalem](docs/images/hero.jpg)
+![The POM OS desktop artwork: a cut pomegranate beside a whole fruit](docs/images/hero.jpg)
 
 > **Pre-alpha.** Built and covered by tests, but not yet proven in a family's daily use.
 > See [status](#status) and [what works](https://aareman.github.io/KosherOS/supported/)
 > before trying it.
 
-## The idea
+## Sharing a computer
 
-KosherOS builds the operating system around what a Jewish family needs: a place for
-homework, Torah learning, keeping in touch and getting things done. Filtering applies across browsers and apps, with settings
-in the family's own words: *hide immodest pictures*, *replace bad language with a milder word*.
+A student can use a handful of sites for homework. An illustrator can choose a drawing
+app and a distraction-free desktop. A developer can use the same machine to
+build software. Signing in switches between accounts, each with its own rules and files.
+See [what works](docs/supported.md) before relying on a particular setup.
+
+POM OS began as KosherOS, a project for Jewish families. Hebrew input and optional Torah
+study resources remain available. Every household chooses its own groups and settings.
+Older releases, repository links and some technical names still use the original name.
 
 - **Complete out of the box.** Category lists, word lists and the picture filter ship with
   the system. A parent puts each person in a group of their own naming, or leaves the
@@ -66,7 +72,7 @@ same policy as web traffic, **My Filter** lets each person read their own settin
 A guest account can have its own kind of internet and is wiped at sign-out.
 [Search](docs/search.md) · [Developer tools](docs/supported.md#developer-tools)
 
-![KosherOS Store: approved apps arranged in categories](docs/images/store-home.png)
+![POM OS Store: approved apps arranged in categories](docs/images/store-home.png)
 
 ## What the parent sees
 
@@ -75,7 +81,7 @@ appear in a blue banner, with an answer one click away. Signed in as an administ
 the admin app and system settings do not ask for a password; on another account, the
 admin app asks for an administrator's password once for the sitting.
 
-![KosherOS Admin: one person's page, with waiting requests beneath the header](docs/images/admin-person.png)
+![POM OS Admin: one person's page, with waiting requests beneath the header](docs/images/admin-person.png)
 
 Everyone chooses their own password at first sign-in. A parent can reset a forgotten
 password so the person chooses a new one at their next login; an administrator's own
@@ -106,7 +112,7 @@ the apps expose. The desktop offers classic GNOME, PaperWM tiling, and the Nocta
 
 ## Getting started
 
-To try KosherOS on a spare Intel or AMD computer, start with the
+To try POM OS on a spare Intel or AMD computer, start with the
 [USB installation guide](https://aareman.github.io/KosherOS/install/). It covers hardware
 requirements and preparing a USB stick from Windows or macOS. You will need a
 project-supplied installer; check [Releases](https://aareman.github.io/KosherOS/releases/)
@@ -131,7 +137,7 @@ just try          # boot a throwaway copy; first boot runs the setup wizard
 ```
 
 The wizard sets up the administrator, optional guardian password and boot password.
-Then open **KosherOS Admin**, add each person and leave the strict default or tune their
+Then open **POM OS Admin**, add each person and leave the strict default or tune their
 settings and save a group for others.
 
 To look at the apps without installing the OS, run `just admin-demo` or `just store-demo`.
@@ -167,7 +173,7 @@ just fedora-vm ssh   # a shell in the VM
 Image changes go through `just build`, and a running VM picks them up with `just vm-upgrade`, which
 pulls only the changed layers and stages an atomic reboot. To see a pull request on a real machine,
 give it the `try-image` label: CI publishes its image, and `kosherctl system try <number>` on a
-KosherOS machine runs it while keeping the version the machine has
+POM OS machine runs it while keeping the version the machine has
 ([how it works](docs/deployment.md#trying-a-pull-requests-build)).
 
 ### Everyday commands
@@ -195,12 +201,12 @@ prompt never appears in the middle of a long build. Once a VM is up, a root shel
 | Path | What lives there |
 |---|---|
 | `kosherd/` | the privileged daemon, the policy engine, the activity log and the `kosherctl` CLI (Python) |
-| `admin-app/` | KosherOS Admin: the family board, the activity feed, a page per person (GTK4, libadwaita) |
-| `store-app/` | KosherOS Store: install approved apps (GTK4, open to every account) |
+| `admin-app/` | POM OS Admin: the family board, the activity feed, a page per person (GTK4, libadwaita) |
+| `store-app/` | POM OS Store: install approved apps (GTK4, open to every account) |
 | `myfilter-app/` | My Filter: a read-only view of your own account's rules (GTK4, open to every account) |
 | `welcome-app/` | Welcome: what this computer is and where things are, once per account (GTK4) |
 | `look-app/` | Look: choose your own desktop and tune the taskbar (GTK4, open to every account) |
-| `setup-app/` | KosherOS Setup: the first-boot wizard (GTK4) |
+| `setup-app/` | POM OS Setup: the first-boot wizard (GTK4) |
 | `search-app/` | the filtered search front end in front of SearXNG |
 | `mitm/` | the mitmproxy addon that does the page, picture and video filtering |
 | `portal/` | the self-hostable portal: signed policy sync for enrolled devices (FastAPI) |
@@ -233,7 +239,7 @@ never need to understand any of this to be protected by it.
 
 1. Start from an issue, or open one.
 2. Branch from `master`, run `just test` before and after, and add a test for what you changed.
-3. Commit in small, focused steps, with a subject that says what changed for the person running KosherOS.
+3. Commit in small, focused steps, with a subject that says what changed for the person running POM OS.
 4. Open a pull request that links the issue. In your first one, agree to the
    [contributor licence agreement](CLA.md).
 
@@ -245,14 +251,13 @@ has the setup, the loops, the commit conventions and what CI does;
 
 ## Licence
 
-Copyright © 2026 Avi Areman and the KosherOS contributors.
+Copyright © 2026 Avi Areman and the POM OS contributors.
 
-KosherOS is released under the **GNU Affero General Public License v3.0 or later**; the text
+POM OS is released under the **GNU Affero General Public License v3.0 or later**; the text
 is in [LICENSE](LICENSE). Contributions are accepted under the
-[contributor licence agreement](CLA.md). The reasoning, the trademark plan for the
-KosherOS name, and the licence of every shipped list are set out in
+[contributor licence agreement](CLA.md). The project goals and licences for the shipped lists are set out in
 [docs/licensing.md](docs/licensing.md) and [THIRD-PARTY.md](THIRD-PARTY.md). *Fedora* is a
-trademark of Red Hat; KosherOS is a Fedora Remix and is not endorsed by the Fedora Project.
+trademark of Red Hat; POM OS is a Fedora Remix and is not endorsed by the Fedora Project.
 
 ## Acknowledgments
 

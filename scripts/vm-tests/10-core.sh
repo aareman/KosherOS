@@ -142,7 +142,7 @@ print(" ".join(u.get("blocked_categories", [])))')
         rm -f "$page"
         code=$(http_code_as "$1" https://login.tailscale.com/ "$page")
         if [ "$code" = 000 ]; then echo unreachable
-        elif grep -qi "Blocked — KosherOS" "$page" 2>/dev/null; then echo blocked
+        elif grep -qi "Blocked — POM OS" "$page" 2>/dev/null; then echo blocked
         else echo "open ($code)"
         fi
     }

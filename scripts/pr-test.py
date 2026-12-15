@@ -1206,7 +1206,7 @@ CACHE = Path(os.environ.get("KOSHER_PR_TEST_CACHE")
 CACHE_LOCK = CACHE / "lock"
 REGISTRY = "kosher-pr-test-registry"
 REGISTRY_PORT = 5078
-# The family's own repository, signed with the KosherOS key (ci.yml).
+# The family's own repository, signed with the POM OS key (ci.yml).
 RELEASE_IMAGE = "ghcr.io/aareman/kosher-linux"
 BASE_MAX_AGE_DAYS = 7
 

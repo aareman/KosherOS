@@ -22,7 +22,7 @@ wait_for_dns >/dev/null 2>&1 || true
 
 section "Nix is on the machine"
 if ! command -v nix >/dev/null 2>&1; then
-    skip "nix is not installed (needs the KosherOS image VM — just vm — not the stage-1 dev VM)"
+    skip "nix is not installed (needs the POM OS image VM — just vm — not the stage-1 dev VM)"
     report
     exit $?
 fi

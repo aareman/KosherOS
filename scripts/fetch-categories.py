@@ -4,7 +4,7 @@
 A family must not have to assemble lists. This imports the University of
 Toulouse (UT1) blacklists — maintained for two decades, used across French
 schools and universities, and freely redistributable — and maps their
-categories onto the ones KosherOS exposes.
+categories onto the ones POM OS exposes.
 
 The output is SQLite, not JSON, for a specific reason: the adult list alone
 is millions of domains, and holding that in a Python dict would cost
@@ -49,7 +49,7 @@ MIRROR = ("https://raw.githubusercontent.com/olbat/ut1-blacklists/{ref}/"
 MIRROR_REF = "03501c64d230df9d84124176558d758351027be1"  # 2026-10-12
 
 # The primary serves some lists under a second name; the mirror has only
-# the real directory. Both names feed the same KosherOS category, so when
+# the real directory. Both names feed the same POM OS category, so when
 # the mirror is in use the alias adds nothing and is skipped.
 MIRROR_ALIASES = {
     "porn": "adult",
@@ -85,7 +85,7 @@ FLOORS = {
     "video": 10,  # 18, all from the curated supplement
 }
 
-# UT1 category -> the KosherOS category it feeds. Several UT1 lists collapse
+# UT1 category -> the POM OS category it feeds. Several UT1 lists collapse
 # into one of ours; a few are deliberately left out (see below).
 MAPPING = {
     "adult": "adult",
@@ -148,7 +148,7 @@ MAPPING = {
 # allow-lists, "all"/"blacklists" are the whole corpus in one file, and the
 # vendor-specific bundles are the same data in another format.
 
-# Plain domain lists on top of UT1, per KosherOS category. These are what
+# Plain domain lists on top of UT1, per POM OS category. These are what
 # make "block ads everywhere" a Pi-hole rather than a gesture: UT1's own
 # advertising lists are a few thousand domains, and these add sixty-five
 # thousand more. Everything here lands in "ads", which dns.py turns into
@@ -467,7 +467,7 @@ def build(out: Path, only: set[str] | None, mirror_ref: str = MIRROR_REF) -> int
                ("University of Toulouse (UT1) blacklists, CC BY-SA 4.0; "
                 "advertising and tracker lists from AdAway, KADhosts, tiuxo, "
                 "hostsVN, Badd Boyz, FadeMind, minecraft-hosts, URLhaus, "
-                "yoyo.org and Steven Black; plus KosherOS curated. "
+                "yoyo.org and Steven Black; plus POM OS curated. "
                 "See THIRD-PARTY.md",))
     # The count and the categories present, so kosherd need not walk the
     # whole table for either at every start (categories.py, #276).
@@ -556,7 +556,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", default="os-image/files/usr/share/kosher/"
                                          "categories/categories.sqlite")
-    parser.add_argument("--only", help="comma-separated KosherOS categories")
+    parser.add_argument("--only", help="comma-separated POM OS categories")
     parser.add_argument("--mirror-ref", default=MIRROR_REF,
                         help="commit of olbat/ut1-blacklists to read when UT1 is down")
     parser.add_argument("--check", metavar="PATH",

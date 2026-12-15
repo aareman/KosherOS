@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise real LUKS/TPM operations and reboot with Secure Boot, without sudo.
 
-Pass a set-up KosherOS qcow2 and its SSH key. Only a new overlay is written;
+Pass a set-up POM OS qcow2 and its SSH key. Only a new overlay is written;
 this tests a disposable LUKS container, not encryption of the supplied disk.
 Full encrypted-root install acceptance is separate (docs/install.md).
 """

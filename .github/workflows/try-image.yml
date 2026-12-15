@@ -3,7 +3,7 @@ name: Try a pull request's build
 # An OS image for a pull request, on request. Put the `try-image` label on
 # the pull request and this builds ghcr.io/…/kosher-linux:pr-<number> from
 # it, and again on every push to it while the label is there, signed with
-# the KosherOS key so an installed machine accepts it. A KosherOS laptop
+# the POM OS key so an installed machine accepts it. A POM OS laptop
 # then runs it, keeping the version it came from, with
 #
 #     kosherctl system try <number>
@@ -92,7 +92,7 @@ jobs:
           retry podman push "$IMAGE:$TAG"
 
       - uses: sigstore/cosign-installer@v3
-      - name: Sign with the KosherOS key
+      - name: Sign with the POM OS key
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
@@ -131,7 +131,7 @@ jobs:
         run: |
           {
             printf 'Image for this pull request: `%s:%s`, version `%s`, built from %s.\n\n' "$IMAGE" "$TAG" "$VERSION" "${SHA::7}"
-            printf 'On a KosherOS machine, keeping the version it runs now:\n\n'
+            printf 'On a POM OS machine, keeping the version it runs now:\n\n'
             printf '    kosherctl system try %s\n\n' "$PR"
             printf 'Restart when the download finishes. `kosherctl system try done` goes back to the kept version. '
             printf 'Every push to this pull request builds the image again; the same command fetches the new one.\n'

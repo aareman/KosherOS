@@ -47,7 +47,7 @@ def main() -> int:
     for k in range(1, 128):
         fcntl.ioctl(fd, UI_SET_KEYBIT, k)
     fcntl.ioctl(fd, UI_DEV_SETUP, struct.pack("HHHH80sI", 3, 0x4B4F, 0x5052, 1,
-                                              b"KosherOS pr-test keyboard", 0))
+                                              b"POM OS pr-test keyboard", 0))
     fcntl.ioctl(fd, UI_DEV_CREATE)
     time.sleep(2)  # keyd sees the new keyboard and grabs it
 

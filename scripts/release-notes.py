@@ -58,7 +58,7 @@ AREAS = (
     ("devenv", "Build"),
 )
 # Areas whose changes are housekeeping however they are worded: nobody
-# installs a KosherOS release for a docs edit or a CI fix.
+# installs a POM OS release for a docs edit or a CI fix.
 QUIET_AREAS = {"Docs", "CI", "Build"}
 # What a bullet says about itself, which beats guessing from files when a
 # commit touches several parts at once.
@@ -269,7 +269,7 @@ def notes(version: str, previous: str, sha: str, image: str, built: str,
     if total:
         lines.append(f"**{headline(grouped)}**")
     elif quiet:
-        lines.append("**Nothing on a KosherOS machine changes in this build.**")
+        lines.append("**Nothing on a POM OS machine changes in this build.**")
     else:
         lines.append("**Nothing but the version number changed.**")
     lines.append("")
@@ -322,7 +322,7 @@ def notes(version: str, previous: str, sha: str, image: str, built: str,
 # with a paragraph on what a person can now do, then the fixes as one line
 # each. The words come from the merged pull requests' "Release note"
 # sections (.github/pull_request_template.md), which are written for the
-# person running KosherOS; a pull request without one falls back to its
+# person running POM OS; a pull request without one falls back to its
 # title, filed by the same rules as the per-merge notes above.
 
 REPO = "aareman/KosherOS"
@@ -494,7 +494,7 @@ def roundup_notes(version: str, previous: str, sha: str, image: str, built: str,
     if found:
         lines += [opening(found), ""]
     elif quiet:
-        lines += ["Nothing on a KosherOS machine changes this week: only work behind the scenes.", ""]
+        lines += ["Nothing on a POM OS machine changes this week: only work behind the scenes.", ""]
     else:
         lines += ["Nothing changed this week.", ""]
 

@@ -389,6 +389,10 @@ def render(policy: Policy, *, dns_uid: int, mitm_uid: int | None = None,
              if by_uid[uid].mode in INSPECTED_MODES else
              f"        meta skuid {owner_match(uid)} tcp dport {{ 80, 443 }} ")
             + f"redirect to :{port}\n"
+            + ("" if by_uid[uid].mode in INSPECTED_MODES else
+               # A hotel's sign-in page on another port, while one is open.
+               f"        meta skuid {owner_match(uid)} ip daddr . tcp dport @portal4 "
+               f"redirect to :{port}\n")
             for uid, port in ports.items())
     else:
         web_redirect = ""
@@ -638,6 +642,12 @@ table {TABLE} {{
     # dnsmasq does not add to a set.
 {_set_block("dns4", "ipv4_addr", SAFESEARCH_ELEMENTS)}
 {_set_block("dns6", "ipv6_addr")}
+    # A Wi-Fi network's sign-in page on a port that is not 80 or 443, while
+    # the network waits for a sign-in (wifiportal.py). Still read by the proxy.
+    set portal4 {{
+        type ipv4_addr . inet_service;
+        flags timeout;
+    }}
     # UIDs granted a temporary captive-portal window (element timeout).
 {_set_block("captive", "uid", timeout=True)}
     # Same uid/timeouts, typed as marks so INPUT can look up the conntrack

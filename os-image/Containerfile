@@ -792,6 +792,8 @@ RUN python3 -m pip install --prefix=/usr --no-deps \
     # ...and shows a mark in the panel while a downloaded update waits for
     # a restart, with one notice when an automatic download finishes.
     && systemctl --global enable kosher-update-notify.service \
+    # ...and opens the sign-in page of a hotel's or an airport's Wi-Fi.
+    && systemctl --global enable kosher-wifi-sign-in.service \
     # ...and sends the person's own keyd files to kosherd (keyboard.py),
     # and runs the per-app key mapper for people with an app.conf.
     && systemctl --global enable kosher-keyboard.service kosher-keyd-apps.service \
@@ -845,6 +847,8 @@ RUN for f in gdm-password gdm-autologin login sshd; do \
     && test -x /usr/bin/kosher-time-refused \
     && test -x /usr/bin/kosher-time-notify \
     && test -x /usr/bin/kosher-update-notify \
+    && test -x /usr/bin/kosher-wifi-sign-in \
+    && python3 -c 'import gi; gi.require_version("WebKit", "6.0"); from gi.repository import WebKit' \
     && test -x /usr/bin/kosher-nix-desktop \
     && test -x /usr/bin/kosher-syncthing-net \
     && test -f /usr/lib/systemd/system/syncthing@.service \

@@ -282,6 +282,10 @@ ACTIONS = {
     # person's panel. Says nothing about anybody's filter, and is answered
     # from kosherd's own note, so any account may ask without a password.
     "PendingUpdate": ACTION_READ_OWN,
+    # The sign-in page of the Wi-Fi this computer is on, if it has one
+    # (wifiportal.py). Any account: the page goes through that account's filter,
+    # and a hotel's Wi-Fi is everybody's way onto the internet.
+    "WifiSignIn": ACTION_READ_OWN,
     "SetCaptiveMode": ACTION_MANAGE_NETWORK,
     # Tailscale (#30). Reading whether this computer is on a tailnet is a
     # read. Signing it in puts it on a network with other people's

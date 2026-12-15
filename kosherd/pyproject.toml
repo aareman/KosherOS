@@ -31,6 +31,8 @@ kosher-time-notify = "kosherd.timenotify:main"
 # And shows that a downloaded update waits for a restart: a mark in the
 # panel, and one notice when an automatic download finishes.
 kosher-update-notify = "kosherd.updatenotify:main"
+# And opens the sign-in page of a hotel's or an airport's Wi-Fi.
+kosher-wifi-sign-in = "kosherd.wifiwindow:main"
 # In the person's session too: sends their own keyd file
 # (~/.config/keyd/default.conf) to kosherd at sign-in and on every save.
 kosher-keyboard = "kosherd.keyboard:main"

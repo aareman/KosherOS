@@ -357,3 +357,77 @@ def test_even_an_explicit_lan_hostname_cannot_rebind_to_a_local_daemon(addon, tm
     filt.request(f)
     connect(filt, f, [address])
     assert "local-service" in f.server_conn.error
+
+
+# -- a hotel's sign-in page (#352) ---------------------------------------------------
+
+def portal(filt, *hosts, until=2**40):
+    filt.policy._portal_path.write_text(json.dumps({"hosts": hosts, "until": until}))
+
+
+@pytest.mark.parametrize("mode", ["filtered", "dnsfilter", "whitelist"])
+@pytest.mark.parametrize("host", ["login.hotel.example", "10.9.0.1"])
+def test_every_account_reaches_the_sign_in_page_at_its_private_address(addon, tmp_path, mode, host):
+    filt = filtering(addon, tmp_path, mode)
+    portal(filt, host)
+    f = flow(f"http://{host}/in")
+    f.server_conn.address = ("10.9.0.1", 80)
+    filt.request(f)
+    assert f.response is None
+    connect(filt, f, ["10.9.0.1"])
+    assert f.server_conn.error is None and f.server_conn.address[0] == "10.9.0.1"
+    # Nothing beside it: the rest of the hotel's network stays shut.
+    other = flow("http://10.9.0.2/")
+    filt.request(other)
+    assert other.response.status_code == 403
+
+
+@pytest.mark.parametrize("mode", ["filtered", "dnsfilter", "whitelist"])
+def test_the_sign_in_page_is_shut_once_its_time_is_up(addon, tmp_path, mode):
+    filt = filtering(addon, tmp_path, mode)
+    portal(filt, "10.9.0.1", until=1)
+    f = flow("http://10.9.0.1/in")
+    filt.request(f)
+    assert f.response.status_code == 403
+
+
+def test_an_approved_sites_account_has_the_page_read_in_full(addon, tmp_path):
+    """The network picks the name, so passing it through by name would open
+    any site to somebody with a phone hotspot."""
+    filt = filtering(addon, tmp_path, "whitelist")
+    portal(filt, "login.hotel.example")
+    f = flow("https://login.hotel.example/")
+    h = hello(f, "login.hotel.example")
+    filt.tls_clienthello(h)
+    assert not h.ignore_connection          # decrypted, not passed through
+    filt.request(f)
+    assert f.response is None
+    assert f.metadata["kosher_uid"] == addon.PORTAL_UID
+    assert not f.metadata.get("kosher_name_only")
+    assert filt.policy.media_level_for(addon.PORTAL_UID) == "immodest"
+    assert "adult" in filt.policy.blocked_categories_for(addon.PORTAL_UID)
+    # The same connection is no way to any other site.
+    other = flow("https://somewhere.example/")
+    filt.request(other)
+    assert other.response.status_code == 403
+    h = hello(other, "somewhere.example")
+    filt.tls_clienthello(h)
+    assert h.context.client.error
+
+
+def test_the_sign_in_page_still_meets_the_accounts_own_rules(addon, tmp_path):
+    filt = filtering(addon, tmp_path, "filtered",
+                     rules=[{"pattern": "login.hotel.example/*", "action": "block"}])
+    portal(filt, "login.hotel.example")
+    f = flow("http://login.hotel.example/in")
+    filt.request(f)
+    assert f.response.status_code == 403
+
+
+def test_the_sign_in_page_can_never_be_this_computer(addon, tmp_path):
+    filt = filtering(addon, tmp_path, "filtered")
+    portal(filt, "login.hotel.example")
+    f = flow("http://login.hotel.example/in")
+    filt.request(f)
+    connect(filt, f, ["127.0.0.1"])
+    assert f.server_conn.error

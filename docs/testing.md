@@ -206,6 +206,7 @@ cloud VM, `just dev-install` installs the stack into it, and
 |---|---|
 | `10-core` | services running, the firewall ordered before the network, the D-Bus API, DNS redirection and family filtering, DoT and DoH refused |
 | `20-enforcement` | the per-account matrix, fail-closed for unmanaged accounts, container containment, captive-portal windows |
+| `25-wifi` | a pretend hotel Wi-Fi: the sign-in page opens for each kind of account, nothing else on that network does, and it all closes after signing in |
 | `30-apps` | an approved-only account refused an unapproved app, a store account refused one above the ceiling, direct installs blocked, per-account permissions |
 | `40-guest` | enable, enforce, wipe on sign-out, disable |
 | `50-inspect` | TLS interception: the proxy, the CA, rules reaching it, a blocked and an allowed address, uninspected accounts untouched |

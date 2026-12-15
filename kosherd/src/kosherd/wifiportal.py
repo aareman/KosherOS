@@ -298,7 +298,10 @@ def find(servers, *, resolve=resolve, fetch=fetch, refused=lambda host: False) -
         if 300 <= answer.status < 400 and answer.location:
             goes = answer.location
         for link in uses:
-            take(_join(url, link), look_up=False)
+            target = _join(url, link)
+            # A port of its own has to be opened by address (Found.ports).
+            if target:
+                take(target, look_up=_web(target).port not in (None, 80, 443))
         goes = _join(url, goes) if goes else ""
         if not goes:
             first = first or url

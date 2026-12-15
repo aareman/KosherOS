@@ -75,6 +75,12 @@ def test_a_page_that_sends_the_browser_on_is_followed_to_its_own_port(body):
     assert "10.9.0.1" in found.hosts and found.ports == [("10.9.0.1", 8080)]
 
 
+def test_a_form_that_posts_to_another_port_works_too():
+    hotel = Hotel({wp.CHECK_URL: wp.Answer(200, body='<form action="http://gw.example:8880/in">')},
+                  {"gw.example": "10.9.0.7"})
+    assert hotel.find().ports == [("10.9.0.7", 8880)]
+
+
 def test_the_page_opens_at_the_first_redirect_and_later_hops_are_let_through():
     hotel = Hotel({wp.CHECK_URL: redirect("http://a.example/"),
                    "http://a.example/": redirect("https://b.example/in"),

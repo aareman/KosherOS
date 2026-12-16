@@ -19,7 +19,7 @@ that fit each person in the family. Everyone gets their own desktop.
 
 </div>
 
-![POM OS desktop illustration with the Store open](docs/images/desktop.jpg)
+![POM OS desktop illustration with LibreOffice Writer and Inkscape](docs/images/desktop.jpg)
 
 > **Pre-alpha.** Built and covered by tests, but not yet proven in a family's daily use.
 > See [status](#status) and [what works](https://pom-os.com/supported/)

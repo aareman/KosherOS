@@ -1,19 +1,4 @@
-/* The front page only. Loaded by docs/overrides/home.html, so nothing here
- * touches a documentation page.
- *
- * The palette is the one in brand.css, which was sampled from the wallpaper
- * the desktop wears: ivory, plum and ruby. The two state colours —
- * a cyan for what the filter holds and an amber for what it leaves open —
- * are the admin app's own banner colours, so a screenshot and the page
- * around it agree.
- *
- * The type is Frank Ruhl Libre for display and Assistant for text: a Hebrew
- * book serif and a Hebrew humanist sans, both of which set English as well
- * as they set Hebrew, which is the right pair for this product and not the
- * pair every other site reaches for.
- */
-
-/* The markdown body of index.md is empty; the page is this template. */
+/* Landing page. Use the documentation palette for both reading modes. */
 .md-main { display: none; }
 .md-footer__inner:not([hidden]) { display: none; }
 
@@ -28,13 +13,13 @@
   --ruby: #a61743;
   --plate: #291120;
   --plate-2: #42192b;
-  --on-plate: #ede6db;
-  --on-plate-soft: #b3a795;
-  --guard: #2f7f92;          /* what the filter holds */
-  --guard-bright: #5ac8dc;   /* the same, on the ink ground */
-  --open: #a75c2f;           /* what it leaves open */
+  --on-plate: #fff3f5;
+  --on-plate-soft: #efd1dc;
+  --guard: #a61743;          /* what the filter holds */
+  --guard-bright: #ffadc3;   /* the same, on the ink ground */
+  --open: #86411f;           /* what it leaves open */
   --open-bright: #f0a37e;
-  --shadow: 0 30px 60px -34px rgba(40, 32, 22, 0.55);
+  --shadow: 0 30px 60px -34px rgba(64, 15, 36, 0.55);
 
   background: var(--paper);
   color: var(--ink);
@@ -48,14 +33,14 @@
   --paper: #291120;
   --paper-2: #381729;
   --scrim: 41, 17, 32;
-  --ink: #ede6db;
-  --ink-soft: #c9c0b2;
-  --ink-faint: #c9c0b2;
-  --rule: #3b332a;
+  --ink: #fff3f5;
+  --ink-soft: #e4c5d3;
+  --ink-faint: #e4c5d3;
+  --rule: #623048;
   --ruby: #ff96af;
-  --plate: #120f0c;
-  --plate-2: #1d1913;
-  --guard: #6fd2e4;
+  --plate: #1d0c18;
+  --plate-2: #361526;
+  --guard: #ffadc3;
   --open: #f0a37e;
   --shadow: 0 30px 60px -34px rgba(0, 0, 0, 0.8);
 }
@@ -71,32 +56,36 @@
   text-wrap: balance;
 }
 
-.ko a { color: inherit; }
+.ko a { color: var(--ruby); }
 
 /* ---------------------------------------------------------------- hero */
 
 .ko-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
   gap: 3vw;
   align-items: center;
-  max-width: 1460px;
+  max-width: 1380px;
   margin: auto;
-  padding: clamp(44px, 6vw, 94px) 4vw;
+  padding: clamp(44px, 5vw, 80px) max(24px, 4vw);
 }
 .ko-hero__art {
   grid-column: 2;
   grid-row: 1;
-  border: clamp(4px, .55vw, 9px) solid #291521;
-  border-radius: 1.3vw;
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
   overflow: hidden;
   box-shadow: 0 18px 42px -12px #420d2855;
 }
-.ko-hero__art img { display: block; width: 100%; height: auto; }
+.ko-hero__inner, .ko-shot, .ko-split > *, .ko-status > * { min-width: 0; }
+.ko .ko-zoom { display: block; cursor: zoom-in; border-radius: 14px; }
+.ko .ko-zoom:focus-visible { outline: 3px solid var(--ruby); outline-offset: -4px; }
+.ko-hero__art img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: contain; }
 [data-md-color-scheme="slate"] .ko-hero__art img { content: url("../images/desktop-dark.jpg"); }
 .ko-hero__title {
   margin: 10px 0 0;
-  font-size: clamp(32px, 4.05vw, 60px);
+  font-size: clamp(32px, 3.85vw, 54px);
   line-height: 1.05;
 }
 .ko-hero__title span { display: block; }
@@ -121,13 +110,13 @@
   height: 7px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: var(--open);
-  box-shadow: 0 0 0 4px rgba(167, 92, 47, 0.16);
+  background: var(--ruby);
+  box-shadow: 0 0 0 4px rgba(165, 23, 67, 0.16);
 }
 .ko-js .ko-dot { animation: none; }
 @keyframes ko-breathe {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(167, 92, 47, 0.14); }
-  50% { box-shadow: 0 0 0 7px rgba(167, 92, 47, 0.04); }
+  0%, 100% { box-shadow: 0 0 0 3px rgba(165, 23, 67, 0.14); }
+  50% { box-shadow: 0 0 0 7px rgba(165, 23, 67, 0.04); }
 }
 
 /* -------------------------------------------------------------- pieces */
@@ -179,7 +168,7 @@
 }
 .ko-btn--quiet:hover { background: transparent; color: var(--ruby); transform: none; text-decoration: underline; }
 
-.ko-band { padding: clamp(56px, 8.5vw, 116px) 24px; }
+.ko-band { padding: clamp(48px, 5.4vw, 80px) 24px; }
 .ko-band--tint { background: var(--paper-2); }
 /* One left edge down the whole page: every section, wide or narrow, sits in
  * the same 1060px column, and the text inside it is kept to a readable
@@ -271,7 +260,7 @@
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  background: rgba(90, 200, 220, 0.16);
+  background: rgba(255, 145, 169, 0.16);
   color: var(--guard-bright);
   white-space: nowrap;
 }
@@ -327,34 +316,32 @@
 /* -------------------------------------------------------------- plates */
 
 .ko-plate {
-  padding: clamp(60px, 9vw, 124px) 24px;
-  background: var(--plate);
-  color: var(--on-plate);
+  padding: clamp(48px, 5.4vw, 80px) 24px;
+  background: var(--paper-2);
+  border-top: 1px solid var(--rule);
 }
-.ko-plate .ko-eyebrow { color: #ff96af; }
-.ko-plate .ko-lede { color: var(--on-plate-soft); }
-.ko-shot { margin: clamp(34px, 4.5vw, 56px) auto 0; max-width: 1060px; }
+.ko-shot { width: 100%; margin: clamp(34px, 4.5vw, 56px) auto 0; max-width: 1060px; }
 .ko-shot img {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--rule);
   border-radius: 13px;
-  box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.85);
+  box-shadow: var(--shadow);
 }
 .ko-shot figcaption {
   margin-top: 14px;
-  font-size: 14.5px;
-  color: var(--on-plate-soft);
+  font-size: 16px;
+  color: var(--ink-soft);
 }
-.ko-shot figcaption strong { color: var(--on-plate); }
+.ko-shot figcaption strong { color: var(--ink); }
 .ko-shots {
   display: grid;
   gap: clamp(24px, 3.5vw, 44px);
   grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
   margin-top: clamp(30px, 4vw, 52px);
 }
-.ko-shots .ko-shot { margin: 0; }
+.ko-shots .ko-shot { width: 100%; margin: 0; }
 
 /* --------------------------------------------------------------- lists */
 
@@ -392,7 +379,7 @@
 .ko-split__text p { color: var(--ink-soft); }
 .ko-split__text p strong { color: var(--ink); }
 .ko-shot--tall img { border-radius: 13px; }
-.ko-band--tint .ko-shot { margin: 0; }
+.ko-band--tint .ko-shot { width: 100%; margin: 0; }
 
 /* --------------------------------------------------------------- steps */
 
@@ -450,7 +437,7 @@
   font-family: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
   font-size: 0.88em;
 }
-[data-md-color-scheme="slate"] .ko code { background: #2a241d; }
+[data-md-color-scheme="slate"] .ko code { background: #42192b; }
 .ko-aside {
   margin-top: clamp(30px, 4vw, 46px);
   padding-top: 18px;
@@ -514,11 +501,11 @@
   .ko-list { grid-template-columns: 1fr; }
   .ko-shot--tall { max-width: 420px; margin-inline: auto; }
 }
-@media (max-width: 760px) {
+@media (max-width: 880px) {
   .ko { font-size: 17px; }
   .ko-hero { grid-template-columns: 1fr; gap: 28px; padding: 28px 6vw 42px; }
-  .ko-hero__art { grid-column: 1; border-radius: 12px; }
-  .ko-hero__title { font-size: clamp(32px, 8.65vw, 50px); }
+  .ko-hero__art { grid-column: 1; grid-row: 2; border-radius: 12px; }
+  .ko-hero__title { font-size: clamp(29px, 8.65vw, 50px); }
   .ko-card__head { flex-wrap: wrap; }
   .ko-card__badge { margin-inline-start: 0; }
   .ko-preset__chips { justify-content: flex-start; }
@@ -527,7 +514,7 @@
 }
 
 .ko section[id] { scroll-margin-top: 80px; }
-.ko-preview { padding: 0 24px 48px; background: var(--paper); }
+.ko-preview { padding: 0 24px 16px; background: var(--paper); }
 .ko-preview .ko-shot { margin-top: 0; }
 .ko-preview figcaption {
   display: flex;
@@ -556,4 +543,13 @@
 @media (max-width: 660px) {
   .ko-work__columns { grid-template-columns: 1fr; gap: 24px; }
   .ko-shots, .ko-status, .ko-pillars { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 540px) {
+  .ko-hero__actions { gap: 8px; margin-top: 18px; }
+  .ko-hero__note { margin-top: 18px; }
+  .ko-btn { padding: 10px 14px; }
+  .ko-preview figcaption { flex-wrap: wrap; gap: 6px; }
+  .ko-hero__lede { margin-top: 14px; }
+  .ko-display br { display: none; }
 }

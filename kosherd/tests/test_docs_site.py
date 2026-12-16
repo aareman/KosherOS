@@ -314,3 +314,18 @@ def test_installer_links_are_bound_to_the_stable_version_and_checksum():
     assert "/releases/download/v1.2.3/SHA256SUMS.bundle" in html
     config.extra["installer"] = None
     assert "No stable ISO" in hook.on_page_markdown(source, page, config)
+
+
+def test_home_screens_have_matching_full_size_images_in_both_themes():
+    from PIL import Image
+
+    template = (ROOT / "overrides/home.html").read_text()
+    screens = re.findall(r'<a class="ko-zoom".*?</a>', template, re.S)
+    assert len(screens) == 5
+    for screen in screens:
+        light, dark, preview = re.findall(r"'(images/[^']+)'", screen)
+        assert light == preview and dark != light
+        width, height = re.search(r'width="(\d+)" height="(\d+)"', screen).groups()
+        for source in (light, dark):
+            with Image.open(ROOT / "docs" / source) as image:
+                assert image.size == (int(width), int(height))

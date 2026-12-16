@@ -24,28 +24,33 @@
 <script>document.documentElement.classList.add("ko-js")</script>
 <main class="ko" id="home-content">
 
+  {% set iso = config.extra.installer %}
   <header class="ko-hero">
     <div class="ko-hero__art">
-      <img src="{{ 'images/desktop.jpg' | url }}" width="1600" height="1000"
-           alt="Desktop illustration with the POM OS Store open over a pomegranate wallpaper" fetchpriority="high">
+      <a class="ko-zoom" href="{{ 'images/desktop.jpg' | url }}" data-dark="{{ 'images/desktop-dark.jpg' | url }}" title="Open full-size image"><img src="{{ 'images/desktop.jpg' | url }}" width="1600" height="1000"
+           alt="POM OS desktop illustration with an article in LibreOffice Writer and its poster in Inkscape" fetchpriority="high"></a>
     </div>
     <div class="ko-hero__inner">
-      <p class="ko-eyebrow ko-rise" style="--d:.1s">POM OS &middot; A Linux operating system for families</p>
+      <p class="ko-eyebrow ko-rise" style="--d:.1s">POM OS &middot; Linux for families</p>
       <h1 class="ko-display ko-hero__title">
         <span class="ko-rise" style="--d:.18s">One computer.</span>
         <span class="ko-rise" style="--d:.26s">Many ways to use it.</span>
       </h1>
       <p class="ko-hero__lede ko-rise" style="--d:.44s">
-        A classroom in the morning. An art studio after school. A place to write code in the evening.
-        Give each person their own desktop, with the apps, access and hours that fit them.
+        Write a story, design a poster or build an app. Each person gets their own desktop, with apps, web access and time limits that fit their day.
       </p>
       <p class="ko-hero__actions ko-rise" style="--d:.52s">
+        {% if iso %}
+        <a class="ko-btn ko-btn--solid" href="{{ iso.url }}">Download {{ iso.version }} ISO</a>
+        <a class="ko-btn" href="{{ 'install/' | url }}">Verify and install</a>
+        {% else %}
         <a class="ko-btn ko-btn--solid" href="{{ 'overview/' | url }}">Read the docs</a>
-        <a class="ko-btn" href="#try-it">Try an early build</a>
+        <a class="ko-btn" href="{{ 'install/' | url }}">Installation guide</a>
+        {% endif %}
       </p>
       <p class="ko-hero__note ko-rise" style="--d:.6s">
         <span class="ko-dot" aria-hidden="true"></span>
-        Pre-alpha &middot; Help us test the way to v1. Not yet ready to rely on as your family&rsquo;s main computer.
+        Early testing &middot; Use a spare computer.
       </p>
     </div>
   </header>
@@ -53,8 +58,8 @@
   <section class="ko-preview" aria-label="A look inside POM OS">
     <figure class="ko-shot ko-col">
       <figcaption><span>POM OS ADMIN &middot; SAMPLE FAMILY</span><a href="{{ 'overview/' | url }}">Take a closer look &rarr;</a></figcaption>
-      <img src="{{ 'images/admin-person.png' | url }}" width="1400" height="860"
-           alt="POM OS Admin showing a sample family's accounts, access requests and daily time limits">
+      <a class="ko-zoom" href="{{ 'images/admin-person.png' | url }}" data-dark="{{ 'images/admin-person-dark.png' | url }}" title="Open full-size image"><img src="{{ 'images/admin-person.png' | url }}" width="1070" height="762"
+           alt="POM OS Admin showing a sample family's accounts, access requests and daily time limits"></a>
     </figure>
   </section>
 
@@ -62,7 +67,7 @@
   <section class="ko-band" id="everyday" aria-labelledby="everyday-title">
     <div class="ko-col">
       <p class="ko-eyebrow ko-reveal">Everyday life, thoughtfully considered</p>
-      <h2 class="ko-standfirst ko-display ko-reveal" id="everyday-title">A place to learn, create,<br>and get on with your day.</h2>
+      <h2 class="ko-standfirst ko-display ko-reveal" id="everyday-title">A place to learn, create,<br> and get on with your day.</h2>
       <p class="ko-lede ko-reveal">A good family computer should be useful as well as protected.
         Filtering is built into POM OS. So are the tools to make the computer your family&rsquo;s own.</p>
     </div>
@@ -94,7 +99,7 @@
     <div class="ko-preset ko-col ko-reveal">
       <div>
       <p class="ko-eyebrow">Groups the family names</p>
-      <h2 class="ko-display ko-h2">Your family.<br>Your way of doing things.</h2>
+      <h2 class="ko-display ko-h2">Your family.<br> Your way of doing things.</h2>
       <p class="ko-lede">You name the groups &mdash; <em>Child</em> means something different
         in every home. A group carries the web, the pictures, the language, YouTube and the apps
         together; change it and every account in it changes. These four are examples a family
@@ -134,29 +139,25 @@
     </div>
   </section>
 
-  <!-- The plate: the app itself, on the ink ground its own theme uses. -->
+  <!-- Administration screens -->
   <section class="ko-plate">
     <div class="ko-col">
       <p class="ko-eyebrow ko-reveal">What the parent sees</p>
-      <h2 class="ko-display ko-h2 ko-reveal">The family, all in one place.</h2>
+      <h2 class="ko-display ko-h2 ko-reveal">Manage the computer together.</h2>
       <p class="ko-lede ko-reveal">Choose what applies to each person. Answer a request for a blocked
         site. See whether the filter is working. POM OS Admin brings those everyday decisions
-        together, with an optional guardian password for changes that reduce protection.</p>
+        together, with optional approval from a second guardian.</p>
     </div>
     <div class="ko-shots ko-col ko-col--wide">
       <figure class="ko-shot ko-reveal">
-        <img src="{{ 'images/admin-protection.png' | url }}" loading="lazy"
-             alt="The Protection page: is the filter working, what applies to everyone, and who may change it">
-        <figcaption><strong>Is the filter working?</strong> The first thing on the Protection
-          page, whatever the answer &mdash; then what applies to everyone on the computer, and the
-          guardian password that guards it.</figcaption>
+        <a class="ko-zoom" href="{{ 'images/admin-protection.png' | url }}" data-dark="{{ 'images/admin-protection-dark.png' | url }}" title="Open full-size image"><img width="1070" height="762" src="{{ 'images/admin-protection.png' | url }}" loading="lazy"
+             alt="The Protection page: is the filter working, what applies to everyone, and who may change it"></a>
+        <figcaption><strong>Is the filter working?</strong> Check the status for the whole computer and choose who can change the settings.</figcaption>
       </figure>
       <figure class="ko-shot ko-reveal" style="--d:.08s">
-        <img src="{{ 'images/admin-activity.png' | url }}" loading="lazy"
-             alt="The activity tab: what the filter blocked, hid or refused, newest first">
-        <figcaption><strong>The filter&rsquo;s diary, not the family&rsquo;s.</strong> What was
-          blocked, hidden or refused, newest first. What was allowed through is never written
-          down.</figcaption>
+        <a class="ko-zoom" href="{{ 'images/admin-activity.png' | url }}" data-dark="{{ 'images/admin-activity-dark.png' | url }}" title="Open full-size image"><img width="1070" height="762" src="{{ 'images/admin-activity.png' | url }}" loading="lazy"
+             alt="The activity tab: what the filter blocked, hid or refused, newest first"></a>
+        <figcaption><strong>Review requests.</strong> See what was blocked and decide whether to allow a page.</figcaption>
       </figure>
     </div>
   </section>
@@ -164,8 +165,7 @@
   <!-- What the filter can actually do, in the words the house uses. -->
   <section class="ko-band">
     <div class="ko-col">
-      <p class="ko-eyebrow ko-reveal"><span lang="he" dir="rtl">שמירת עיניים</span>
-        &middot; shmiras einayim</p>
+      <p class="ko-eyebrow ko-reveal">Content controls</p>
       <h2 class="ko-display ko-h2 ko-reveal">Filtering is part of the computer.</h2>
       <p class="ko-lede ko-reveal">Web pages, pictures, language and video have their own settings.
         In filtered modes, POM OS checks content locally as well as checking the address.
@@ -192,12 +192,12 @@
   <section class="ko-band ko-band--tint">
     <div class="ko-split ko-col ko-col--wide">
       <figure class="ko-shot ko-shot--tall ko-reveal">
-        <img src="{{ 'images/store-home.png' | url }}" loading="lazy"
-             alt="The POM OS Store's home screen: approved apps arranged in categories">
+        <a class="ko-zoom" href="{{ 'images/store-home.png' | url }}" data-dark="{{ 'images/store-home-dark.png' | url }}" title="Open full-size image"><img width="850" height="748" src="{{ 'images/store-home.png' | url }}" loading="lazy"
+             alt="The POM OS Store's home screen: approved apps arranged in categories"></a>
       </figure>
       <div class="ko-split__text">
         <p class="ko-eyebrow ko-reveal">Around it</p>
-        <h2 class="ko-display ko-h2 ko-reveal">Useful apps.<br>Room to discover.</h2>
+        <h2 class="ko-display ko-h2 ko-reveal">Useful apps.<br> Room to discover.</h2>
         <p class="ko-reveal"><strong>A store with choices for parents.</strong> Start with approved
           apps, or open an account to the broader Flathub store with content-rating safeguards.
           Block categories or individual apps, and keep installed apps up to date from the Store.</p>
@@ -249,10 +249,9 @@
         <h3>Try on a spare computer</h3>
         <p>Prepare an installer USB using Windows or macOS, then install on a separate
           Intel or AMD PC. Our guide explains the hardware requirements and each step.</p>
-        {% set iso = config.extra.installer %}
         {% if iso %}
         <a class="ko-btn ko-btn--solid" href="{{ iso.url }}">Download {{ iso.version }} · x86_64 ISO</a>
-        <p>{{ iso.size }} bytes · SHA-256<br><code style="overflow-wrap:anywhere">{{ iso.sha }}</code></p>
+        <p>{{ iso.size }} bytes · SHA-256<br> <code style="overflow-wrap:anywhere">{{ iso.sha }}</code></p>
         <p><a href="{{ iso.assets }}/SHA256SUMS">Checksum file</a> ·
            <a href="{{ iso.assets }}/SHA256SUMS.bundle">Signature bundle</a></p>
         {% else %}

@@ -45,8 +45,8 @@ def remote_tags(repo) -> dict[str, str]:
     found = {}
     for line in listing.splitlines():
         sha, _, ref = line.partition("\t")
-        if not ref.endswith("^{}"):
-            found[ref.removeprefix("refs/tags/")] = sha
+        # An annotated tag is listed twice; the "^{}" line is its commit.
+        found[ref.removeprefix("refs/tags/").removesuffix("^{}")] = sha
     return found
 
 
@@ -319,7 +319,7 @@ def test_the_workflow_release_step_is_this_script():
     assert "gh release create" not in ci, "one place makes releases, and it retries"
     assert "--target" not in ci
     script = SCRIPT.read_text()
-    assert '"push", "--quiet", "origin", f"{commit}:refs/tags/{tag}"' in script
+    assert '"push", "--quiet", "origin", f"{tag_object(tag, commit, cwd)}:refs/tags/{tag}"' in script
     assert "--target" not in script
     # The image's version tag and its signature are made here too, after
     # the tag: skopeo and cosign are on the job.

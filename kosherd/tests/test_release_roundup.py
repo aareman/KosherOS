@@ -1,11 +1,8 @@
-"""The weekly release, written like a project with something to say.
+"""The weekly release on GitHub, written to be read.
 
-The per-merge notes were one line from a commit subject ("🔁 System — 1Password
-from nixpkgs: ..."). Releases are weekly now, and read like Omarchy's: a
-first paragraph naming what the week brings, how to get it, what is
-different, each new thing under its own heading with a paragraph, the fixes
-one line each. The words come from the pull requests' "Release note"
-sections; a pull request without one falls back to its commits' subjects.
+It leads with the news files Admin shows under What's new and folds the small
+fixes away. Whole paragraphs used to become headings, every change was listed,
+and weeks with nothing to say were published (#357).
 """
 
 import importlib.util
@@ -93,33 +90,56 @@ PRS = {
 }
 
 
-def test_a_week_reads_like_a_release(monkeypatch):
+def _news(source="# Feeds that end\npr: 232\n\nFeeds stop after a while.\n\nWhere: Websites"):
+    return lambda previous, sha: [rn.news_tool.parse("2026-12-01-feeds.md", source)]
+
+
+def test_a_release_leads_with_the_news_and_folds_the_rest(monkeypatch):
     fetch, find = _fake(monkeypatch, WEEK, PRS)
     text = rn.roundup_notes("0.24.0", "v0.23.20", "abc", "ghcr.io/aareman/kosher-linux", "yes",
-                            fetch=fetch, find=find)
-    first = text.splitlines()[0]
-    assert first.startswith("Two new things and one fix this week:")
-    assert "1Password's SSH agent" in first and "feeds on x.com" in first
-    assert "bootc switch ghcr.io/aareman/kosher-linux:v0.24.0" in text
-    # What is different comes before the new things, and only when there is some.
-    assert text.index("## What's different") < text.index("## New")
-    # Each new thing is a heading with its paragraph and its pull request.
-    assert "### 1Password's SSH agent and its op command work with the app" in text
-    assert "Install 1Password and 1Password CLI" in text
-    assert "([#232](https://github.com/aareman/KosherOS/pull/232))" in text
-    # Fixes are one line each.
-    assert "## Fixes\n\n- The Store no longer jumps in width while an app installs." in text
-    # CI work is counted, never listed.
-    assert "merge train" not in text.lower().split("behind the scenes")[0]
-    assert "Behind the scenes: one change to CI." in text
-    assert "**Full changelog**: https://github.com/aareman/KosherOS/compare/v0.23.20...v0.24.0" in text
+                            fetch=fetch, find=find, news=_news())
+    assert text.startswith("### Feeds that end\n\nFeeds stop after a while.\n\n"
+                           "Find it in KosherOS Admin: Websites.\n")
+    top, folded = text.split("<details>", 1)
+    assert "bootc" not in top and "#232" not in top and "- " not in top
+    assert "<summary>Two smaller changes</summary>" in folded
+    assert "x.com" not in folded, "its news file already told it"
+    assert "- The Store no longer jumps in width while an app installs ([#236]" in folded
+    assert "bootc switch ghcr.io/aareman/kosher-linux:v0.24.0" in folded
+    assert "merge train" not in text.lower() and "Behind the scenes" not in text
+    assert "compare/v0.23.20...v0.24.0" in text
 
 
-def test_no_heading_without_something_under_it(monkeypatch):
-    fetch, find = _fake(monkeypatch, WEEK[2:3], PRS)
-    text = rn.roundup_notes("0.24.1", "v0.24.0", "abc", "img", "yes", fetch=fetch, find=find)
-    assert "## What's different" not in text and "## New" not in text
-    assert text.splitlines()[0] == "One fix this week."
+def test_a_paragraph_on_the_notes_first_line_is_one_short_line():
+    long = ("The Usage page in KosherOS Admin now shows charts. For the week and the month you "
+            "can see how much was loaded each day")
+    assert rn.short(long) == "The Usage page in KosherOS Admin now shows charts"
+    assert rn.short("**New for developers:** KosherOS tests itself.") == "KosherOS tests itself"
+    cut = rn.short("word " * 60)
+    assert len(cut) <= 141 and cut.endswith("…")
+
+
+def test_news_is_what_was_added_since_and_not_already_out(tmp_path, monkeypatch):
+    import subprocess
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.test", *args],
+                       cwd=tmp_path, check=True, capture_output=True)
+
+    monkeypatch.setattr(rn, "run", lambda *a: subprocess.run(
+        ["git", *a], cwd=tmp_path, check=True, capture_output=True, text=True).stdout)
+    folder = tmp_path / rn.NEWS_PATH
+    folder.mkdir(parents=True)
+    git("init", "-q")
+    (folder / "2026-01-01-old.md").write_text("# Old\n\nText.")
+    git("add", "."); git("commit", "-qm", "a"); git("tag", "v1")  # noqa: E702
+    assert rn.news_since("v1", "HEAD") == []
+    (folder / "2026-01-01-old.md").write_text("# Old\n\nReworded.")
+    (folder / "2026-01-02-new.md").write_text("# New\n\nText.")
+    (folder / "2026-01-03-backfill.md").write_text("# Back\nreleased: 0.1.0\n\nText.")
+    (folder / "README.md").write_text("not news")
+    git("add", "."); git("commit", "-qm", "b")  # noqa: E702
+    assert [item.title for item in rn.news_since("v1", "HEAD")] == ["New"]
 
 
 def test_a_pull_request_without_a_note_falls_back_to_its_commits(monkeypatch):
@@ -160,7 +180,9 @@ def test_the_roundup_releases_the_newest_version_since_the_last_release(monkeypa
                         lambda tag, version, notes, latest, sleep=None: made.append((tag, latest,
                                                                                      notes.read_text())))
     seen = []
-    tag = pr.roundup("img", workdir=tmp_path,
+    assert pr.roundup("img", workdir=tmp_path, news=lambda *a: False) is None, "no news, no release"
+    assert made == []
+    tag = pr.roundup("img", workdir=tmp_path, news=lambda *a: True,
                      notes=lambda newest, previous, sha, built: seen.append((newest, previous, sha, built))
                      or "notes\n")
     assert tag == "v0.23.26"
@@ -168,4 +190,4 @@ def test_the_roundup_releases_the_newest_version_since_the_last_release(monkeypa
     assert made == [("v0.23.26", True, "notes\n")]
     # Released already: nothing to do.
     monkeypatch.setattr(pr, "released_tags", lambda: {"v0.23.26"})
-    assert pr.roundup("img", workdir=tmp_path, notes=lambda *a: "x") is None
+    assert pr.roundup("img", workdir=tmp_path, news=lambda *a: True, notes=lambda *a: "x") is None

@@ -198,6 +198,27 @@ while the product is at 0.x. The major never moves on its own. And it is
 what the release notes are generated from, so write it for the person
 running KosherOS, not for whoever wrote the code.
 
+## News
+
+A change that people using KosherOS should hear about gets a short file in
+`kosherd/src/kosherd/data/news`, named `YYYY-MM-DD-what-it-is.md`:
+
+```
+# Sign in to hotel and airport Wi-Fi
+pr: 353
+
+When a network needs a sign-in page, KosherOS opens it in a small window of
+its own.
+
+Where: Protection
+```
+
+The title is at most 60 characters, the text is two or three short sentences,
+and "Where:" is optional. KosherOS Admin shows these files under What's new,
+and the weekly release on GitHub is written from them. Small fixes do not get
+one: they are listed, folded away, from the pull request's "Release note"
+section. A week without a news file gets no release.
+
 ## Pull requests
 
 1. Branch from `master`.

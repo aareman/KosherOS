@@ -154,6 +154,18 @@ def tag_image(image: str, source: str, tag: str) -> None:
 
 # --- the steps -----------------------------------------------------------------
 
+def tag_object(tag: str, commit: str, cwd: Path = ROOT) -> str:
+    """An annotated tag, made without a local ref so a refused push leaves
+    nothing behind. GitHub's Tags page shows a bare tag with the whole commit
+    message under it, which read like a release for every merge."""
+    body = (f"object {commit}\ntype commit\ntag {tag}\n"
+            f"tagger KosherOS <releases@users.noreply.github.com> {int(time.time())} +0000\n\n"
+            f"KosherOS {tag[1:]}, a build between releases\n")
+    made = subprocess.run(["git", "mktag"], input=body, check=True, capture_output=True,
+                          text=True, cwd=cwd)
+    return made.stdout.strip()
+
+
 def reserve(commit: str, cwd: Path = ROOT) -> str | None:
     """Push the version tag for this commit. Returns the tag, or None when
     this commit's changes were already released inside a later version.
@@ -168,7 +180,8 @@ def reserve(commit: str, cwd: Path = ROOT) -> str | None:
     for _ in range(RESERVE_ATTEMPTS):
         version = version_tool.release_version(commit, cwd)
         tag = f"v{version}"
-        pushed = git("push", "--quiet", "origin", f"{commit}:refs/tags/{tag}", cwd=cwd, check=False)
+        pushed = git("push", "--quiet", "origin", f"{tag_object(tag, commit, cwd)}:refs/tags/{tag}",
+                     cwd=cwd, check=False)
         if pushed.returncode == 0:
             git("tag", "-f", tag, commit, cwd=cwd, check=False)
             print(f"{tag}: tagged {commit[:12]}")
@@ -297,11 +310,20 @@ def semver(tag: str) -> tuple[int, ...]:
     return tuple(int(n) for n in tag[1:].split("."))
 
 
+def has_news(previous: str, commit: str, cwd: Path = ROOT) -> bool:
+    """Whether a news file came in since `previous` (release-notes.py)."""
+    spec = importlib.util.spec_from_file_location("kosher_release_notes", NOTES)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return bool(tool.news_since(previous, commit))
+
+
 def roundup(image: str, *, cwd: Path = ROOT, workdir: Path | None = None,
-            sleep=time.sleep, notes=None) -> str | None:
+            sleep=time.sleep, notes=None, anyway: bool = False, news=has_news) -> str | None:
     """The weekly release: the newest version tag, with notes covering every
     version since the last release. Returns the tag released, or None when
-    nothing new has been tagged since."""
+    nothing new has been tagged since, or nothing worth telling people about:
+    small fixes wait for the next release with news, unless `anyway`."""
     tags = version_tags(cwd)
     if not tags:
         print("no version tags")
@@ -313,6 +335,9 @@ def roundup(image: str, *, cwd: Path = ROOT, workdir: Path | None = None,
         return None
     before = [t for t in released if VERSION_TAG.match(t) and semver(t) < semver(newest)]
     previous = max(before, key=semver) if before else previous_tag(tags[newest], cwd)
+    if not anyway and not news(previous, tags[newest], cwd):
+        print(f"{newest}: no news since {previous}; its fixes go in the next release")
+        return None
     built = "yes" if image_exists(image, newest) else "no"
     path = (workdir or cwd) / f"release-notes-{newest}.md"
     if notes is None:
@@ -341,9 +366,11 @@ def main(argv=None) -> int:
                         help="tag and sign only; the weekly roundup writes the release")
     parser.add_argument("--roundup", action="store_true",
                         help="the weekly release of the newest version, notes since the last")
+    parser.add_argument("--anyway", action="store_true",
+                        help="with --roundup: release even when there is no news")
     args = parser.parse_args(argv)
     if args.roundup:
-        roundup(args.image)
+        roundup(args.image, anyway=args.anyway)
         return 0
     if args.dry_run:
         head = out("rev-parse", args.sha)

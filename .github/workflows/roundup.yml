@@ -1,9 +1,10 @@
 name: Weekly release
 
-# Once a week, the newest version gets its GitHub release, with notes
-# written from every pull request merged since the last one: what the week
-# brings in a first paragraph, what is different, each new thing under its
-# own heading, the fixes one line each (scripts/release-notes.py --roundup).
+# Once a week, the newest version gets its GitHub release if there is news:
+# a file under kosherd/src/kosherd/data/news since the last release. The notes
+# lead with those and fold the small fixes away (scripts/release-notes.py
+# --roundup). A week without news gets no release; run this by hand with
+# `anyway` to make one, for a version to promote to stable.
 # Every merge still gets its version tag and its signed image (ci.yml), so
 # :edge and `bootc switch ...:vX` are as before; this is the page a person
 # reads, and the version a stable promotion picks from.
@@ -12,6 +13,11 @@ on:
   schedule:
     - cron: "0 14 * * 1" # Mondays, 10 AM US Eastern (daylight time)
   workflow_dispatch:
+    inputs:
+      anyway:
+        description: Release even when there is no news
+        type: boolean
+        default: false
 
 permissions:
   contents: write # the release
@@ -34,10 +40,11 @@ jobs:
       - name: Release the newest version
         env:
           GH_TOKEN: ${{ github.token }}
+          ANYWAY: ${{ inputs.anyway && '--anyway' || '' }}
         run: |
           sudo apt-get update && sudo apt-get install -y skopeo
           skopeo login ghcr.io -u "$GITHUB_ACTOR" -p "$GH_TOKEN"
-          python3 scripts/publish-releases.py --roundup --image "$IMAGE"
+          python3 scripts/publish-releases.py --roundup $ANYWAY --image "$IMAGE"
       - name: The Releases page
         # The docs site lists the releases; a release made by this token
         # starts no other workflow, so ask Checks to rebuild it.

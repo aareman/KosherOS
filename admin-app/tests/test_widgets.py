@@ -546,9 +546,10 @@ def test_the_sidebar_holds_the_people_themselves_between_the_two_fixed_groups():
                                   "asked": 0}])
     keys = [row.key for row in _rail_rows(rail)]
     assert keys == ["add", "user-1001", "user-1002", "guest",
-                    "activity", "usage", "protection", "apps", "updates", "advanced"]
+                    "activity", "usage", "protection", "apps", "updates", "advanced",
+                    "news"]
     sections = [row.section for row in _rail_rows(rail)]
-    assert sections == ["Family"] * 4 + ["Administration"] * 6
+    assert sections == ["Family"] * 4 + ["Administration"] * 7
     assert rail.rows["add"].title.get_label() == "Add a person…", "words, not a bare plus"
     # A row says one thing. A person's row is the name, plus a count when
     # somebody is waiting on an answer; the preset is on their page.
@@ -4130,3 +4131,23 @@ def test_chart_axes_round_up_to_a_readable_top():
         [1, 1, 5, 10, 50, 5000, 20000]
     assert [charts.short_count(n) for n in (900, 2500, 12000, 1_200_000)] == \
         ["900", "2.5k", "12k", "1.2M"]
+
+
+def test_whats_new_marks_the_new_items_and_reading_clears_the_count(tmp_path, monkeypatch):
+    from kosherd import news
+    from kosheradmin import whatsnew
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    items = [news.parse("2026-12-16-b.md", "# B\n\nText.\n\nWhere: Updates"),
+             news.parse("2026-11-24-a.md", "# A\n\nText.")]
+    monkeypatch.setattr(news, "load", lambda *a: items)
+    news.remember(news.SEEN, items[1:])
+    win, rail = a_rail([a_user()])
+    win.sidebar = rail
+    rail.say_news()
+    badge = rail.rows["news"].badge
+    assert badge.get_visible() and badge.get_label() == "1"
+    page = whatsnew.WhatsNewPage(win)
+    assert [row.is_new for row in page.rows] == [True, False]
+    assert not badge.get_visible()
+    assert not any(row.is_new for row in whatsnew.WhatsNewPage(win).rows)

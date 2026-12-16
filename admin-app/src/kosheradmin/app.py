@@ -27,6 +27,7 @@ from .detail import UserDetailPage  # noqa: E402
 from .dialogs import RequestsDialog, add_person_dialog  # noqa: E402
 from .feed import ActivityPage  # noqa: E402
 from .sidebar import Sidebar  # noqa: E402
+from .whatsnew import WhatsNewPage  # noqa: E402
 from .usage import EVERYONE, UsagePage  # noqa: E402
 
 APP_ID = "org.kosherlinux.Admin"
@@ -54,6 +55,7 @@ class Window(Adw.ApplicationWindow):
         self.guardian_ok = False
         self.destination = "activity"
         self._landed = False
+        self.first_page: str | None = None
         # The Usage page is built fresh on every visit; what it was showing
         # is kept here so coming back does not reset it.
         self.usage_range = "today"
@@ -215,7 +217,8 @@ class Window(Adw.ApplicationWindow):
             page = self.open_computer_page = UsagePage(self)
             return page
         page = {"protection": ProtectionPage, "apps": AppsPage,
-                "updates": UpdatesPage, "advanced": AdvancedPage}[key](self)
+                "updates": UpdatesPage, "advanced": AdvancedPage,
+                "news": WhatsNewPage}[key](self)
         self.open_computer_page = page
         return page
 
@@ -252,6 +255,13 @@ class Window(Adw.ApplicationWindow):
         an admin came for; the activity feed when there is nobody yet."""
         users = self.policy.get("users") or []
         return f"user-{users[0]['uid']}" if users else "activity"
+
+    def show_first(self, key: str) -> None:
+        """Open on `key`: now when unlocked, else once Unlock has landed."""
+        if self._landed:
+            self.go_to(key)
+        else:
+            self.first_page = key
 
     def go_home(self) -> None:
         self.go_to(self.home_key())
@@ -348,7 +358,7 @@ class Window(Adw.ApplicationWindow):
                 # The first load: open on the first person rather than the
                 # placeholder the window started on.
                 self._landed = True
-                self.go_home()
+                self.go_to(self.first_page or self.home_key())
                 # New blocks arrive without the app doing anything; the
                 # count beside Activity follows them once a minute.
                 GLib.timeout_add_seconds(ACTIVITY_POLL_SECONDS, self._poll_activity)
@@ -450,6 +460,16 @@ def _quiet(work, default):
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        # What the notice after an update opens. An action, so a second
+        # `kosher-admin --whats-new` hands it to the window already open.
+        action = Gio.SimpleAction(name="whats-new")
+        action.connect("activate", self._whats_new)
+        self.add_action(action)
+
+    def _whats_new(self, *_args) -> None:
+        win = self.get_active_window() or Window(application=self)
+        win.show_first("news")
+        win.present()
 
     def do_activate(self):
         win = self.get_active_window() or Window(application=self)
@@ -457,7 +477,15 @@ class App(Adw.Application):
 
 
 def main() -> int:
-    return App().run(None)
+    import sys
+
+    app = App()
+    if "--whats-new" in sys.argv[1:]:
+        app.register(None)
+        app.activate_action("whats-new", None)
+        if app.get_is_remote():
+            return 0
+    return app.run(None)
 
 
 if __name__ == "__main__":

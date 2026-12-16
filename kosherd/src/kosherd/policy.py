@@ -330,6 +330,13 @@ class UserPolicy:
     # tools on, and off by default: what arrives over the connection is not
     # read by the filter.
     ssh_in: bool = False
+    # May this account run POM OS test machines with a network of their
+    # own (#307, testvm.py)? Only with developer tools on, and off by
+    # default. A test machine's traffic leaves as the kosher-testvm system
+    # identity instead of as this account: family DNS, only to addresses
+    # that DNS handed out, never the home network, and no inspection, so
+    # the guest's own filter is the one under test.
+    test_vms: bool = False
     # Apps an administrator approved for this account alone (#213). Most
     # apps are approved for the whole computer in catalog.json; the few in
     # appaccess.INDIVIDUAL_APPROVAL (Syncthing) need it per account on a
@@ -400,6 +407,8 @@ class UserPolicy:
             d["developer_tools"] = True
         if self.ssh_in:
             d["ssh_in"] = True
+        if self.test_vms:
+            d["test_vms"] = True
         if self.approved_apps:
             d["approved_apps"] = sorted(set(self.approved_apps))
         if self.syncthing_lan:
@@ -477,6 +486,9 @@ class Policy:
     source: str = "local"
     users: list[UserPolicy] = field(default_factory=list)
     guardian_enabled: bool = False
+    # Guardian accounts (#80): [{"guarded": uid, "guardian": uid}]. Empty
+    # with the guardian on means the shared guardian password.
+    guards: list[dict] = field(default_factory=list)
     # Ads and trackers blocked at the resolver for EVERY account, like a
     # Pi-hole: the machine forces all DNS through its own resolvers, so this
     # reaches every browser and every app, not one browser's extension. On
@@ -573,12 +585,25 @@ class Policy:
         on, some internet, and the switch on."""
         return [u for u in self.developer_accounts() if u.ssh_in]
 
+    def test_vm_accounts(self) -> list["UserPolicy"]:
+        """The accounts that may give a test machine its own network
+        (#307): developer tools on, some internet, and the switch on."""
+        return [u for u in self.developer_accounts() if u.test_vms]
+
     def build_sources(self) -> list[str]:
         """Every host a Nix build may download from: the built-in list and
         the administrator's additions (#199)."""
         from . import buildsources
 
         return buildsources.combined(self.build_sources_extra)
+
+    @property
+    def guardian_mode(self) -> str:
+        """"none", "password" (one shared password) or "account" (an
+        administrator approves with their own login password)."""
+        if not self.guardian_enabled:
+            return "none"
+        return "account" if self.guards else "password"
 
     def advanced(self) -> dict:
         """The switches that have been decided, as the policy file keeps them."""
@@ -592,7 +617,9 @@ class Policy:
             "revision": self.revision,
             "source": self.source,
             "users": [u.to_dict() for u in self.users],
-            "guardian": {"enabled": self.guardian_enabled},
+            "guardian": {"enabled": self.guardian_enabled,
+                         **({"guards": [dict(g) for g in self.guards]}
+                            if self.guardian_enabled and self.guards else {})},
             "adblock": {"enabled": self.adblock,
                         **({"allowed": list(self.adblock_allowed)}
                            if self.adblock_allowed else {})},
@@ -646,6 +673,7 @@ class Policy:
                     ssh_anywhere=bool(u.get("ssh_anywhere", False)),
                     developer_tools=bool(u.get("developer_tools", False)),
                     ssh_in=bool(u.get("ssh_in", False)),
+                    test_vms=bool(u.get("test_vms", False)),
                     approved_apps=list(u.get("approved_apps", [])),
                     syncthing_lan=bool(u.get("syncthing_lan", False)),
                     profile=u.get("profile") or None,
@@ -653,6 +681,9 @@ class Policy:
                 for u in doc["users"]
             ],
             guardian_enabled=doc["guardian"]["enabled"],
+            guards=[{"guarded": g["guarded"], "guardian": g["guardian"]}
+                    for g in doc["guardian"].get("guards", [])]
+            if doc["guardian"]["enabled"] else [],
             adblock=bool(doc.get("adblock", {}).get("enabled", True)),
             adblock_allowed=list(doc.get("adblock", {}).get("allowed", [])),
             auto_updates=(doc.get("updates") or {}).get("auto", DEFAULT_AUTO_UPDATES),

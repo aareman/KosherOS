@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import categories as categories_mod
 from . import (buildsources, containers, dns, lists, mitmca, nft, nixdaemon,
-               paymentsecurity, sshin, syncthing, tailnet, whitelists)
+               paymentsecurity, sshin, syncthing, tailnet, testvm, whitelists)
 from . import search as search_mod
 from .policy import DEVELOPER_REGISTRIES, INSPECTED_MODES, PROXIED_MODES, SAFESEARCH_MODES, UNFILTERED_MODES, Policy
 
@@ -410,7 +410,8 @@ def apply_policy(policy: Policy) -> None:
     ruleset = nft.render(policy, dns_uid=dnsmasq_uid(), mitm_uid=mitm_uid(),
                          search_uid=search_uid(), build_gid=nixdaemon.build_gid(),
                          channel_search_uid=channel_search_uid(),
-                         subids=subids, syncthing=syncthing.nft_inputs())
+                         subids=subids, syncthing=syncthing.nft_inputs(),
+                         testvm_uid=testvm.service_uid())
 
     # Syntax-check before touching the live ruleset or the boot file.
     with tempfile.NamedTemporaryFile("w", suffix=".nft") as check:
@@ -438,6 +439,12 @@ def apply_policy(policy: Policy) -> None:
         syncthing.apply(policy)
     except Exception:  # noqa: BLE001 - never leave the rest unapplied
         log.exception("could not bring the Syncthing services in line")
+    # And the test machines' forwarded ports; a session whose account may
+    # no longer have one ends here (testvm.py).
+    try:
+        testvm.apply(policy)
+    except Exception:  # noqa: BLE001 - never leave the rest unapplied
+        log.exception("could not bring the test machines' networks in line")
 
     write_mitm_rules(policy, allowed)
     # The proxy runs for a filtered account — and wherever Nix is installed,
@@ -506,10 +513,13 @@ def apply_policy(policy: Policy) -> None:
     else:
         subprocess.run(["systemctl", "stop", OPEN_DNS_SERVICE],
                        capture_output=True, text=True)
-    # The dnsfilter accounts' resolver, likewise only while one exists.
-    # Restarted on every change like the family one: the nft load above
-    # emptied the dns4/dns6 sets, and only a fresh cache refills them.
-    if any(u.mode == "dnsfilter" for u in policy.effective_users()):
+    # The dnsfilter accounts' resolver, likewise only while one exists —
+    # or an account that may run test machines, whose DNS it answers
+    # (testvm.py). Restarted on every change like the family one: the nft
+    # load above emptied the dns4/dns6 sets, and only a fresh cache
+    # refills them.
+    if (any(u.mode == "dnsfilter" for u in policy.effective_users())
+            or policy.test_vm_accounts()):
         res = _restart(DNSFILTER_DNS_SERVICE)
         if res.returncode != 0:
             log.error("failed to restart %s: %s", DNSFILTER_DNS_SERVICE, res.stderr)

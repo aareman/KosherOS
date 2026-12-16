@@ -22,12 +22,14 @@ from kosherd import gtktheme  # noqa: E402
 from kosherd.client import DaemonClient  # noqa: E402
 
 from . import labels, seen  # noqa: E402
-from .common import banner_slot, error_text, load_css, run_async, submit_on_enter  # noqa: E402
+from .common import banner_slot, error_text, load_css, run_async  # noqa: E402
 from .computer import AdvancedPage, AppsPage, ProtectionPage, UpdatesPage, health_rows  # noqa: E402
 from .detail import UserDetailPage  # noqa: E402
 from .dialogs import RequestsDialog, add_person_dialog  # noqa: E402
+from .guardian import ask_approval  # noqa: E402
 from .feed import ActivityPage  # noqa: E402
 from .sidebar import Sidebar  # noqa: E402
+from .whatsnew import WhatsNewPage  # noqa: E402
 from .usage import EVERYONE, UsagePage  # noqa: E402
 
 APP_ID = "org.kosherlinux.Admin"
@@ -53,9 +55,9 @@ class Window(Adw.ApplicationWindow):
         self.catalog_count: int | None = None
         self.update_state: str | None = None
         self.deployment: dict | None = None
-        self.guardian_ok = False
         self.destination = "activity"
         self._landed = False
+        self.first_page: str | None = None
         # The Usage page is built fresh on every visit; what it was showing
         # is kept here so coming back does not reset it.
         self.usage_range = "today"
@@ -154,7 +156,6 @@ class Window(Adw.ApplicationWindow):
             self.toasts.set_child(self.lock_view), self.toast(error_text(e))))
 
     def lock(self) -> None:
-        self.guardian_ok = False
         self.toasts.set_child(self.lock_view)
         run_async(self.client.lock, lambda _r: None, lambda e: self.toast(error_text(e)))
 
@@ -217,7 +218,8 @@ class Window(Adw.ApplicationWindow):
             page = self.open_computer_page = UsagePage(self)
             return page
         page = {"protection": ProtectionPage, "apps": AppsPage,
-                "updates": UpdatesPage, "advanced": AdvancedPage}[key](self)
+                "updates": UpdatesPage, "advanced": AdvancedPage,
+                "news": WhatsNewPage}[key](self)
         self.open_computer_page = page
         return page
 
@@ -254,6 +256,13 @@ class Window(Adw.ApplicationWindow):
         an admin came for; the activity feed when there is nobody yet."""
         users = self.policy.get("users") or []
         return f"user-{users[0]['uid']}" if users else "activity"
+
+    def show_first(self, key: str) -> None:
+        """Open on `key`: now when unlocked, else once Unlock has landed."""
+        if self._landed:
+            self.go_to(key)
+        else:
+            self.first_page = key
 
     def go_home(self) -> None:
         self.go_to(self.home_key())
@@ -350,7 +359,7 @@ class Window(Adw.ApplicationWindow):
                 # The first load: open on the first person rather than the
                 # placeholder the window started on.
                 self._landed = True
-                self.go_home()
+                self.go_to(self.first_page or self.home_key())
                 # New blocks arrive without the app doing anything; the
                 # count beside Activity follows them once a minute.
                 GLib.timeout_add_seconds(ACTIVITY_POLL_SECONDS, self._poll_activity)
@@ -388,46 +397,29 @@ class Window(Adw.ApplicationWindow):
             self.activity_page.begin_visit()
             self.activity_page.refresh()
 
-    def with_guardian(self, then, on_cancel=None) -> None:
-        """Ask for the guardian password once per session, then call `then(pw)`.
-        `on_cancel` runs if the prompt is closed or the password is wrong."""
-        if not self.policy["guardian"]["enabled"] or self.guardian_ok:
+    def with_guardian(self, then, on_cancel=None, *, fresh: bool = False) -> None:
+        """Have the guardian approve if this needs it, then call `then("")`.
+        Once approved, further changes go ahead for a while; kosherd keeps
+        that time, so it is asked rather than remembered here. `fresh` is for
+        changing the guardian, which is approved on its own every time.
+        `on_cancel` runs if the prompt is closed."""
+        if not self.policy["guardian"]["enabled"]:
             then("")
             return
 
-        def proceed(pw: str):
-            def on_verified(_r):
-                self.guardian_ok = True
+        def on_needed(needed):
+            waiting = needed["everyone"] if fresh else needed["approvers"]
+            if not waiting:
                 then("")
+                return
+            ask_approval(self, waiting, needed["minutes"], lambda: then(""), on_cancel)
 
-            def refused(e):
-                self.toast(error_text(e))
-                if on_cancel:
-                    on_cancel()
-
-            run_async(lambda: self.client.verify_guardian(pw), on_verified, refused)
-
-        dialog = Adw.AlertDialog(
-            heading="Guardian password",
-            body="Required once per session to reduce filtering restrictions.")
-        entry = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True)
-        dialog.set_extra_child(entry)
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("ok", "Continue")
-        dialog.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
-        submit_on_enter(dialog, "ok", entry)
-
-        def on_response(_d, response):
-            if response == "ok":
-                proceed(entry.get_text())
-            elif on_cancel:
+        def failed(e):
+            self.toast(error_text(e))
+            if on_cancel:
                 on_cancel()
 
-        dialog.connect("response", on_response)
-        dialog.present(self)
-        entry.grab_focus()
+        run_async(self.client.guardian_needed, on_needed, failed)
 
 
 ACTIVITY_POLL_SECONDS = 60
@@ -452,6 +444,16 @@ def _quiet(work, default):
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        # What the notice after an update opens. An action, so a second
+        # `kosher-admin --whats-new` hands it to the window already open.
+        action = Gio.SimpleAction(name="whats-new")
+        action.connect("activate", self._whats_new)
+        self.add_action(action)
+
+    def _whats_new(self, *_args) -> None:
+        win = self.get_active_window() or Window(application=self)
+        win.show_first("news")
+        win.present()
 
     def do_activate(self):
         win = self.get_active_window() or Window(application=self)
@@ -459,7 +461,15 @@ class App(Adw.Application):
 
 
 def main() -> int:
-    return App().run(None)
+    import sys
+
+    app = App()
+    if "--whats-new" in sys.argv[1:]:
+        app.register(None)
+        app.activate_action("whats-new", None)
+        if app.get_is_remote():
+            return 0
+    return app.run(None)
 
 
 if __name__ == "__main__":

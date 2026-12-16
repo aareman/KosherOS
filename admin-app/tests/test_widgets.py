@@ -12,6 +12,7 @@ bug on a developer's machine, not to make the suite unrunnable elsewhere.
 
 from __future__ import annotations
 
+import os
 import time
 
 import pytest
@@ -29,6 +30,7 @@ if not Gtk.init_check():  # pragma: no cover - no display
 Adw.init()
 
 from kosheradmin import app as admin  # noqa: E402
+from kosheradmin import guardian as guardian_mod  # noqa: E402
 from kosheradmin import (computer, detail, dialogs, family, feed,  # noqa: E402
                          labels, schedule, sidebar)
 
@@ -133,6 +135,9 @@ class FakeClient:
     def set_ssh_in(self, uid, enabled, guardian_password=""):
         self.calls.append(("set_ssh_in", uid, enabled))
 
+    def set_test_vms(self, uid, enabled, guardian_password=""):
+        self.calls.append(("set_test_vms", uid, enabled))
+
     def boot_menu_protected(self):
         return self._overrides.get("boot_menu", True)
 
@@ -224,7 +229,7 @@ class FakeWindow(Gtk.Window):
         if after_reload:
             after_reload()
 
-    def with_guardian(self, then, on_cancel=None):
+    def with_guardian(self, then, on_cancel=None, fresh=False):
         then("")
 
     def reload(self):
@@ -543,9 +548,10 @@ def test_the_sidebar_holds_the_people_themselves_between_the_two_fixed_groups():
                                   "asked": 0}])
     keys = [row.key for row in _rail_rows(rail)]
     assert keys == ["add", "user-1001", "user-1002", "guest",
-                    "activity", "usage", "protection", "apps", "updates", "advanced"]
+                    "activity", "usage", "protection", "apps", "updates", "advanced",
+                    "news"]
     sections = [row.section for row in _rail_rows(rail)]
-    assert sections == ["Family"] * 4 + ["Administration"] * 6
+    assert sections == ["Family"] * 4 + ["Administration"] * 7
     assert rail.rows["add"].title.get_label() == "Add a person…", "words, not a bare plus"
     # A row says one thing. A person's row is the name, plus a count when
     # somebody is waiting on an answer; the preset is on their page.
@@ -628,8 +634,8 @@ def test_protection_is_one_page_with_the_health_the_ads_and_the_guardian():
     assert "Block ads and trackers" in titles
     for _n, list_title, _d, _u in labels.EDITABLE_LISTS:  # the word lists, inline
         assert list_title in titles
-    guardian = _row_named(page, "Guardian password")
-    assert guardian.get_subtitle().startswith("Enabled.")
+    guardian = _row_named(page, "Guardian")
+    assert guardian.get_subtitle().startswith("Guardian password.")
 
 
 def test_switching_ad_blocking_off_goes_through_the_guardian():
@@ -838,7 +844,7 @@ def test_every_kind_of_event_renders():
                       "yosef: filter mode → DNS filter"]
     change = _feed_rows(page)[-1]
     assert change.get_subtitle().startswith("avi, ")
-    assert "guardian password given" in change.get_subtitle()
+    assert "approved by the guardian" in change.get_subtitle()
 
 
 def test_narrowing_to_one_person_asks_the_daemon_for_them():
@@ -2806,14 +2812,124 @@ def test_enter_in_the_guardian_password_dialog_sets_it():
     win = FakeWindow(Recording())
     win.policy = {"revision": 1, "users": [], "guardian": {"enabled": False},
                   "guest": {"enabled": False}}
-    dialog = dialogs.guardian_dialog(win)
+    dialog = guardian_mod.GuardianDialog(win)
+    dialog.kinds["password"].check.set_active(True)
+    dialog.new.set_text("a secret")
+    assert not dialog.save.get_sensitive(), "typed once is not enough"
+    dialog.again.set_text("a secret")
+    dialog.again.emit("entry-activated")
+    assert _until(lambda: set_to == [("", "a secret")])
+
+
+GUARD_ME = int(os.getuid())
+
+
+def _guardian_dialog(client=None, guards=None, enabled=None, admins=("me", "dina")):
+    win = FakeWindow(client or FakeClient())
+    uids = {"me": GUARD_ME, "dina": GUARD_ME + 1}
+    guards = [{"guarded": uids[a], "guardian": uids[b]} for a, b in guards or []]
+    win.policy = {"revision": 1, "guest": {"enabled": False},
+                  "users": [{"uid": uids[n], "username": n, "admin": True} for n in admins],
+                  "guardian": {"enabled": bool(guards) if enabled is None else enabled,
+                               **({"guards": guards} if guards else {})}}
+    return win, guardian_mod.GuardianDialog(win)
+
+
+@pytest.mark.parametrize("way, expected", [
+    ("two", (GUARD_ME, GUARD_ME + 1, True)),
+    ("mine", (GUARD_ME, GUARD_ME + 1, False)),
+    ("theirs", (GUARD_ME + 1, GUARD_ME, False))])
+def test_a_guardian_account_is_set_up_with_the_others_agreement(way, expected):
+    made = []
+
+    class Recording(FakeClient):
+        def set_guardian_accounts(self, guarded, guardian, two_way, passwords):
+            made.append(((guarded, guardian, two_way), passwords))
+
+    _win, dialog = _guardian_dialog(Recording())
+    dialog.kinds["account"].check.set_active(True)
+    dialog.ways[way].check.set_active(True)
+    assert not dialog.save.get_sensitive(), "the other administrator has to agree"
+    dialog.consent.set_text("dinas-login")
+    dialog.save.emit("clicked")
+    assert _until(lambda: made == [(expected, {GUARD_ME + 1: "dinas-login"})])
+
+
+def test_each_way_says_who_needs_whose_password():
+    _win, dialog = _guardian_dialog()
+    assert "dina needs yours" in dialog.ways["two"].get_subtitle()
+    assert "dina can make changes alone" in dialog.ways["mine"].get_subtitle()
+    assert "You can make changes alone" in dialog.ways["theirs"].get_subtitle()
+
+
+def test_the_guardian_dialog_opens_on_what_is_set_now():
+    _win, dialog = _guardian_dialog(guards=[("me", "dina")])
+    assert dialog.chosen() == "account" and dialog.way() == "mine"
+    # dina is asked to approve the change itself, not a second time here.
+    assert not dialog.consent.get_visible() and dialog.save.get_sensitive()
+    _win, dialog = _guardian_dialog(enabled=True)
+    assert dialog.chosen() == "password"
+    _win, dialog = _guardian_dialog()
+    assert dialog.chosen() == "none" and not dialog.save.get_sensitive()
+
+
+def test_with_one_administrator_the_dialog_says_how_to_get_a_second():
+    _win, dialog = _guardian_dialog(admins=("me",))
+    dialog.kinds["account"].check.set_active(True)
+    assert not dialog.save.get_sensitive()
+    assert any("no other administrator" in r.get_title() for r in _rows(dialog.account_group))
+
+
+def test_changing_the_guardian_always_takes_a_new_approval():
+    asked = []
+
+    win, dialog = _guardian_dialog(guards=[("me", "dina")])
+    win.with_guardian = lambda then, on_cancel=None, fresh=False: asked.append(fresh)
+    dialog.kinds["none"].check.set_active(True)
+    dialog.save.emit("clicked")
+    assert asked == [True]
+
+
+def test_a_wrong_password_is_asked_for_again_and_a_right_one_is_not():
+    tried, done = [], []
+
+    class Client(FakeClient):
+        def approve(self, uid, password):
+            tried.append((uid, password))
+            if password == "wrong":
+                raise RuntimeError("that is not dina's password")
+
+    win = FakeWindow(Client())
+    shown = []
+    real = guardian_mod.ask_approval
+    both = [{"uid": 1000, "username": "avi"}, {"uid": 1001, "username": "dina"}]
+    try:
+        guardian_mod.ask_approval = lambda *a, **k: shown.append((a, k))
+        dialog = real(win, both, 15, lambda: done.append(1))
+        assert dialog.get_heading() == "avi and dina must approve this"
+        first, second = _entries(dialog)
+        first.set_text("right")
+        second.set_text("wrong")
+        second.emit("activate")
+        assert _until(lambda: bool(shown))
+    finally:
+        guardian_mod.ask_approval = real
+    (args, kwargs), = shown
+    assert args[1] == both[1:], "only dina is asked again"
+    assert "not dina's password" in kwargs["error"] and not done
+
+
+def test_an_account_the_guardian_depends_on_cannot_be_removed_or_demoted():
+    win, _dialog = _guardian_dialog(guards=[("me", "dina")])
+    user = {**a_user(admin=True), "uid": GUARD_ME + 1, "username": "dina"}
+    page = detail.UserDetailPage(win, user)
+    page.stack.set_visible_child_name("account")
     drain()
-    entries = _entries(dialog)
-    assert entries, "the dialog has a field to type into"
-    entries[-1].set_text("a secret")
-    entries[-1].emit("activate")
-    drain()
-    assert set_to == [("", "a secret")]
+    admin_row = next(r for r in _rows(page) if isinstance(r, Adw.SwitchRow)
+                     and r.get_title() == "Administrator")
+    assert not admin_row.get_sensitive() and "me's guardian" in admin_row.get_subtitle()
+    dialogs.confirm_remove_user(win, user)
+    assert "me's guardian" in win.toasts[-1]
 
 
 def test_every_password_and_name_dialog_submits_on_enter():
@@ -2829,11 +2945,9 @@ def test_every_password_and_name_dialog_submits_on_enter():
             pass
         if "submit_on_enter(" in source:
             assert "set_default_response(" in source, module.__name__
-    guardian = inspect.getsource(dialogs_mod.guardian_dialog)
-    assert 'submit_on_enter(dialog, "ok", old, new)' in guardian
-    unlock = inspect.getsource(admin.Window.with_guardian)
-    assert 'submit_on_enter(dialog, "ok", entry)' in unlock
-    assert "entry.grab_focus()" in unlock
+    unlock = inspect.getsource(guardian_mod.ask_approval)
+    assert 'submit_on_enter(dialog, "ok", entries[-1])' in unlock
+    assert "entries[0].grab_focus()" in unlock
 
 
 def test_the_helper_answers_the_dialog_and_closes_it():
@@ -3282,6 +3396,25 @@ def test_switching_sign_in_over_ssh_on_calls_the_daemon():
     _row_named(page, "Sign in over SSH").set_active(True)
     drain()
     assert ("set_ssh_in", 1001, True) in win.client.calls
+
+
+def test_test_machines_are_offered_only_with_developer_tools_on():
+    _win, page = _detail_for(a_user(mode="filtered"))
+    with pytest.raises(AssertionError):
+        _row_named(page, "Test POM OS in virtual machines")
+    _win, page = _detail_for(a_user(mode="filtered", developer_tools=True))
+    row = _row_named(page, "Test POM OS in virtual machines")
+    assert not row.get_active()
+    # it says what still applies and what does not
+    assert "family DNS" in row.get_subtitle()
+    assert "doesn't read" in row.get_subtitle()
+
+
+def test_switching_test_machines_on_calls_the_daemon():
+    win, page = _detail_for(a_user(mode="filtered", developer_tools=True))
+    _row_named(page, "Test POM OS in virtual machines").set_active(True)
+    drain()
+    assert ("set_test_vms", 1001, True) in win.client.calls
 
 
 # -- the boot menu password row (#129) ------------------------------------------
@@ -4113,3 +4246,23 @@ def test_chart_axes_round_up_to_a_readable_top():
         [1, 1, 5, 10, 50, 5000, 20000]
     assert [charts.short_count(n) for n in (900, 2500, 12000, 1_200_000)] == \
         ["900", "2.5k", "12k", "1.2M"]
+
+
+def test_whats_new_marks_the_new_items_and_reading_clears_the_count(tmp_path, monkeypatch):
+    from kosherd import news
+    from kosheradmin import whatsnew
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    items = [news.parse("2026-12-16-b.md", "# B\n\nText.\n\nWhere: Updates"),
+             news.parse("2026-11-24-a.md", "# A\n\nText.")]
+    monkeypatch.setattr(news, "load", lambda *a: items)
+    news.remember(news.SEEN, items[1:])
+    win, rail = a_rail([a_user()])
+    win.sidebar = rail
+    rail.say_news()
+    badge = rail.rows["news"].badge
+    assert badge.get_visible() and badge.get_label() == "1"
+    page = whatsnew.WhatsNewPage(win)
+    assert [row.is_new for row in page.rows] == [True, False]
+    assert not badge.get_visible()
+    assert not any(row.is_new for row in whatsnew.WhatsNewPage(win).rows)

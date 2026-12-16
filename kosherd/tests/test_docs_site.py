@@ -95,7 +95,8 @@ def test_the_releases_page_lists_every_release_newest_first():
         {"tagName": "v0.1.0-pre.2", "name": "POM OS 0.1.0-pre.2", "isPrerelease": True,
          "publishedAt": "2026-09-15T02:00:00Z", "isLatest": False, "body": "- Two"},
         {"tagName": "v0.1.0-pre.1", "name": "POM OS 0.1.0-pre.1", "isPrerelease": False,
-         "publishedAt": "2026-09-14T02:00:00Z", "isLatest": True, "body": "- One"},
+         "publishedAt": "2026-09-14T02:00:00Z", "isLatest": True,
+         "body": "- One\n\n**Promoted to the stable channel on 2026-09-14.**"},
     ])
     assert page.index("pre.2") < page.index("pre.1")
     assert "## 0.1.0-pre.1\n\n`v0.1.0-pre.1` · 2026-09-14 · **stable**" in page
@@ -181,7 +182,7 @@ def test_a_build_that_changes_nothing_says_so_in_one_line():
 
 def test_older_releases_collapse_to_a_table():
     found = [_release(n, NOTES) for n in range(20, 0, -1)]
-    found[-1]["isLatest"] = True
+    found[-1]["body"] += "\n\n**Promoted to the stable channel on 2026-09-14.**"
     page = bd.releases_page(found)
     assert page.count("\n## ") == bd.DETAILED + 1  # the newest in full, then the table
     assert "## Earlier releases" in page
@@ -278,3 +279,15 @@ def test_the_cream_is_the_artworks_cream():
 def test_release_headings_remain_short_across_the_rename():
     for product in ("KosherOS", "POM OS"):
         assert bd.version_of({"name": f"{product} 0.29.3"}) == "0.29.3"
+
+
+def test_a_release_with_news_lists_the_news_and_leaves_the_rest_folded():
+    body = ("### Sign in to hotel Wi-Fi\n\nA small window opens.\n\n"
+            "Find it in POM OS Admin: Protection.\n\n### Charts\n\nSee each day.\n\n"
+            "<details>\n<summary>One smaller change</summary>\n\n- A fix nobody needs here\n\n</details>\n\n"
+            "[Every change since 0.29.3](https://example.test)\n")
+    parts = bd.digest(body)
+    assert parts["bullets"] == [
+        ("✨", "**Sign in to hotel Wi-Fi.** A small window opens. Find it in POM OS Admin: Protection."),
+        ("✨", "**Charts.** See each day.")]
+    assert parts["notes"] == []

@@ -12,7 +12,7 @@ behind it in the repository; where a limit is stated, it is a real one.
 | GNOME Web (Epiphany), Chromium and other browsers | supported | They read the system trust store, which holds the filter's certificate. |
 | Any Flatpak app that fetches from the web | supported | The app must be approved in the POM OS Store first. Inside a Flatpak, `/etc` belongs to the app's runtime, so POM OS keeps a copy of the system's certificate list in `/var/lib/kosher-ca` and shares it with every Flatpak app through a system-wide override, with `SSL_CERT_FILE` and the other certificate variables pointing at it. A person's own `flatpak override` for an app still takes precedence. |
 | Syncthing | with an administrator's permission | From the Store, once an administrator turns it on under Advanced. Files from paired devices are not filtered; see [content filtering](content-filtering.md#syncthing). |
-| Sites behind a captive portal (hotel, airport Wi‑Fi) | supported | "Allow Wi‑Fi sign‑in" on the person's page opens a ten‑minute window; filtering resumes on its own. |
+| Sites behind a captive portal (hotel, airport Wi‑Fi) | supported | The sign‑in page opens in a window of its own, for any account, and goes through that account's filter. It closes once the internet works. If a network's page does not open this way, an administrator can use "Allow Wi‑Fi sign‑in" on the person's page, which lets that account past the filter for ten minutes. |
 | Certificate pinning inside an app | not filtered, not broken | An app that pins its own certificate refuses the filter's; such traffic is blocked rather than passed through. |
 
 ## AI chat sites
@@ -54,6 +54,7 @@ implicit browsing permissions for an approved-sites account.
 | nix, nix-shell, nix build | `ssl-cert-file` in `/etc/nix/nix.conf`; `NIX_SSL_CERT_FILE` for what a Nix shell brings | cache.nixos.org, channels.nixos.org, GitHub (nixpkgs and flakes) |
 | devenv | ships as a launcher; the first run adds it to the account's own Nix profile from nixpkgs | devenv.cachix.org, and nix's |
 | devbox | ships in the image, pinned by hash; uses the nix above | search.devbox.sh, and nix's |
+| QEMU test machines of POM OS | `kosherctl test-vm run` with **Test POM OS in virtual machines** on; otherwise QEMU's user network, through the account's filter | the guest's own network: family DNS, addresses it resolved, not inspected ([details](content-filtering.md#developer-tools)) |
 | Java (Maven, Gradle) | not set automatically | Fedora extracts a Java keystore at `/etc/pki/ca-trust/extracted/java/cacerts`; `JAVA_TOOL_OPTIONS` was left out because it prints a line on every JVM start. |
 
 The environment points at the system bundle

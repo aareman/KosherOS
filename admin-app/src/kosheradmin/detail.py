@@ -31,6 +31,7 @@ from .dialogs import (ApproveChannelDialog, RulesDialog, SavePresetDialog,  # no
                       WhitelistDialog, allow_menu, confirm_remove_user, pictures_menu,
                       request_row)
 from .feed import fold  # noqa: E402
+from .guardian import held_by_guardian  # noqa: E402
 from .mediapreview import MediaPreview  # noqa: E402
 from .schedule import ScheduleGrid, legend  # noqa: E402
 
@@ -210,7 +211,9 @@ class UserDetailPage(Adw.NavigationPage):
             win.place_banner(self)
 
     def _gated(self, work, done_msg: str) -> None:
-        self.win.with_guardian(lambda pw: self.win.call(lambda: work(pw), done_msg=done_msg))
+        # Cancelled: the page is drawn again, so a switch shows what is so.
+        self.win.with_guardian(lambda pw: self.win.call(lambda: work(pw), done_msg=done_msg),
+                               on_cancel=lambda: self.win.refresh_open_detail())
 
     # -- overview ------------------------------------------------------------------
 
@@ -467,8 +470,8 @@ class UserDetailPage(Adw.NavigationPage):
                      "keep their limits, and the window closes on its own.",
             subtitle_lines=3, activatable=True)
         captive.add_suffix(Gtk.Image(icon_name="network-wireless-symbolic"))
-        captive.connect("activated", lambda _r: self.win.call(
-            lambda: self.win.client.set_captive_mode(user["uid"], 10),
+        captive.connect("activated", lambda _r: self._gated(
+            lambda _pw: self.win.client.set_captive_mode(user["uid"], 10),
             done_msg=f"{user['username']} can sign in to Wi-Fi for 10 minutes"))
         if user["mode"] == "unfiltered":
             captive.set_sensitive(False)
@@ -1540,7 +1543,32 @@ class UserDetailPage(Adw.NavigationPage):
         group.add(row)
         if user.get("developer_tools"):
             group.add(self._ssh_in_row(user))
+            group.add(self._test_vms_row(user))
         return group
+
+    def _test_vms_row(self, user: dict) -> Adw.SwitchRow:
+        """POM OS test machines with a network of their own (#307). Only
+        someone working on POM OS itself needs it; the sentence says what
+        the machine's traffic still goes through and what it skips."""
+        row = Adw.SwitchRow(
+            title="Test POM OS in virtual machines",
+            subtitle="For working on POM OS itself. Test machines this account "
+                     "starts get a network of their own: family DNS still blocks "
+                     "sites, but this computer's filter doesn't read their pages, "
+                     "and whoever runs the machine controls it.",
+            subtitle_lines=5,
+            active=bool(user.get("test_vms", False)))
+
+        def on_toggle(switch, _param):
+            wanted = switch.get_active()
+            if wanted == bool(user.get("test_vms", False)):
+                return
+            self._gated(lambda pw: self.win.client.set_test_vms(user["uid"], wanted, pw),
+                        f"{user['username']}: test POM OS in virtual machines "
+                        f"{'on' if wanted else 'off'}")
+
+        row.connect("notify::active", on_toggle)
+        return row
 
     def _ssh_in_row(self, user: dict) -> Adw.SwitchRow:
         """Signing in to this account from another machine over SSH. Keys
@@ -1645,9 +1673,9 @@ class UserDetailPage(Adw.NavigationPage):
                                  subtitle="From the POM OS Store, within the limits below",
                                  active=user.get("can_install_apps", True))
         installs.connect("notify::active", lambda s, _p: (
-            s.get_active() != user.get("can_install_apps", True) and self.win.call(
-                lambda: self.win.client.set_user_can_install(user["uid"], s.get_active()),
-                done_msg=f"App installs {'enabled' if s.get_active() else 'disabled'} for {user['username']}")))
+            s.get_active() != user.get("can_install_apps", True) and self._gated(
+                lambda _pw: self.win.client.set_user_can_install(user["uid"], s.get_active()),
+                f"App installs {'enabled' if s.get_active() else 'disabled'} for {user['username']}")))
         installs_group.add(installs)
 
         access_row = Adw.ComboRow(title="Available apps")
@@ -1889,6 +1917,10 @@ class UserDetailPage(Adw.NavigationPage):
                         + ("now an administrator" if wanted else "no longer an administrator"))
 
         is_admin.connect("notify::active", on_admin)
+        held = held_by_guardian(self.win.policy, user["uid"])
+        if held:
+            is_admin.set_sensitive(False)
+            is_admin.set_subtitle(held)
         group.add(is_admin)
 
         # No desktop row here: which desktop a person uses is theirs to
@@ -1906,9 +1938,9 @@ class UserDetailPage(Adw.NavigationPage):
             self.win, f"Reset {user['username']}'s password?",
             ("They will be asked to choose a new password at their next sign-in. Their "
                 "files and settings will be kept."), "Reset",
-            lambda: self.win.call(
-                lambda: self.win.client.reset_password(user["uid"]),
-                done_msg=f"{user['username']} chooses a new password at their "
+            lambda: self._gated(
+                lambda _pw: self.win.client.reset_password(user["uid"]),
+                f"{user['username']} chooses a new password at their "
                          "next sign-in"),
             destructive=False)
 

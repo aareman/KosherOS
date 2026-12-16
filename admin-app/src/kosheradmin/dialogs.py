@@ -14,6 +14,7 @@ from kosherd import profiles as profiles_mod  # noqa: E402
 from . import labels  # noqa: E402
 from .common import (avatar, clear, error_text, pointer_cursors,  # noqa: E402
                      run_async, small_button, submit_on_enter, tag)
+from .guardian import held_by_guardian  # noqa: E402
 
 
 class WhitelistDialog(Adw.Dialog):
@@ -829,46 +830,6 @@ class HealthDialog(Adw.Dialog):
         self.connect("map", lambda _d: pointer_cursors(self))
 
 
-def guardian_dialog(win) -> Adw.AlertDialog:
-    enabled = win.policy["guardian"]["enabled"]
-    dialog = Adw.AlertDialog(
-        heading="Guardian password",
-        body=("An additional password required to reduce filtering restrictions. It is "
-            "requested once per session."))
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-    old = Gtk.PasswordEntry(show_peek_icon=True)
-    new = Gtk.PasswordEntry(show_peek_icon=True)
-    if enabled:
-        box.append(Gtk.Label(label="Current password", xalign=0))
-        box.append(old)
-    box.append(Gtk.Label(label="New password", xalign=0))
-    box.append(new)
-    dialog.set_extra_child(box)
-    dialog.add_response("cancel", "Cancel")
-    if enabled:
-        dialog.add_response("disable", "Disable guardian password")
-        dialog.set_response_appearance("disable", Adw.ResponseAppearance.DESTRUCTIVE)
-    dialog.add_response("ok", "Set password")
-    dialog.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
-    dialog.set_default_response("ok")
-    dialog.set_close_response("cancel")
-    # Enter from either field sets the password; Tab walks between them.
-    submit_on_enter(dialog, "ok", old, new)
-
-    def on_response(_d, response):
-        if response == "ok":
-            win.call(lambda: win.client.set_guardian_password(old.get_text(), new.get_text()),
-                     done_msg="Guardian enabled")
-        elif response == "disable":
-            win.call(lambda: win.client.disable_guardian(old.get_text()),
-                     done_msg="Guardian disabled")
-
-    dialog.connect("response", on_response)
-    dialog.present(win)
-    (old if enabled else new).grab_focus()
-    return dialog
-
-
 def boot_menu_dialog(win) -> Adw.AlertDialog:
     """Set (or change) the boot menu password (#129). The wizard sets it to
     the administrator's password on a fresh install; this is for a machine
@@ -1009,13 +970,14 @@ def add_person_dialog(win, adopt_mode: bool) -> Adw.AlertDialog | None:
         m = keys[mode.get_selected()]
         if adopt_mode:
             username = candidates[name_row.get_selected()]
-            win.call(lambda: win.client.adopt_user(username, m),
-                     done_msg=f"Now managing {username}")
+            win.with_guardian(lambda _pw: win.call(
+                lambda: win.client.adopt_user(username, m),
+                done_msg=f"Now managing {username}"))
         else:
             username = name.get_text().strip()
-            win.call(
+            win.with_guardian(lambda _pw: win.call(
                 lambda: win.client.create_user(username, full.get_text().strip() or username, m),
-                done_msg=f"Created {username}")
+                done_msg=f"Created {username}"))
 
     dialog.connect("response", on_response)
     dialog.present(win)
@@ -1040,6 +1002,10 @@ def suggest_username(full_name: str) -> str:
 
 
 def confirm_remove_user(win, user: dict) -> None:
+    held = held_by_guardian(win.policy, user["uid"])
+    if held:
+        win.toast(held)
+        return
     dialog = Adw.AlertDialog(
         heading=f"Remove {user['username']}?",
         body=("This permanently deletes the account and all files in its home folder. This "
@@ -1050,8 +1016,9 @@ def confirm_remove_user(win, user: dict) -> None:
 
     def on_response(_d, response):
         if response == "remove":
-            win.call(lambda: win.client.remove_user(user["uid"]),
-                     done_msg=f"Removed {user['username']}")
+            win.with_guardian(lambda _pw: win.call(
+                lambda: win.client.remove_user(user["uid"]),
+                done_msg=f"Removed {user['username']}"))
 
     dialog.connect("response", on_response)
     dialog.present(win)
@@ -1127,5 +1094,5 @@ def pictures_menu(win, uid: int, username: str, url: str, on_done=None) -> Gtk.M
 
 
 __all__ = ["WhitelistDialog", "RulesDialog", "ListEditDialog", "SavePresetDialog",
-           "RequestsDialog", "RequestRow", "HealthDialog", "guardian_dialog", "add_person_dialog",
+           "RequestsDialog", "RequestRow", "HealthDialog", "add_person_dialog",
            "confirm_remove_user", "request_row", "allow_menu", "pictures_menu", "tag"]

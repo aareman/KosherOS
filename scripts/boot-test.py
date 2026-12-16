@@ -306,8 +306,8 @@ def run(disk: Path, log: Path = Path("build/boot-test-console.log"),
             created = console.expect(rf"Created {ADMIN_USER}", 120)
             results.check("the administrator account is created", created,
                           console.tail())
-            console.expect(r"guardian password", 30)
-            console.send("n")
+            console.expect(r"Guardian \[1\]:", 30)
+            console.send("1")
             results.check("setup completes",
                           console.expect(r"Setup complete", 120), console.tail())
             results.check("the login screen starts afterwards",

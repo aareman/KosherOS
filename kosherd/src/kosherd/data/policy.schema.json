@@ -42,7 +42,33 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "When true, filter-changing actions additionally require the guardian password (hash lives in /etc/kosher/guardian.shadow, never in this file)."
+          "description": "When true, changes to accounts and filtering need a guardian's approval. Without guards below that is the guardian password (hash lives in /etc/kosher/guardian.shadow, never in this file)."
+        },
+        "guards": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "description": "Which administrator approves whose changes, with their own login password. One entry is a one-way guardian; two entries are two administrators who guard each other.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "guarded",
+              "guardian"
+            ],
+            "properties": {
+              "guarded": {
+                "type": "integer",
+                "minimum": 1000,
+                "description": "uid of the administrator whose changes need approval."
+              },
+              "guardian": {
+                "type": "integer",
+                "minimum": 1000,
+                "description": "uid of the administrator who approves them."
+              }
+            }
+          }
         }
       }
     },
@@ -679,6 +705,10 @@
         "ssh_in": {
           "type": "boolean",
           "description": "May be signed in to from another machine over SSH, with a key in the account's own ~/.ssh/authorized_keys; passwords are refused. Only takes effect with developer_tools on. Default false."
+        },
+        "test_vms": {
+          "type": "boolean",
+          "description": "May run POM OS test machines whose traffic leaves as their own identity (family DNS, only to addresses it resolved, no home network, no inspection) rather than as this account, so the machine's own filter can be tested. Only takes effect with developer_tools on. Default false."
         },
         "approved_apps": {
           "type": "array",

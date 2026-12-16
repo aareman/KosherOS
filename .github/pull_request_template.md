@@ -9,15 +9,16 @@ I have read the POM OS Contributor Licence Agreement and I agree to it. — Your
 
 ## Release note
 <!--
-What a person running POM OS should know, for the weekly release
-notes. Start with **New**, **Fix** or **Changed**, then one sentence
-saying what they can now do or what no longer goes wrong, in their words,
-not the code's. A short paragraph after it says where to find it (which
-app, which menu, which key). Add a line starting **What's different:**
-only when something they are used to behaves differently.
+One short line for the weekly release: start with **New**, **Fix** or
+**Changed**, then say what they can now do or what no longer goes wrong,
+in their words, not the code's.
+
+Something people should hear about also gets a news file, which is what
+the release leads with and what Admin shows under What's new: see "News" in
+docs/contributing.md.
 
 Leave this section out for work nobody running POM OS would notice
-(docs, CI, tests): it is counted, not listed.
+(docs, CI, tests).
 
 **New** — 1Password's SSH agent and its op command work with the app.
 Install 1Password and 1Password CLI from the Store, then turn on the

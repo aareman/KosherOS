@@ -28,7 +28,7 @@ import os
 import threading
 from pathlib import Path
 
-from . import updates
+from . import news, updates
 
 log = logging.getLogger("kosher-update-notify")
 
@@ -45,6 +45,7 @@ RESTART_LABEL = "Restart now"
 # How often the helper asks kosherd again, in case it missed a signal
 # (kosherd restarted, say). The answer is kosherd's own note: cheap.
 REFRESH_SECONDS = 30 * 60
+NEWS_DELAY_SECONDS = 20
 
 
 def told_path() -> Path:
@@ -150,6 +151,53 @@ class AppUpdateNotice:
         keep = max(0, 1024 - len(offered))
         remembered = sorted(offered) + (sorted(seen - offered)[-keep:] if keep else [])
         remember(self._told, json.dumps(remembered))
+
+
+WHATS_NEW_ACTION = "whats-new"
+DEFAULT_ACTION = "default"  # a click on the notice itself
+
+
+class NewsNotice:
+    """One notice after an update that brought something worth reading, for
+    administrators. Nothing the first time: a new computer was not updated."""
+
+    def __init__(self, notify, open_news, items=news.load):
+        self._notify, self._open, self._items = notify, open_news, items
+        self._ids: set[int] = set()
+
+    def check(self) -> None:
+        items = self._items()
+        told = news.recall(news.TOLD)
+        fresh = [] if told is None else [item for item in items if item.id not in told]
+        if fresh:
+            rest = len(fresh) - 2
+            # Sentences: GNOME folds line breaks in a banner into spaces.
+            body = " ".join(f"{item.title}." for item in fresh[:2])
+            if rest > 0:
+                body += f" And {rest} more."
+            try:
+                self._ids.add(int(self._notify(
+                    "What's new in POM OS", body, [DEFAULT_ACTION, "Read more", WHATS_NEW_ACTION, "Read more"]) or 0))
+            except Exception as e:  # noqa: BLE001 - told again next sign-in
+                log.warning("could not show the news notice: %s", e)
+                return
+        if fresh or told is None:
+            news.remember(news.TOLD, items)
+
+    def action(self, notification_id: int, key: str) -> None:
+        if key in (DEFAULT_ACTION, WHATS_NEW_ACTION) and int(notification_id) in self._ids:
+            self._open()
+
+
+def is_administrator() -> bool:
+    """Whether this account is in kosher-admin."""
+    import grp
+    import pwd
+
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name in grp.getgrnam("kosher-admin").gr_mem
+    except KeyError:
+        return False
 
 
 SNI_XML = """
@@ -324,10 +372,16 @@ def main() -> int:  # pragma: no cover - needs a session bus and a system bus
     notice = UpdateNotice(send, indicator.set, reboot, told_path())
     app_notice = AppUpdateNotice(send, told_path().with_name("app-updates-notified"))
 
+    # A unit of its own: started from here it would close with this helper.
+    news_notice = NewsNotice(send, lambda: GLib.spawn_async(
+        ["/usr/bin/systemd-run", "--user", "--quiet", "--collect",
+         "/usr/bin/kosher-admin", "--whats-new"], flags=GLib.SpawnFlags.DEFAULT))
+
     session.signal_subscribe(
         "org.freedesktop.Notifications", "org.freedesktop.Notifications", "ActionInvoked",
         "/org/freedesktop/Notifications", None, Gio.DBusSignalFlags.NONE,
-        lambda _c, _s, _p, _i, _n, params: notice.action(*params.unpack()))
+        lambda _c, _s, _p, _i, _n, params: (notice.action(*params.unpack()),
+                                            news_notice.action(*params.unpack())))
     client.connect_update_ready(lambda v, d, a: notice.ready(v, d, a))
 
     def refresh() -> bool:
@@ -342,6 +396,9 @@ def main() -> int:  # pragma: no cover - needs a session bus and a system bus
         return True
 
     refresh()
+    if is_administrator():
+        # A little after sign-in, when the desktop can show it.
+        GLib.timeout_add_seconds(NEWS_DELAY_SECONDS, lambda: (news_notice.check(), False)[1])
     GLib.timeout_add_seconds(REFRESH_SECONDS, refresh)
     log.info("watching for updates waiting for a restart")
     GLib.MainLoop().run()

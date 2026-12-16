@@ -9,7 +9,7 @@
 # failing the whole image; the final stage warns and ships without it.
 # Lowercase "as": the podman on GitHub's Ubuntu runners (4.9) rejects "AS"
 # with "FROM requires either one argument, or three".
-FROM ghcr.io/aareman/kosher-base-fedora:44-20261207@sha256:cf8ee9c9b81ace2c8f9d8d61508bbced7deba4c98d683b5635633c2f8c796bf7 as gnome-ext-build
+FROM ghcr.io/aareman/kosher-base-fedora:44-20261215@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625 as gnome-ext-build
 ARG ARCMENU_REF=v69.2
 RUN dnf -y install glib2-devel gettext make git-core && dnf clean all
 RUN mkdir -p /out && ( git clone --depth 1 --branch "${ARCMENU_REF}" \
@@ -21,7 +21,7 @@ RUN mkdir -p /out && ( git clone --depth 1 --branch "${ARCMENU_REF}" \
 # Aura Glass's shell styling and patched Blur My Shell, built separately so
 # an optional ArcMenu failure cannot discard these assets. Fail closed on a
 # source/patch mismatch rather than shipping half of the desktop appearance.
-FROM ghcr.io/aareman/kosher-base-fedora:44-20261207@sha256:cf8ee9c9b81ace2c8f9d8d61508bbced7deba4c98d683b5635633c2f8c796bf7 as glass-build
+FROM ghcr.io/aareman/kosher-base-fedora:44-20261215@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625 as glass-build
 ARG AURA_GLASS_REF=ac8253097b88bac1c9dea58dff67fcee8217d847
 ARG BLUR_MY_SHELL_REF=425761d5504941899cfb8cda24202d829024c622
 RUN dnf -y install git-core make gnome-shell glib2-devel gettext unzip python3 && dnf clean all
@@ -42,7 +42,7 @@ RUN bash /build-glass/build-glass.sh /tmp/aura-glass /tmp/blur-my-shell /out
 # checkout whose HEAD is not the pinned hash. Only the installed files and a
 # list of the runtime packages they need (NEEDS) go to the final stage.
 # Fedora 44's wlroots 0.20 is the series Umbriel is written against.
-FROM ghcr.io/aareman/kosher-base-fedora:44-20261207@sha256:cf8ee9c9b81ace2c8f9d8d61508bbced7deba4c98d683b5635633c2f8c796bf7 as umbriel-build
+FROM ghcr.io/aareman/kosher-base-fedora:44-20261215@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625 as umbriel-build
 ARG UMBRIEL_REF=7097aeeb80e7b50d22c995b3905ce722e4fdbfaf
 ARG UMBRIEL_PORTAL_REF=1cc6eb18ba0d6c82dd66999646d7e554f76a85b6
 RUN dnf -y install --setopt=install_weak_deps=False git-core gcc-c++ meson ninja-build \
@@ -77,7 +77,7 @@ RUN bash /build-umbriel.sh /tmp/umbriel /tmp/xdg-desktop-portal-umbriel /out \
 # replaced by POM OS's own (files/usr/share/gnome-shell/extensions), which
 # only reports the window in front: upstream's also starts the mapper, and
 # kills it whenever GNOME turns extensions off, as it does at the lock screen.
-FROM ghcr.io/aareman/kosher-base-fedora:44-20261207@sha256:cf8ee9c9b81ace2c8f9d8d61508bbced7deba4c98d683b5635633c2f8c796bf7 as keyd-build
+FROM ghcr.io/aareman/kosher-base-fedora:44-20261215@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625 as keyd-build
 ARG KEYD_VERSION=2.6.0
 ARG KEYD_SHA256=697089681915b89d9e98caf93d870dbd4abce768af8a647d54650a6a90744e26
 RUN dnf -y install gcc make && dnf clean all
@@ -109,7 +109,7 @@ RUN curl -fsSL -o /tmp/keyd.tar.gz \
 # because TensorFlow has no wheel for Fedora 44's own Python. 16 MB,
 # ~150 ms on a laptop CPU, asked only for a figure that measures near the
 # line, so an ordinary picture never pays for it.
-FROM ghcr.io/aareman/kosher-base-fedora:44-20261207@sha256:cf8ee9c9b81ace2c8f9d8d61508bbced7deba4c98d683b5635633c2f8c796bf7 as segmenter-build
+FROM ghcr.io/aareman/kosher-base-fedora:44-20261215@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625 as segmenter-build
 ARG SEGMENTER_SHA256=c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0
 RUN dnf -y install python3.12 && dnf clean all \
     && python3.12 -m venv /tmp/venv \
@@ -122,7 +122,7 @@ RUN dnf -y install python3.12 && dnf clean all \
          --output /out/selfie_multiclass.onnx --opset 14 \
     && test -s /out/selfie_multiclass.onnx
 
-FROM ghcr.io/aareman/kosher-base-fedora-bootc:44-20261207@sha256:889c186a70ef44881d950936a5096c353a3700f909579d436a796deeadbc8ef2
+FROM ghcr.io/aareman/kosher-base-fedora-bootc:44-20261215@sha256:1119f20a6cc2d531fbf4398de70557da42f02b71692e4aad144ed75621f9a3e5
 
 # --- Packages ---------------------------------------------------------------
 # GNOME desktop + our runtime deps. toolbox is excluded: a mutable Fedora
@@ -143,6 +143,13 @@ RUN dnf -y install dnsmasq nftables python3-gobject python3-jsonschema python3-p
         # containers.conf.d/ put the filter's certificate inside every
         # container; kosherd gives each account its subordinate ids.
         podman podman-docker podman-compose passt \
+        # QEMU, for working on POM OS on POM OS: bcvk (scripts/
+        # rootless-disk.sh) makes a test disk with the QEMU in /usr, which an
+        # account cannot add to a bootc image. The emulator only, no libvirt
+        # and no Boxes: its network is the account's own (QEMU's user
+        # network or passt), filtered as the account, and a test machine of
+        # POM OS gets its own with "Test POM OS in virtual machines".
+        qemu-system-x86-core \
         malcontent malcontent-tools flatpak accountsservice cage \
         # gpgv checks a developer's own signed build before the Store
         # unpacks it (kosherd/upstreamapps.py); dnf itself no longer needs it.
@@ -198,12 +205,17 @@ RUN dnf -y install dnsmasq nftables python3-gobject python3-jsonschema python3-p
 # and a developer opening Console saw it before the first prompt.
 # gnome-tour is what the Shell's "Welcome to GNOME" dialog offers; the
 # dialog is off (see dconf) and POM OS has its own welcome.
-RUN for p in sudo toolbox gnome-boxes gnome-software PackageKit \
+# QEMU came in with the Workstation group as a dependency of Boxes, so
+# removing Boxes took it too (the install above found it there and left it
+# marked a dependency). Marked wanted first, and checked after.
+RUN dnf -y mark user qemu-system-x86-core && \
+    for p in sudo toolbox gnome-boxes gnome-software PackageKit \
         PackageKit-command-not-found gnome-initial-setup gnome-classic-session \
         gnome-tour console-login-helper-messages-profile; do \
         rpm -q "$p" >/dev/null 2>&1 && dnf -y --setopt=protected_packages= remove "$p"; \
     done; \
     ! rpm -q sudo && rpm -q bootc && test -x /usr/bin/docker && test -x /usr/bin/podman-compose \
+    && test -x /usr/bin/qemu-system-x86_64 \
     && ! test -e /usr/share/console-login-helper-messages/profile.sh
 
 # Build/branding tooling in one early layer, so the later steps that use it
@@ -792,6 +804,8 @@ RUN python3 -m pip install --prefix=/usr --no-deps \
     # ...and shows a mark in the panel while a downloaded update waits for
     # a restart, with one notice when an automatic download finishes.
     && systemctl --global enable kosher-update-notify.service \
+    # ...and opens the sign-in page of a hotel's or an airport's Wi-Fi.
+    && systemctl --global enable kosher-wifi-sign-in.service \
     # ...and sends the person's own keyd files to kosherd (keyboard.py),
     # and runs the per-app key mapper for people with an app.conf.
     && systemctl --global enable kosher-keyboard.service kosher-keyd-apps.service \
@@ -845,6 +859,8 @@ RUN for f in gdm-password gdm-autologin login sshd; do \
     && test -x /usr/bin/kosher-time-refused \
     && test -x /usr/bin/kosher-time-notify \
     && test -x /usr/bin/kosher-update-notify \
+    && test -x /usr/bin/kosher-wifi-sign-in \
+    && python3 -c 'import gi; gi.require_version("WebKit", "6.0"); from gi.repository import WebKit' \
     && test -x /usr/bin/kosher-nix-desktop \
     && test -x /usr/bin/kosher-syncthing-net \
     && test -f /usr/lib/systemd/system/syncthing@.service \

@@ -1,0 +1,17 @@
+[Unit]
+Description=POM OS: open the sign-in page of a hotel's or an airport's Wi-Fi
+# Runs for the whole graphical session, as the person signed in. kosherd
+# finds the page and says so on the system bus; this shows it in a window of
+# its own, through the person's own filter (see kosherd/wifiwindow.py).
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionUser=!@system
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/kosher-wifi-sign-in
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

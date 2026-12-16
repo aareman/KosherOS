@@ -62,7 +62,7 @@ A session the filter ended, or a sign-in it refused, is written to the
 activity log like a blocked page, so "why was Yosef signed out at 9
 o'clock?" has an answer in the same place as everything else.
 
-Changing a time limit takes the guardian password, when one is set, like
+Changing a time limit takes the guardian's approval, when there is one, like
 every other change that can loosen the protection.
 
 ## How it is enforced

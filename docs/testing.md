@@ -78,7 +78,7 @@ which is why the decisions it used to contain now live in pure modules.
 What the suite guards, by area:
 
 - **The security model.** Who needs a polkit prompt, when a session skips
-  it, which methods take the guardian password, and that first-boot setup
+  it, which methods take the guardian's approval, and that first-boot setup
   closes permanently. Asserted method by method.
 - **The policy document.** Schema validity, round-tripping, groups, the
   guest account, and that every example policy in the repository still
@@ -206,6 +206,7 @@ cloud VM, `just dev-install` installs the stack into it, and
 |---|---|
 | `10-core` | services running, the firewall ordered before the network, the D-Bus API, DNS redirection and family filtering, DoT and DoH refused |
 | `20-enforcement` | the per-account matrix, fail-closed for unmanaged accounts, container containment, captive-portal windows |
+| `25-wifi` | a pretend hotel Wi-Fi: the sign-in page opens for each kind of account, nothing else on that network does, and it all closes after signing in |
 | `30-apps` | an approved-only account refused an unapproved app, a store account refused one above the ceiling, direct installs blocked, per-account permissions |
 | `40-guest` | enable, enforce, wipe on sign-out, disable |
 | `50-inspect` | TLS interception: the proxy, the CA, rules reaching it, a blocked and an allowed address, uninspected accounts untouched |
@@ -256,6 +257,33 @@ what it chose and why.
 `--all` runs every check whatever the change touches. `--full` installs
 the change's own image on a fresh disk and runs every check, which is the
 most a run can do.
+
+### On a POM OS computer
+
+`just pr-test`, `just dev-vm` and `just boot-image` work on POM OS too.
+With **Test POM OS in virtual machines** on for the account (see
+[developer tools](content-filtering.md#developer-tools)), each machine gets a
+network of its own from kosherd instead of QEMU's user network, so the
+guest's traffic is filtered by the guest and by family DNS, not by this
+computer's proxy. `scripts/qemu-net.sh` and the harness ask kosherd
+whether the account has it and fall back to QEMU's user network when it
+does not. The report says which one a run used. `KOSHER_TEST_VM_NETWORK=off`
+forces the user network.
+
+By hand, `kosherctl test-vm run` starts the network and then runs QEMU with
+its socket:
+
+```
+kosherctl test-vm run --ssh-port 2222 --host-port 5078 -- \
+    qemu-system-x86_64 ... \
+    -netdev stream,id=n0,server=off,addr.type=fd,addr.str={netfd} \
+    -device virtio-net-pci,netdev=n0
+```
+
+The machine's SSH is on `127.0.0.1:2222` for this account only, the guest
+reaches `127.0.0.1:5078` on this computer as `10.0.2.2:5078`, and the
+network ends when QEMU does. `kosherctl test-vm status` lists the running
+ones.
 
 ### The machine
 

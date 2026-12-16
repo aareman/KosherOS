@@ -468,6 +468,8 @@ def change_sentence(event: dict, users_by_uid: dict | None = None) -> tuple[str,
         what = f"{who}: developer tools {'on' if arg(1) else 'off'}"
     elif method == "SetSshIn":
         what = f"{who}: sign in over SSH {'on' if arg(1) else 'off'}"
+    elif method == "SetTestVms":
+        what = f"{who}: test POM OS in virtual machines {'on' if arg(1) else 'off'}"
     elif method == "SetBuildSources":
         what = "Sites Nix builds may download from changed"
     elif method == "SetBootMenuPassword":
@@ -531,7 +533,9 @@ def change_sentence(event: dict, users_by_uid: dict | None = None) -> tuple[str,
     elif method == "SetGuardianPassword":
         what = "Guardian password set"
     elif method == "DisableGuardian":
-        what = "Guardian password turned off"
+        what = "The guardian was turned off"
+    elif method == "SetGuardianAccounts":
+        what = "The guardian account was changed"
     elif method == "Enrol":
         what = "Computer enrolled with a portal"
     elif method == "Unenrol":
@@ -550,7 +554,7 @@ def change_sentence(event: dict, users_by_uid: dict | None = None) -> tuple[str,
         what = method or "A setting changed"
     detail = f"{actor}, {when_text(event.get('t', 0))}"
     if event.get("guardian"):
-        detail += " · guardian password given"
+        detail += " · approved by the guardian"
     return what, detail
 
 

@@ -72,6 +72,12 @@ class DaemonClient:
     def finish_setup(self, guardian_password: str, grub_password: str) -> None:
         self._call("Setup", "FinishSetup", "(ss)", guardian_password, grub_password)
 
+    def finish_setup_with_guardian_account(self, username: str, full_name: str, password: str,
+                                           two_way: bool, grub_password: str) -> None:
+        """Finish setup with a second administrator as the guardian."""
+        self._call("Setup", "FinishSetupWithGuardianAccount", "(sssbs)",
+                   username, full_name, password, two_way, grub_password)
+
     def disk_security(self) -> dict:
         return json.loads(self._call("Setup", "DiskSecurity")[0])
 
@@ -102,6 +108,23 @@ class DaemonClient:
 
     def verify_guardian(self, password: str) -> None:
         self._call("Session", "VerifyGuardian", "(s)", password)
+
+    def verify_guardian_account(self, approver: int, password: str) -> None:
+        self._call("Session", "VerifyGuardianAccount", "(is)", approver, password)
+
+    def guardian_needed(self) -> dict:
+        """{"mode", "minutes", "approvers": [{"uid", "username"}],
+        "everyone": [...]}: whose approval this account's next protected
+        change still needs, and everyone who approves its changes. uid -1 is
+        the shared guardian password."""
+        return json.loads(self._call("Session", "GuardianNeeded")[0])
+
+    def approve(self, approver: int, password: str) -> None:
+        """One approver from guardian_needed() enters their password."""
+        if approver < 0:
+            self.verify_guardian(password)
+        else:
+            self.verify_guardian_account(approver, password)
 
     # Profiles
     def get_policy(self) -> dict:
@@ -242,6 +265,30 @@ class DaemonClient:
         """May the account be signed in to over SSH with a key? Needs
         developer tools on."""
         self._call("Profiles", "SetSshIn", "(ibs)", uid, bool(enabled), guardian_password)
+
+    def set_test_vms(self, uid: int, enabled: bool, guardian_password: str = "") -> None:
+        """May the account run POM OS test machines with a network of
+        their own (#307)? Needs developer tools on."""
+        self._call("Profiles", "SetTestVms", "(ibs)", uid, bool(enabled), guardian_password)
+
+    def start_test_vm(self, ssh_port: int, host_ports: list[int] = (),
+                      uid: int = -1) -> tuple[int, dict]:
+        """A test machine's network: (fd, session). The fd is a connected
+        socket for QEMU's `-netdev stream,addr.type=fd`; the caller owns
+        it. `uid` other than -1 is for root only."""
+        params = GLib.Variant("(iqaq)", (int(uid), int(ssh_port), [int(p) for p in host_ports]))
+        result, fds = self._conn.call_with_unix_fd_list_sync(
+            BUS_NAME, OBJECT_PATH, "org.kosherlinux.Daemon1.System", "StartTestVm",
+            params, GLib.VariantType("(hs)"), Gio.DBusCallFlags.NONE, GLib.MAXINT, None, None)
+        index, session = result.unpack()
+        return fds.get(index), json.loads(session)
+
+    def stop_test_vm(self, session_id: str) -> None:
+        self._call("System", "StopTestVm", "(s)", session_id)
+
+    def test_vm_status(self) -> dict:
+        """{"allowed", "available", "sessions"} for the calling account."""
+        return json.loads(self._call("System", "TestVmStatus")[0])
 
     def set_build_sources(self, hosts: list[str], guardian_password: str = "") -> None:
         """The hosts added to where a Nix build may download from; the
@@ -591,6 +638,22 @@ class DaemonClient:
         )
 
     # Network
+    def wifi_sign_in(self) -> str:
+        """The address of the Wi-Fi's sign-in page, or "". Has kosherd look
+        again, so a page found a moment later arrives as the signal."""
+        return self._call("Network", "WifiSignIn")[0]
+
+    def connect_wifi_sign_in(self, on_change) -> int:
+        """Subscribe to WifiSignInChanged(url); "" means it is over."""
+
+        def handler(_conn, _sender, _path, _iface, _signal, params):
+            on_change(*params.unpack())
+
+        return self._conn.signal_subscribe(
+            BUS_NAME, "org.kosherlinux.Daemon1.Network", "WifiSignInChanged", OBJECT_PATH,
+            None, Gio.DBusSignalFlags.NONE, handler,
+        )
+
     def set_captive_mode(self, uid: int, minutes: int) -> None:
         self._call("Network", "SetCaptiveMode", "(ii)", uid, minutes)
 
@@ -616,7 +679,15 @@ class DaemonClient:
     def set_guardian_password(self, old: str, new: str) -> None:
         self._call("Guardian", "SetGuardianPassword", "(ss)", old, new)
 
-    def disable_guardian(self, guardian_password: str) -> None:
+    def set_guardian_accounts(self, guarded: int, guardian: int, two_way: bool,
+                              passwords: dict[int, str]) -> None:
+        """Make `guardian` approve `guarded`'s changes, and the other way
+        round when two_way. `passwords`: the login password of each of the
+        two who is not the caller."""
+        self._call("Guardian", "SetGuardianAccounts", "(iibs)", guarded, guardian, two_way,
+                   json.dumps({str(k): v for k, v in passwords.items()}))
+
+    def disable_guardian(self, guardian_password: str = "") -> None:
         self._call("Guardian", "DisableGuardian", "(s)", guardian_password)
 
     # Portal

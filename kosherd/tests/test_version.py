@@ -239,4 +239,4 @@ def test_nothing_tells_a_person_their_build_is_a_pre_release():
         assert "pre-release" not in text.lower(), rel
         assert "-pre." not in text, rel
     page = (ROOT / "scripts/build-docs.py").read_text()
-    assert "becomes a release on the **edge** channel" in page
+    assert "built for the **edge** " in page

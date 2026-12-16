@@ -212,6 +212,13 @@ def host_in(host: str | None, names) -> bool:
 # proxy judges it as this one identity.
 BUILDER_UID = -2
 CHANNEL_SEARCH_UID = -3
+# A hotel's sign-in page opened by an account that may only open approved
+# sites (#352). The network picks the name of that page, so it is read in
+# full and held to the fail-closed floor, not passed through by name.
+PORTAL_UID = -4
+# The names a Wi-Fi network's sign-in page uses, while one is open
+# (kosherd/wifiportal.py).
+PORTAL_PATH = Path("/var/lib/kosher-mitm/wifi-sign-in.json")
 
 
 def _fail_closed_entry() -> dict:
@@ -282,6 +289,25 @@ class PolicyCache:
         self._system_allowed: dict[int, tuple] = {}
         self._build_developers: list[dict] | None = None
         self._fallback = _fail_closed_entry()
+        self._portal_path = path.with_name(PORTAL_PATH.name)
+        self._portal_stamp: int | None = None
+        self._portal_hosts: frozenset = frozenset()
+        self._portal_until = 0.0
+
+    def portal_hosts(self) -> frozenset:
+        """The names and addresses of the sign-in page of the Wi-Fi this
+        computer is on; none once the internet answers, or once kosherd
+        has stopped renewing them."""
+        try:
+            stamp = self._portal_path.stat().st_mtime_ns
+            if stamp != self._portal_stamp:
+                doc = json.loads(self._portal_path.read_text())
+                self._portal_hosts = frozenset(str(h).lower() for h in doc.get("hosts", ()))
+                self._portal_until = float(doc.get("until", 0))
+                self._portal_stamp = stamp
+        except (OSError, ValueError, TypeError, AttributeError):
+            self._portal_stamp, self._portal_hosts = None, frozenset()
+        return self._portal_hosts if time.time() < self._portal_until else frozenset()
 
     def uid_for_listener_port(self, port: int | None) -> int | None:
         """Whose traffic arrives on this port. kosherd gives every filtered
@@ -392,10 +418,12 @@ class PolicyCache:
         system_allowed: dict[int, tuple] = {}
         by_port: dict[int, int] = {}
         build_developers: list[dict] | None = None
+        doc = {**doc, "wifi-sign-in": _fail_closed_entry()}
         for uid_text, raw in doc.items():
             try:
                 uid = (BUILDER_UID if uid_text == "builder" else
-                       CHANNEL_SEARCH_UID if uid_text == "channel-search" else int(uid_text))
+                       CHANNEL_SEARCH_UID if uid_text == "channel-search" else
+                       PORTAL_UID if uid_text == "wifi-sign-in" else int(uid_text))
                 # Older files were {uid: [rules]}; current ones carry
                 # categories too.
                 entry = raw if isinstance(raw, dict) else {"rules": raw}
@@ -438,7 +466,7 @@ class PolicyCache:
         self._known = set(rules)
         self._by_port = by_port
         self._mtime = mtime
-        log.info("loaded rules for %d users", len(rules))
+        log.info("loaded rules for %d users", len(rules) - 1)
 
 
 # Safe search, enforced on the request itself. DNS already points these
@@ -1326,6 +1354,9 @@ class KosherFilter:
         named = getattr(self.policy, "lan_hosts_for", lambda _uid: ())(uid)
         if webguard.lan_permitted(host, named):
             return True
+        # A hotel's sign-in page usually lives at a private address.
+        if self._portal_host(host):
+            return True
         # The tailnet's own names, which every account may reach while
         # Tailscale is set up (#211). They resolve to the tailnet's 100.x
         # addresses, which count as private, so without this the private-
@@ -1336,11 +1367,20 @@ class KosherFilter:
         tailnet = tuple(n for n in allowed if n.startswith("*.") and n.endswith(".ts.net"))
         return bool(tailnet) and host_in(webguard.hostname(host), tailnet)
 
+    def _portal_host(self, host: str | None) -> bool:
+        """Whether `host` belongs to the sign-in page of the Wi-Fi this
+        computer is on, while that network waits for a sign-in (#352)."""
+        hosts = getattr(self.policy, "portal_hosts", frozenset)()
+        return bool(hosts) and (host or "").strip("[]").lower().rstrip(".") in hosts
+
     def tls_clienthello(self, data) -> None:
         uid = self._client_uid(data.context.client)
         mode = self._mode(uid)
         if mode == "filtered":
             return
+        if mode == "whitelist" and self._portal_host(
+                data.client_hello.sni or data.context.server.address[0]):
+            return      # read in full, as PORTAL_UID (see _request)
         hello = data.client_hello
         host = hello.sni or ""
         # An explicit private-address device permission is the only no-SNI
@@ -1663,6 +1703,8 @@ class KosherFilter:
         # Everything reaching this proxy belongs to a filtered user: only
         # their traffic is redirected here.
         uid = self._uid_of(flow)
+        if self._mode(uid) == "whitelist" and self._portal_host(flow.request.pretty_host):
+            uid = PORTAL_UID
         flow.metadata["kosher_uid"] = uid
         # A new request must not inherit a settled badge while it waits for
         # upstream headers. Keep the previous result only for a possible 304.
@@ -1785,7 +1827,8 @@ class KosherFilter:
             # No name, no category, no judgement: an address is blocked
             # unless an allow rule names it (the escape hatch for a printer
             # or a NAS the family reaches by address).
-            if is_bare_address(flow.request.pretty_host):
+            if is_bare_address(flow.request.pretty_host) and \
+                    not self._portal_host(flow.request.pretty_host):
                 log.info("blocked uid=%s %s (an address, not a site)", uid, url)
                 self._block(flow, url, " because it names an address rather "
                             "than a site", why="address")

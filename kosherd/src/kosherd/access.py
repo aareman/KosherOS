@@ -35,6 +35,10 @@ ACTION_INSTALL_APPS = "org.kosherlinux.install-apps"
 ACTION_MANAGE_NETWORK = "org.kosherlinux.manage-network"
 ACTION_APPLY_UPDATES = "org.kosherlinux.apply-updates"
 ACTION_MANAGE_GUARDIAN = "org.kosherlinux.manage-guardian"
+# Granted to every active local user: a test machine's network (#307).
+# kosherd itself refuses anyone whose administrator has not turned "Test
+# POM OS in virtual machines" on for them (UserPolicy.test_vms).
+ACTION_USE_TEST_VMS = "org.kosherlinux.use-test-vms"
 
 # method -> polkit action.
 ACTIONS = {
@@ -46,6 +50,7 @@ ACTIONS = {
     "ExistingAccounts": ACTION_READ_CONFIG,
     "CreateFirstAdmin": ACTION_MANAGE_USERS,
     "FinishSetup": ACTION_MANAGE_USERS,
+    "FinishSetupWithGuardianAccount": ACTION_MANAGE_USERS,
     "DiskSecurity": ACTION_READ_CONFIG,
     "DiskUnlockStatus": ACTION_READ_CONFIG,
     "EnrollDiskTpm": ACTION_MANAGE_USERS,
@@ -64,6 +69,9 @@ ACTIONS = {
     "Lock": ACTION_READ_CONFIG,
     "Status": ACTION_READ_CONFIG,
     "VerifyGuardian": ACTION_READ_CONFIG,
+    "VerifyGuardianAccount": ACTION_READ_CONFIG,
+    # Whose approval the caller's next protected change needs, if any.
+    "GuardianNeeded": ACTION_READ_CONFIG,
     "GetPolicy": ACTION_READ_CONFIG,
     "SetFilterMode": ACTION_MANAGE_FILTER,
     "SetWhitelist": ACTION_MANAGE_FILTER,
@@ -141,6 +149,15 @@ ACTIONS = {
     # Signing in to the account over SSH from another machine: what comes
     # in over the connection is not read by the filter.
     "SetSshIn": ACTION_MANAGE_FILTER,
+    # Test machines with a network of their own (#307): what the guest
+    # sends is not read by this computer's proxy, and its developer is
+    # root in the guest. Widens what the account reaches.
+    "SetTestVms": ACTION_MANAGE_FILTER,
+    # Starting, stopping and listing one's own test machines' networks.
+    # The switch above is the permission; these only use it.
+    "StartTestVm": ACTION_USE_TEST_VMS,
+    "StopTestVm": ACTION_USE_TEST_VMS,
+    "TestVmStatus": ACTION_USE_TEST_VMS,
     # Where a Nix build may download from, beyond the built-in hosts.
     "SetBuildSources": ACTION_MANAGE_FILTER,
     # The boot menu: the way round every other protection, so setting its
@@ -178,10 +195,10 @@ ACTIONS = {
     "CreateUser": ACTION_MANAGE_USERS,
     "AdoptUser": ACTION_MANAGE_USERS,
     "RemoveUser": ACTION_MANAGE_USERS,
-    # Account management, like creating one: it hands nobody a password and
-    # cannot touch an administrator's (see impl_ResetPassword), so it is not
-    # guardian-gated — a parent should not need the other parent present to
-    # let a child back into their own account.
+    # Cannot touch an administrator's password (see impl_ResetPassword), but
+    # whoever is at the keyboard next chooses the new one: an administrator
+    # could take over an account with wider settings than their own. So it
+    # takes the guardian, like creating an account does (#80).
     "ResetPassword": ACTION_MANAGE_USERS,
     # The app store is for everyone: browsing and installing from the
     # pre-approved catalog need no admin password (kosherd still checks the
@@ -282,6 +299,10 @@ ACTIONS = {
     # person's panel. Says nothing about anybody's filter, and is answered
     # from kosherd's own note, so any account may ask without a password.
     "PendingUpdate": ACTION_READ_OWN,
+    # The sign-in page of the Wi-Fi this computer is on, if it has one
+    # (wifiportal.py). Any account: the page goes through that account's filter,
+    # and a hotel's Wi-Fi is everybody's way onto the internet.
+    "WifiSignIn": ACTION_READ_OWN,
     "SetCaptiveMode": ACTION_MANAGE_NETWORK,
     # Tailscale (#30). Reading whether this computer is on a tailnet is a
     # read. Signing it in puts it on a network with other people's
@@ -297,11 +318,33 @@ ACTIONS = {
     "SetTailscaleEnabled": ACTION_MANAGE_NETWORK,
     "IsEnabled": ACTION_READ_CONFIG,
     "SetGuardianPassword": ACTION_MANAGE_GUARDIAN,
+    "SetGuardianAccounts": ACTION_MANAGE_GUARDIAN,
     "DisableGuardian": ACTION_MANAGE_GUARDIAN,
 }
 
-# Methods that can weaken the filter: guardian password required when enabled.
-GUARDIAN_GATED = frozenset({"EnrollDiskTpm",
+# Protected calls that take no password of their own: the guardian approves
+# with VerifyGuardian or VerifyGuardianAccount first. The rest carry the
+# guardian password as their last argument, which may be empty when the
+# approval was already given.
+GUARDIAN_FIRST = frozenset({
+    "EnrollDiskTpm",
+    # Accounts: a new, adopted or taken-over account can have wider settings
+    # than the administrator's own (#80).
+    "CreateUser", "AdoptUser", "RemoveUser", "ResetPassword",
+    # What an account may install, and which apps anyone may have.
+    "SetUserCanInstall", "SetUserApps", "ApproveApp",
+    # Ten minutes of web pages that are not filtered.
+    "SetCaptiveMode",
+    "SetGuardianAccounts",
+})
+
+# Changing the guardian itself is approved on its own, never by an approval
+# given earlier for something else (session.FRESH_SECONDS).
+FRESH_APPROVAL = frozenset({"SetGuardianAccounts", "DisableGuardian"})
+
+# Methods that can weaken the filter or get around it: these need the
+# guardian's approval when there is one.
+GUARDIAN_GATED = GUARDIAN_FIRST | frozenset({
     "SetFilterMode", "SetWhitelist", "SetWhitelistBundles", "SetUrlRules", "SetBlockedCategories", "ApplyProfile", "SaveProfile", "DeleteProfile", "ApproveRequest", "AllowUrl", "BypassUrl", "GrantUrl", "EditList",
     "SetUserAdmin",
     "SetMediaLevel",
@@ -309,7 +352,7 @@ GUARDIAN_GATED = frozenset({"EnrollDiskTpm",
     "SetGuestConfig", "DisableGuardian", "Enrol", "Unenrol",
     "SetAdBlock", "SetAdBlockAllowed", "SetTimeLimits", "SetChannel", "TryImage", "Rollback",
     "SetNetworkAccess", "SetSsh", "SetLanHosts",
-    "SetDeveloperTools", "SetSshIn", "SetBuildSources",
+    "SetDeveloperTools", "SetSshIn", "SetTestVms", "SetBuildSources",
     "SetBootMenuPassword",
     "SetUserAppAccess", "SetUserBlockedAppKinds", "SetUserBlockedApps",
     "SetUserAppApproval", "SetSyncthingLan", "SetSyncthingEnabled",
@@ -319,6 +362,7 @@ GUARDIAN_GATED = frozenset({"EnrollDiskTpm",
 # First-boot only; closed forever once setup is stamped complete.
 SETUP_METHODS = frozenset({"IsComplete", "AdminExists", "ExistingAccounts",
                            "CreateFirstAdmin", "FinishSetup",
+                           "FinishSetupWithGuardianAccount",
                            "DiskSecurity", "PrepareDiskRecovery", "ConfirmDiskRecovery", "SetupDiskTpm",
                            "NetworkStatus", "ListWifi", "ConnectWifi"})
 # Readable forever: the wizard and the apps ask these on every start.
@@ -326,6 +370,9 @@ SETUP_READS = frozenset({"IsComplete", "AdminExists"})
 
 # Methods that need to know which uid called them (session management).
 UID_AWARE = frozenset({"Unlock", "Lock", "Status", "VerifyGuardian", "InstallApp",
+                       # Who has to approve depends on who is asking.
+                       "VerifyGuardianAccount", "GuardianNeeded",
+                       "SetGuardianPassword", "SetGuardianAccounts",
                        "ListStoreApps", "ListMyInstalledDetails", "GetMyLayout", "SetMyLayout", "GetMySettings",
                        "GetMyCompositor", "SetMyCompositor",
                        "SetMyKeyboard", "SetMyAppKeys",
@@ -334,7 +381,9 @@ UID_AWARE = frozenset({"Unlock", "Lock", "Status", "VerifyGuardian", "InstallApp
                        # depends on who is asking.
                        "ListInstalled", "UpdateApp", "RemoveApp",
                        # ...and whether one of them has a newer build.
-                       "ListAppUpdates", "CheckAppUpdates", "UpdateAllApps", "PendingAppUpdates"})
+                       "ListAppUpdates", "CheckAppUpdates", "UpdateAllApps", "PendingAppUpdates",
+                       # A test machine's network is the caller's own.
+                       "StartTestVm", "StopTestVm", "TestVmStatus"})
 
 # Calls that change how the machine is set up, written to the activity log
 # with the admin who made them so "who changed this?" has an answer. Reads,
@@ -347,7 +396,7 @@ CHANGES = frozenset({
     "DismissRequest", "AllowUrl", "BypassUrl", "GrantUrl", "EditList", "SetMediaLevel",
     "SetLanguageFilter", "SetYouTube", "SetCalm", "SetUserAdmin", "SetLayout",
     "SetCoverStyle", "SetAdBlock", "SetAdBlockAllowed", "SetTimeLimits", "SetNetworkAccess",
-    "SetDeveloperTools", "SetSshIn",
+    "SetDeveloperTools", "SetSshIn", "SetTestVms",
     "SetBuildSources", "SetLanHosts",
     "SetBootMenuPassword", "SetGuestConfig", "CreateUser",
     "AdoptUser", "RemoveUser", "ResetPassword", "SetUserApps", "RemoveApp", "RemoveUnusedApps",
@@ -355,7 +404,7 @@ CHANGES = frozenset({
     "UnapproveApp", "SetUserCanInstall", "SetUserAppAccess",
     "SetUserBlockedAppKinds", "SetUserBlockedApps", "SetCaptiveMode",
     "SetUserAppApproval", "SetSyncthingLan", "SetSyncthingEnabled",
-    "SetGuardianPassword", "DisableGuardian", "Enrol", "Unenrol",
+    "SetGuardianPassword", "SetGuardianAccounts", "DisableGuardian", "Enrol", "Unenrol",
     # Moving the system in either direction. The log answers "who changed
     # this machine, and when", and changing which OS image it runs is
     # exactly that — a rollback especially, since it can restore an older
@@ -380,20 +429,20 @@ PER_USER = frozenset({
     "SetBlockedCategories",
     "ApplyProfile", "SaveProfile", "AllowUrl", "BypassUrl", "GrantUrl", "SetMediaLevel",
     "SetLanguageFilter", "SetYouTube", "SetCalm", "SetUserAdmin", "SetLayout",
-    "SetCoverStyle", "SetTimeLimits", "SetNetworkAccess", "SetDeveloperTools", "SetSshIn", "InstallAppFor",
+    "SetCoverStyle", "SetTimeLimits", "SetNetworkAccess", "SetDeveloperTools", "SetSshIn", "SetTestVms", "InstallAppFor",
     "RemoveUser", "ResetPassword", "SetUserApps", "SetLanHosts",
     "SetUserCanInstall", "SetUserAppAccess", "SetUserBlockedAppKinds",
     "SetUserBlockedApps", "SetCaptiveMode", "SetUserAppApproval", "SetSyncthingLan",
 })
 # Changes whose arguments are secrets or too big to be worth keeping.
-NO_ARGS_LOGGED = frozenset({"SetGuardianPassword", "DisableGuardian", "SetBootMenuPassword",
+NO_ARGS_LOGGED = frozenset({"SetGuardianPassword", "SetGuardianAccounts", "DisableGuardian", "SetBootMenuPassword",
                             "PrepareDiskRecovery", "ConfirmDiskRecovery", "SetupDiskTpm", "EnrollDiskTpm",
                             "Enrol", "EditList", "SetWhitelist",
                             "SetUrlRules"})
 
 # Actions every active local account has without a password
 # (49-kosher-admin.rules answers yes to these before it asks for one).
-FREE_ACTIONS = frozenset({ACTION_USE_STORE, ACTION_READ_OWN, ACTION_SET_OWN})
+FREE_ACTIONS = frozenset({ACTION_USE_STORE, ACTION_READ_OWN, ACTION_SET_OWN, ACTION_USE_TEST_VMS})
 
 
 def needs_admin_session(method: str) -> bool:

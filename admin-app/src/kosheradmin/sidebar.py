@@ -23,7 +23,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
-from kosherd import profiles as profiles_mod  # noqa: E402
+from kosherd import news as news_mod, profiles as profiles_mod  # noqa: E402
 
 from . import labels  # noqa: E402
 from .common import avatar, clear, tag  # noqa: E402
@@ -37,6 +37,7 @@ ADMIN = (
     ("apps", "Apps", "view-grid-symbolic"),
     ("updates", "Updates", "software-update-available-symbolic"),
     ("advanced", "Advanced", "preferences-other-symbolic"),
+    ("news", "What's new", "starred-symbolic"),
 )
 FAMILY_SECTION = "Family"
 ADMIN_SECTION = "Administration"
@@ -270,6 +271,15 @@ class Sidebar(Adw.NavigationPage):
         row.badge.set_tooltip_text(
             f"{unseen} new today since you last looked" if unseen else None)
 
+    def say_news(self) -> None:
+        """What updates brought that this administrator has not read yet."""
+        row = getattr(self, "rows", {}).get("news")
+        if row is None:
+            return
+        unread = len(news_mod.unseen(news_mod.load()))
+        row.say(badge=str(unread) if unread else "")
+        row.badge.set_tooltip_text(f"{unread} you have not read yet" if unread else None)
+
     def _say_computer(self) -> None:
         win = self.win
         # Administration rows carry at most a number: how much of today's
@@ -277,6 +287,7 @@ class Sidebar(Adw.NavigationPage):
         # things are wrong with the filter (amber), how many apps are
         # approved. The words are on the pages.
         self.say_activity()
+        self.say_news()
 
         problems = health_problems(getattr(win, "status", None))
         self.rows["protection"].say(badge=str(problems) if problems else "",

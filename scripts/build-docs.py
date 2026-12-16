@@ -108,7 +108,9 @@ DROPPED_SECTIONS = ("what this build is", "what is supported", "no new image")
 # Lines every release repeats because its notes stand alone on GitHub.
 # On a page of many releases they are said once, at the top.
 NOISE = ("Signed with cosign", "Since **", "[What works]", "No new image:",
-         "Nothing in this version reaches", "An installer ISO is built")
+         "Nothing in this version reaches", "An installer ISO is built",
+         "[Every change since", "Promoted to the stable channel", "**Full changelog**",
+         "already have it, or will at their next update", "🤖 Generated with")
 
 
 def digest(body: str) -> dict:
@@ -123,7 +125,7 @@ def digest(body: str) -> dict:
     image, and whether the build reached the OS image; it drops the rest.
     """
     out = {"headline": "", "bullets": [], "quiet": None, "notes": [], "no_image": False}
-    marker, keep, in_code, quiet_lines = "", True, False, 0
+    marker, keep, in_code, quiet_lines, folded, title = "", True, False, 0, False, ""
     for raw in (body or "").splitlines():
         line = raw.strip()
         if line.startswith("```"):
@@ -131,12 +133,28 @@ def digest(body: str) -> dict:
             continue
         if in_code or not line or line.startswith(">"):
             continue  # the install command; the renaming note old releases carry
+        if re.match(r"</?(details|summary)", line):
+            # The small fixes and the install command are folded on GitHub
+            # and left there: this page is the news.
+            folded = not line.startswith("</details")
+            continue
+        if folded:
+            continue
+        item = re.match(r"###\s+(.*)", line)
+        if item:
+            title = item.group(1)  # a piece of news: its first paragraph follows
+            out["bullets"].append(("✨", f"**{title}.**"))
+            continue
+        if title and not line.startswith(("#", "-", "*", "[")):
+            out["bullets"][-1] = ("✨", f"{out['bullets'][-1][1]} {line}")
+            continue
         heading = re.match(r"#+\s*(.*)", line)
         if heading:
-            title = re.sub(r"[^\w ]", "", heading.group(1)).strip().lower()
-            keep = not any(dropped in title for dropped in DROPPED_SECTIONS)
-            out["no_image"] = out["no_image"] or "no new image" in title
-            marker = next((m for name, m in KINDS if name in title), "")
+            title = ""
+            section = re.sub(r"[^\w ]", "", heading.group(1)).strip().lower()
+            keep = not any(dropped in section for dropped in DROPPED_SECTIONS)
+            out["no_image"] = out["no_image"] or "no new image" in section
+            marker = next((m for name, m in KINDS if name in section), "")
             continue
         if "no new image" in line.lower() or "no new os image" in line.lower():
             out["no_image"] = True
@@ -176,6 +194,12 @@ def version_of(release: dict) -> str:
     return tag[1:] if tag.startswith("v") else tag
 
 
+def is_stable(release: dict) -> bool:
+    """Somebody promoted it (release-stable.yml says so in the notes).
+    GitHub's own "latest" mark goes to every weekly release."""
+    return "Promoted to the stable channel" in (release.get("body") or "")
+
+
 def _cell(text: str) -> str:
     return text.replace("|", "\\|")
 
@@ -183,9 +207,8 @@ def _cell(text: str) -> str:
 def releases_page(found: list[dict]) -> str:
     found = newest_first(found)
     lines = ["# Releases", "",
-             "Every merge becomes a release on the **edge** channel; a person "
-             "promotes one that has run well to **stable**. Machines on edge take each "
-             "build at their next update; stable machines move when a build is promoted. "
+             "What recent versions brought. Every merge is also built for the **edge** "
+             "channel, and a person promotes a version that has run well to **stable**. "
              "Any build can be pinned with `bootc switch ghcr.io/aareman/kosher-linux:vVERSION`; "
              "every image is signed with cosign. See [deployment](deployment.md) for how "
              "machines move between versions.", "",
@@ -197,7 +220,7 @@ def releases_page(found: list[dict]) -> str:
         parts = digest(release.get("body") or "")
         when = (release.get("publishedAt") or "")[:10]
         meta = [f"`{release['tagName']}`", when,
-                "**stable**" if release.get("isLatest") else "",
+                "**stable**" if is_stable(release) else "",
                 "no new image" if parts["no_image"] else ""]
         lines += [f"## {version_of(release)}", "", " · ".join(m for m in meta if m), ""]
         if parts["bullets"]:
@@ -229,7 +252,7 @@ def releases_page(found: list[dict]) -> str:
             else:
                 summary = "—"
             version = f"`{release['tagName']}`"
-            if release.get("isLatest"):
+            if is_stable(release):
                 version += " **stable**"
             lines.append(f"| {version} | {when} | {_cell(summary)} |")
         lines.append("")

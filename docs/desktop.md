@@ -61,8 +61,13 @@ to keep them. Startup belongs to the shared computer and keeps the classic color
 On Classic and Tiling, turn on **Match the wallpaper** to update POM OS app colors
 when you change your picture in GNOME Settings. Applying a manual hue stops
 that automatic matching. GNOME uses the closest available accent for the shell
-and compatible third-party apps. On Advanced, Noctalia sets the picture on all
-displays and manages shell colors according to its own theme settings.
+and compatible third-party apps.
+
+On Advanced, **Current wallpaper** keeps the background on each display when
+you change the app hue. Look also keeps your pictures if Noctalia cannot report
+the current wallpaper or different displays have different pictures. Choose a
+built-in scene to apply it to all displays. Noctalia manages shell colors
+according to its own theme settings.
 Personal photos, dark mode and text size remain available in the desktop settings.
 
 On GNOME, **Glass** controls the blur and transparency of windows and the taskbar.

@@ -1,0 +1,60 @@
+# POM OS promo pipeline — run with: just -f promo/Justfile <recipe>
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+install:
+    npm install
+
+sync-brand:
+    bash scripts/sync-brand.sh
+
+studio:
+    npm run studio
+
+typecheck:
+    npm run typecheck
+
+render-sting:
+    npm run render:sting
+
+render-teaser:
+    npm run render:teaser
+
+render-teaser-vertical:
+    npm run render:teaser-vertical
+
+render-short:
+    npm run render:short
+
+render-feature:
+    npm run render:feature
+
+render-drop:
+    npm run render:drop
+
+# Low-res CPU draft of the 3D hero loop.
+blender-preview:
+    blender -b --python scripts/render-blender.py -- \
+      --svg public/branding/pom.svg --out assets/blender/preview \
+      --frames 24 --fps 30 --width 640 --height 360 --samples 8
+
+# Final 3D hero loop (1080p, CPU).
+blender:
+    blender -b --python scripts/render-blender.py -- \
+      --svg public/branding/pom.svg --out assets/blender/hero \
+      --frames 90 --fps 30 --width 1920 --height 1080 --samples 64
+
+# Encode a PNG sequence (from Blender) to H.264.
+# usage: just png-to-mp4 assets/blender/hero out/hero.mp4 30
+png-to-mp4 src out fps="30":
+    ffmpeg -y -framerate {{fps}} -i {{src}}/pom-%04d.png -vf "format=yuv420p" \
+      -c:v libx264 -crf 16 -movflags +faststart {{out}}
+
+# Normalize a mixdown for YouTube (-14 LUFS) while keeping peaks under -1 dBTP.
+# usage: just normalize-audio in.wav out.wav
+normalize-audio in out:
+    ffmpeg -y -i {{in}} -af "loudnorm=I=-14:TP=-1.5:LRA=11" {{out}}
+
+# Build a quick review contact sheet from a video.
+# usage: just contact-sheet out/short.mp4 out/short-sheet.png
+contact-sheet in out:
+    ffmpeg -y -i {{in}} -vf "fps=1/5,scale=480:-1,tile=4x3" -frames:v 1 {{out}}

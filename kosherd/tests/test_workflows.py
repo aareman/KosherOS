@@ -210,6 +210,16 @@ def test_the_docs_are_rebuilt_in_the_same_run_as_the_release():
         "two workflows deploying Pages race each other"
 
 
+def test_pages_waits_for_this_attempts_upload_before_deploying():
+    docs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["docs"]
+    upload, wait, deploy = docs["steps"][-3:]
+    assert upload["with"]["name"] == deploy["with"]["artifact_name"]
+    assert "github.run_attempt" in upload["with"]["name"]
+    assert docs["permissions"]["actions"] == "read"
+    assert upload["id"] + ".outputs.artifact_id" in wait["env"]["ARTIFACT_ID"]
+    assert "$GITHUB_RUN_ID/artifacts" in wait["run"] and "$ARTIFACT_ID" in wait["run"]
+
+
 def test_nothing_waits_for_an_event_its_own_token_cannot_fire():
     for path in WORKFLOWS:
         document = yaml.safe_load(path.read_text())

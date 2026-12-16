@@ -98,7 +98,7 @@ choose the disk, and pick a disk password. Keep that password: the
 computer asks for it at every start until automatic unlock is set up, and
 it still works afterwards.
 
-The first start runs the KosherOS setup wizard. Check the time zone it shows (it guesses from your internet connection; search for your city if it is wrong), then create the administrator account and review the optional guardian password and device-security steps. Connect to your network when requested.
+The first start runs the KosherOS setup wizard. Check the time zone it shows (it guesses from your internet connection; search for your city if it is wrong), then create the administrator account and review the optional guardian and device-security steps. A guardian is a second person who approves changes to accounts and filtering, with a password or with an administrator account of their own. Connect to your network when requested.
 
 For an encrypted disk, setup asks for the installer passphrase and makes
 a separate recovery key. Write all eight groups somewhere outside this
@@ -122,7 +122,7 @@ Secure Boot settings, boot options, or the OS deployment can make the TPM
 refuse automatic unlock. Enter the saved passphrase or recovery key to
 start the computer. After confirming that the change was intended, an
 administrator can run `kosherctl disk-tpm enroll` to authorize the current
-boot; the guardian password is also required when configured.
+boot; the guardian's approval is also required when there is a guardian.
 `kosherctl disk-tpm status` reports the enrollment. Do not re-enroll an
 unexpected boot change before investigating it.
 

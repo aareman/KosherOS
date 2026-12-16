@@ -37,8 +37,9 @@ no subscription. Nothing about what the family reads leaves the house.
 
 **Locked, not hidden.** There is no root. The root filesystem is read-only and updates are
 atomic and signed. The one privileged surface is a small daemon, and the only thing it
-will do for a parent is what the app offers. An optional second *guardian* password (the
-other spouse's) is required on top for any change that weakens the filter.
+will do for a parent is what the app offers. An optional *guardian*, a second person,
+has to approve any change to accounts or filtering: with a password of their own, or as a
+second administrator with their login password. Two administrators can guard each other.
 
 ## What a family gets
 
@@ -123,7 +124,7 @@ somebody is waiting on an answer, and below them
 *Administration*: the activity feed and what is not about one person, in three pages:
 Protection, Apps and Updates. Protection opens on whether the filter is
 actually working, and then on the things one machine can only answer once: ad and tracker
-blocking, the word lists, the guardian password. Updates shows the version the computer is
+blocking, the word lists, the guardian. Updates shows the version the computer is
 running, what an update would bring, the way back if one went wrong, and which of the two
 channels it follows: Stable, which almost every family wants, or Edge, which gets
 every new build the day it is made. Moving between them downloads the other version now and

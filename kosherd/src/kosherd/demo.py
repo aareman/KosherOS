@@ -133,6 +133,9 @@ def _user(uid, name, key, admin=False, **kw):
 class DemoClient:
     """Every method the real DaemonClient has, answered from memory."""
 
+    uid = 1000          # avi is the one sitting at the demo
+    approved = False    # whether the guardian has approved yet
+
     def __init__(self):
         self.policy = {
             "revision": 3, "guardian": {"enabled": True}, "adblock": {"enabled": True},
@@ -239,6 +242,7 @@ class DemoClient:
     def existing_accounts(self): return []
     def create_first_admin(self, *a): return 1000
     def finish_setup(self, *a): return None
+    def finish_setup_with_guardian_account(self, *a): return None
     def disk_security(self):
         return {"encrypted": True, "supported": True, "recovery_saved": True,
                 "message": "The system disk is encrypted; its recovery key has been saved."}
@@ -256,15 +260,43 @@ class DemoClient:
     def unlock(self): return None
     def lock(self): return None
     def session_status(self): return True, 3600, True
-    def verify_guardian(self, password): return None
+    def verify_guardian(self, password): self.approved = True
+    def verify_guardian_account(self, approver, password): self.approved = True
+    def approve(self, approver, password): self.approved = True
+
+    def guardian_needed(self):
+        names = {u["uid"]: u["username"] for u in self.policy["users"]}
+        guardian = self.policy["guardian"]
+        if not guardian["enabled"]:
+            who = []
+        elif not guardian.get("guards"):
+            who = [{"uid": -1, "username": ""}]
+        else:
+            who = [{"uid": g["guardian"], "username": names[g["guardian"]]}
+                   for g in guardian["guards"] if g["guarded"] == self.uid]
+        mode = "none" if not guardian["enabled"] else \
+            "account" if guardian.get("guards") else "password"
+        return {"mode": mode, "minutes": 15, "everyone": who,
+                "approvers": [] if self.approved else who}
+
     def guardian_enabled(self): return self.policy["guardian"]["enabled"]
 
+    def set_guardian_accounts(self, guarded, guardian, two_way, passwords):
+        guards = [{"guarded": guarded, "guardian": guardian}]
+        if two_way:
+            guards.append({"guarded": guardian, "guardian": guarded})
+        self.policy["guardian"] = {"enabled": True, "guards": guards}
+        self.approved = False
+        self._change(None, "SetGuardianAccounts", [])
+
     def set_guardian_password(self, old, new):
-        self.policy["guardian"]["enabled"] = True
+        self.policy["guardian"] = {"enabled": True}
+        self.approved = False
         self._change(None, "SetGuardianPassword", [])
 
     def disable_guardian(self, pw=""):
-        self.policy["guardian"]["enabled"] = False
+        self.policy["guardian"] = {"enabled": False}
+        self.approved = False
         self._change(None, "DisableGuardian", [])
 
     # -- policy ----------------------------------------------------------------

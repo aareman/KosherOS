@@ -78,7 +78,7 @@ which is why the decisions it used to contain now live in pure modules.
 What the suite guards, by area:
 
 - **The security model.** Who needs a polkit prompt, when a session skips
-  it, which methods take the guardian password, and that first-boot setup
+  it, which methods take the guardian's approval, and that first-boot setup
   closes permanently. Asserted method by method.
 - **The policy document.** Schema validity, round-tripping, groups, the
   guest account, and that every example policy in the repository still

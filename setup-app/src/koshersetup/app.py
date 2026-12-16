@@ -240,6 +240,7 @@ class Window(Adw.ApplicationWindow):
         self.stack.add_named(self._network_page(), "network")
         self.stack.add_named(self._timezone_page(), "timezone")
         self.stack.add_named(self._admin_page(), "admin")
+        self.stack.add_named(self._guardian_page(), "guardian")
         self.stack.add_named(self._protect_page(), "protect")
         self.stack.add_named(self._disk_page(), "disk")
         self.stack.add_named(self._firmware_page(), "firmware")
@@ -257,12 +258,11 @@ class Window(Adw.ApplicationWindow):
         except Exception:  # noqa: BLE001 - treat as "not yet"
             exists, who = False, ""
         self._resuming = exists
+        self._resumed_admin = who if exists else ""
         if exists:
-            self.grub_switch.set_subtitle("Setup cannot recover the administrator password you "
-                                          "typed earlier. Set a boot menu password below.")
             self.grub_pw.entry.set_title("Boot menu password")
             self.toast(f"Administrator account '{who}' already exists — continuing")
-            self._go("protect")
+            self._go("guardian")
         else:
             self._go("welcome")
 
@@ -627,21 +627,139 @@ class Window(Adw.ApplicationWindow):
         _tab_goes_to(self.admin_pw.confirm, lambda: self.next)
         return box
 
+    def _guardian_page(self) -> Gtk.Widget:
+        box, group = _page(
+            "Guardian",
+            "A guardian is a second person who approves changes to accounts and "
+            "filtering, so that nobody can loosen their own filter alone. You can "
+            "set this later in KosherOS Admin.")
+
+        def choices(into: Adw.PreferencesGroup, rows) -> dict[str, Gtk.CheckButton]:
+            checks: dict[str, Gtk.CheckButton] = {}
+            for key, title, text in rows:
+                check = Gtk.CheckButton(valign=Gtk.Align.CENTER,
+                                        group=next(iter(checks.values()), None))
+                row = Adw.ActionRow(title=title, subtitle=text, subtitle_lines=4)
+                row.add_prefix(check)
+                row.set_activatable_widget(check)
+                check.connect("toggled", lambda c: c.get_active() and self._guardian_changed())
+                checks[key] = check
+                into.add(row)
+            return checks
+
+        self.guardian_kind = choices(group, (
+            ("none", "No guardian", "You can change accounts and filtering on your own."),
+            ("password", "Guardian password",
+             "For a guardian who will not use this computer. You need their password to "
+             "make a change."),
+            ("account", "Guardian account",
+             "The guardian gets an administrator account on this computer and approves "
+             "changes with their own login password.")))
+
+        self.guardian_way_group = Adw.PreferencesGroup(title="Who approves whose changes")
+        self.guardian_way = choices(self.guardian_way_group, (
+            ("two", "Two-way: you approve each other's changes",
+             "You need the guardian's password to make a change, and they need yours."),
+            ("one", "One-way: the guardian approves your changes",
+             "You need the guardian's password to make a change. They can make changes "
+             "alone.")))
+        box.append(self.guardian_way_group)
+
+        self.guardian_name_group = Adw.PreferencesGroup(title="The guardian's account")
+        self.guardian_full = Adw.EntryRow(title="Guardian's full name")
+        self.guardian_user = Adw.EntryRow(title="Guardian's username")
+        self.guardian_name_group.add(self.guardian_full)
+        self.guardian_name_group.add(self.guardian_user)
+        box.append(self.guardian_name_group)
+
+        self.guardian_pw_group = Adw.PreferencesGroup(title="Guardian password")
+        self.guardian_pw = PasswordPair(self.guardian_pw_group, "Guardian's password",
+                                        "Confirm", on_change=self._revalidate)
+        box.append(self.guardian_pw_group)
+
+        self._guardian_user_chosen = self._setting_guardian_user = False
+
+        def full_changed(entry) -> None:
+            if not self._guardian_user_chosen:
+                self._setting_guardian_user = True
+                self.guardian_user.set_text(usernames.suggest(entry.get_text()))
+                self._setting_guardian_user = False
+
+        def user_changed(entry) -> None:
+            if self._setting_guardian_user:
+                self._revalidate()
+                return
+            self._guardian_user_chosen = True
+            text = entry.get_text()
+            if text != text.lower():
+                position = entry.get_position()
+                entry.set_text(text.lower())
+                entry.set_position(position)
+            self._revalidate()
+
+        self.guardian_full.connect("changed", full_changed)
+        self.guardian_user.connect("changed", user_changed)
+        self.guardian_full.connect("entry-activated",
+                                   lambda _e: self.guardian_user.grab_focus())
+        self.guardian_user.connect("entry-activated",
+                                   lambda _e: self.guardian_pw.entry.grab_focus())
+        self.guardian_pw.entry.connect("entry-activated",
+                                       lambda _e: self.guardian_pw.confirm.grab_focus())
+        self.guardian_pw.confirm.connect(
+            "entry-activated", lambda _e: self._advance() if self._page_valid() else None)
+        _tab_goes_to(self.guardian_pw.confirm, lambda: self.next)
+        self.guardian_way["two"].set_active(True)
+        self.guardian_kind["none"].set_active(True)
+        return box
+
+    def _guardian_choice(self) -> str:
+        return next((k for k, c in self.guardian_kind.items() if c.get_active()), "none")
+
+    def _guardian_changed(self) -> None:
+        if not hasattr(self, "guardian_pw"):
+            return                      # the page is still being built
+        kind = self._guardian_choice()
+        self.guardian_way_group.set_visible(kind == "account")
+        self.guardian_name_group.set_visible(kind == "account")
+        self.guardian_pw_group.set_visible(kind != "none")
+        self.guardian_pw_group.set_description(
+            "The guardian types it here now, and signs in with it later."
+            if kind == "account" else "The guardian types it here now.")
+        self._revalidate()
+
+    def _guardian_valid(self) -> bool:
+        kind = self._guardian_choice()
+        if kind == "none":
+            return True
+        if not self.guardian_pw.valid():
+            return False
+        name = self.guardian_user.get_text().strip()
+        return kind == "password" or (bool(USERNAME_RE.match(name)) and name != self._admin_name())
+
+    def _admin_name(self) -> str:
+        return self._resumed_admin or self.username.get_text().strip()
+
+    def _say_boot_password(self) -> None:
+        """Whose password the boot menu takes when none is typed. With a
+        guardian it is theirs: editing the boot menu is the way round the
+        guardian too, and the administrator knows their own password."""
+        if self._guardian_choice() != "none":
+            whose = "the guardian's password"
+        elif self._resuming:
+            self.grub_switch.set_subtitle(
+                "Setup cannot recover the administrator password you typed earlier. "
+                "Set a boot menu password below.")
+            return
+        else:
+            whose = "the administrator's password"
+        self.grub_switch.set_subtitle(
+            "Stops the boot menu being edited to start the computer without filtering. "
+            f"Uses {whose} unless you type another below.")
+
     def _protect_page(self) -> Gtk.Widget:
         box, group = _page(
-            "Protection",
-            "Both are optional and can be set later in KosherOS Admin.")
-
-        self.guardian_switch = Adw.SwitchRow(
-            title="Guardian password",
-            subtitle="A second password — e.g. a spouse's — required to change "
-                     "any filter setting, on top of the administrator's own")
-        group.add(self.guardian_switch)
-        self.guardian_pw = PasswordPair(group, "Guardian password", "Confirm",
-                                        on_change=self._revalidate)
-        self.guardian_pw.set_sensitive(False)
-        self.guardian_switch.connect("notify::active", lambda s, _p: (
-            self.guardian_pw.set_sensitive(s.get_active()), self._revalidate()))
+            "Boot menu",
+            "This is optional and can be set later in KosherOS Admin.")
 
         # On by default (#129): editing the boot menu is the way round every
         # other protection, and nobody should have to know that to be safe.
@@ -658,7 +776,6 @@ class Window(Adw.ApplicationWindow):
         self.grub_pw.set_sensitive(True)
         self.grub_switch.connect("notify::active", lambda s, _p: (
             self.grub_pw.set_sensitive(s.get_active()), self._revalidate()))
-        _tab_goes_to(self.guardian_pw.confirm, lambda: self.grub_switch)
         _tab_goes_to(self.grub_pw.confirm, lambda: self.next)
         return box
 
@@ -857,9 +974,9 @@ class Window(Adw.ApplicationWindow):
 
     # Back goes to the PREVIOUS page. Not to the welcome page, which is what
     # it did, and not past the account step once the account exists.
-    PAGES = ("welcome", "network", "timezone", "admin", "protect", "disk", "firmware")
+    PAGES = ("welcome", "network", "timezone", "admin", "guardian", "protect", "disk", "firmware")
     PREVIOUS = {"network": "welcome", "timezone": "network", "admin": "timezone",
-                "disk": "protect", "firmware": "disk"}
+                "protect": "guardian", "disk": "protect", "firmware": "disk"}
 
     def _go(self, name: str) -> None:
         self.stack.set_visible_child_name(name)
@@ -867,11 +984,14 @@ class Window(Adw.ApplicationWindow):
         self.next.set_visible(True)
         self.next.set_sensitive(True)
         self.next.set_label({"welcome": "Get Started", "network": "Skip for now",
-                             "timezone": "Continue", "admin": "Create Account", "protect": "Continue", "disk": "Continue",
+                             "timezone": "Continue", "admin": "Create Account",
+                             "guardian": "Continue", "protect": "Continue", "disk": "Continue",
                              "firmware": "Finish"}[name])
         self._revalidate()
         if name == "network":
             self._refresh_network()
+        if name == "protect":
+            self._say_boot_password()
         if name == "disk":
             self._refresh_disk()
         if name == "timezone":
@@ -899,17 +1019,27 @@ class Window(Adw.ApplicationWindow):
         if page == "admin":
             return bool(USERNAME_RE.match(self.username.get_text().strip())) \
                 and self.admin_pw.valid()
+        if page == "guardian":
+            return self._guardian_valid()
         if page == "protect":
-            return (not self.guardian_switch.get_active() or self.guardian_pw.valid()) \
-                and (not self.grub_switch.get_active() or (self._grub_untouched() and not self._resuming)
-                     or self.grub_pw.valid())
+            return (not self.grub_switch.get_active()
+                    or (self._grub_untouched()
+                        and (not self._resuming or self._guardian_choice() != "none"))
+                    or self.grub_pw.valid())
         if page == "disk":
             return self._disk_ready or (self.disk_ack.get_visible() and self.disk_ack.get_active())
         return True
 
     def _grub_untouched(self) -> bool:
-        """Both boot-password fields empty: the administrator's password is used."""
+        """Both boot-password fields empty: _boot_default is used."""
         return not self.grub_pw.text() and not self.grub_pw.confirm.get_text()
+
+    def _boot_default(self) -> str:
+        """The guardian's password, or the administrator's own. Empty when a
+        resumed setup has neither."""
+        if self._guardian_choice() != "none":
+            return self.guardian_pw.text()
+        return "" if self._resuming else self.admin_pw.text()
 
     def _revalidate(self) -> None:
         if hasattr(self, "next") and self.stack.get_visible_child_name():
@@ -925,6 +1055,9 @@ class Window(Adw.ApplicationWindow):
             self._set_timezone()
         elif page == "admin":
             self._create_admin()
+        elif page == "guardian":
+            if self._page_valid():
+                self._go("protect")
         elif page == "protect":
             self._go("disk")
         elif page == "disk":
@@ -949,7 +1082,7 @@ class Window(Adw.ApplicationWindow):
 
         def on_done(uid):
             self.admin_uid = uid
-            self._unbusy("protect")
+            self._unbusy("guardian")
 
         def on_error(e):
             self._unbusy("admin")
@@ -960,18 +1093,17 @@ class Window(Adw.ApplicationWindow):
             on_done, on_error)
 
     def _finish(self) -> None:
-        guardian = grub = ""
-        if self.guardian_switch.get_active():
-            if not self.guardian_pw.valid():
-                self.toast("Guardian passwords must match and be 6+ characters")
-                return
-            guardian = self.guardian_pw.text()
+        grub = ""
+        kind = self._guardian_choice()
+        if not self._guardian_valid():
+            self._go("guardian")
+            return
         if self.grub_switch.get_active():
             if self._grub_untouched():
-                if self._resuming:
+                grub = self._boot_default()
+                if not grub:
                     self.toast("Enter a boot menu password before finishing setup")
                     return
-                grub = self.admin_pw.text()       # the administrator's own
             elif self.grub_pw.valid():
                 grub = self.grub_pw.text()
             else:
@@ -980,9 +1112,21 @@ class Window(Adw.ApplicationWindow):
 
         self._busy("Finishing setup…",
                    "Applying protection settings and starting the login screen")
-        _run_async(lambda: self.client.finish_setup(guardian, grub),
-                   lambda _r: self.get_application().quit(),
-                   lambda e: (self._unbusy("protect"), self.toast(_error_text(e))))
+        password = self.guardian_pw.text()
+        if kind == "account":
+            username = self.guardian_user.get_text().strip()
+            full_name = self.guardian_full.get_text().strip() or username
+            two_way = self.guardian_way["two"].get_active()
+
+            def work():
+                return self.client.finish_setup_with_guardian_account(
+                    username, full_name, password, two_way, grub)
+        else:
+            def work():
+                return self.client.finish_setup(password if kind == "password" else "", grub)
+        _run_async(work, lambda _r: self.get_application().quit(),
+                   lambda e: (self._unbusy("guardian" if kind == "account" else "protect"),
+                              self.toast(_error_text(e))))
 
     def toast(self, text: str) -> None:
         self.toasts.add_toast(Adw.Toast(title=text, timeout=5))

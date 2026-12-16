@@ -216,7 +216,7 @@ def test_a_change_is_written_with_who_made_it_and_no_password(tmp_path, monkeypa
     daemon = _daemon([UserPolicy(uid=1001, username="yosef", mode="filtered")],
                      tmp_path, monkeypatch)
     daemon.policy.guardian_enabled = True
-    daemon._note_change("SetFilterMode", [1001, "dnsfilter", "s3cret"], by=1000)
+    daemon._note_change("SetFilterMode", [1001, "dnsfilter", "s3cret"], by=1000, approved=True)
     daemon._note_change("SetGuardianPassword", ["old", "new"], by=1000)
     daemon._note_change("SetAdBlock", [False, "s3cret"], by=1000)
 

@@ -42,7 +42,33 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "When true, filter-changing actions additionally require the guardian password (hash lives in /etc/kosher/guardian.shadow, never in this file)."
+          "description": "When true, changes to accounts and filtering need a guardian's approval. Without guards below that is the guardian password (hash lives in /etc/kosher/guardian.shadow, never in this file)."
+        },
+        "guards": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "description": "Which administrator approves whose changes, with their own login password. One entry is a one-way guardian; two entries are two administrators who guard each other.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "guarded",
+              "guardian"
+            ],
+            "properties": {
+              "guarded": {
+                "type": "integer",
+                "minimum": 1000,
+                "description": "uid of the administrator whose changes need approval."
+              },
+              "guardian": {
+                "type": "integer",
+                "minimum": 1000,
+                "description": "uid of the administrator who approves them."
+              }
+            }
+          }
         }
       }
     },

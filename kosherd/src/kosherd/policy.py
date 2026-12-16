@@ -486,6 +486,9 @@ class Policy:
     source: str = "local"
     users: list[UserPolicy] = field(default_factory=list)
     guardian_enabled: bool = False
+    # Guardian accounts (#80): [{"guarded": uid, "guardian": uid}]. Empty
+    # with the guardian on means the shared guardian password.
+    guards: list[dict] = field(default_factory=list)
     # Ads and trackers blocked at the resolver for EVERY account, like a
     # Pi-hole: the machine forces all DNS through its own resolvers, so this
     # reaches every browser and every app, not one browser's extension. On
@@ -594,6 +597,14 @@ class Policy:
 
         return buildsources.combined(self.build_sources_extra)
 
+    @property
+    def guardian_mode(self) -> str:
+        """"none", "password" (one shared password) or "account" (an
+        administrator approves with their own login password)."""
+        if not self.guardian_enabled:
+            return "none"
+        return "account" if self.guards else "password"
+
     def advanced(self) -> dict:
         """The switches that have been decided, as the policy file keeps them."""
         return {name: on for name, on in (("tailscale", self.tailscale),
@@ -606,7 +617,9 @@ class Policy:
             "revision": self.revision,
             "source": self.source,
             "users": [u.to_dict() for u in self.users],
-            "guardian": {"enabled": self.guardian_enabled},
+            "guardian": {"enabled": self.guardian_enabled,
+                         **({"guards": [dict(g) for g in self.guards]}
+                            if self.guardian_enabled and self.guards else {})},
             "adblock": {"enabled": self.adblock,
                         **({"allowed": list(self.adblock_allowed)}
                            if self.adblock_allowed else {})},
@@ -668,6 +681,9 @@ class Policy:
                 for u in doc["users"]
             ],
             guardian_enabled=doc["guardian"]["enabled"],
+            guards=[{"guarded": g["guarded"], "guardian": g["guardian"]}
+                    for g in doc["guardian"].get("guards", [])]
+            if doc["guardian"]["enabled"] else [],
             adblock=bool(doc.get("adblock", {}).get("enabled", True)),
             adblock_allowed=list(doc.get("adblock", {}).get("allowed", [])),
             auto_updates=(doc.get("updates") or {}).get("auto", DEFAULT_AUTO_UPDATES),

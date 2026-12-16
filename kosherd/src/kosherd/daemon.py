@@ -30,7 +30,7 @@ from . import (BUS_NAME, OBJECT_PATH, access, appaccess, appkinds, apps, auth,
                nft)
 from .apply import apply_policy
 from .apps import AppError
-from .guardian import Guardian, GuardianError
+from .guardian import SHARED, AccountPassword, Guardian, GuardianError, approvers
 from .policy import INSPECTED_MODES, PROXIED_MODES, MODES, Policy, PolicyError, UserPolicy
 from .session import SessionStore
 from .testvm import TestVmError
@@ -564,6 +564,13 @@ INTROSPECTION_XML = """
       <arg direction="in" type="s" name="password"/>
       <arg direction="out" type="i" name="uid"/>
     </method>
+    <method name="FinishSetupWithGuardianAccount">
+      <arg direction="in" type="s" name="username"/>
+      <arg direction="in" type="s" name="full_name"/>
+      <arg direction="in" type="s" name="password"/>
+      <arg direction="in" type="b" name="two_way"/>
+      <arg direction="in" type="s" name="grub_password"/>
+    </method>
     <method name="FinishSetup">
       <arg direction="in" type="s" name="guardian_password"/>
       <arg direction="in" type="s" name="grub_password"/>
@@ -604,6 +611,13 @@ INTROSPECTION_XML = """
     <method name="VerifyGuardian">
       <arg direction="in" type="s" name="password"/>
     </method>
+    <method name="VerifyGuardianAccount">
+      <arg direction="in" type="i" name="approver"/>
+      <arg direction="in" type="s" name="password"/>
+    </method>
+    <method name="GuardianNeeded">
+      <arg direction="out" type="s" name="needed_json"/>
+    </method>
   </interface>
   <interface name="org.kosherlinux.Daemon1.Guardian">
     <method name="IsEnabled">
@@ -612,6 +626,12 @@ INTROSPECTION_XML = """
     <method name="SetGuardianPassword">
       <arg direction="in" type="s" name="old_password"/>
       <arg direction="in" type="s" name="new_password"/>
+    </method>
+    <method name="SetGuardianAccounts">
+      <arg direction="in" type="i" name="guarded"/>
+      <arg direction="in" type="i" name="guardian"/>
+      <arg direction="in" type="b" name="two_way"/>
+      <arg direction="in" type="s" name="passwords_json"/>
     </method>
     <method name="DisableGuardian">
       <arg direction="in" type="s" name="guardian_password"/>
@@ -1139,12 +1159,14 @@ class Daemon:
         snapshot = None
         try:
             uid = auth.caller_uid(connection, sender)
+            needed = approvers(self.policy, uid)
             requirement = access.evaluate(
                 method,
                 setup_complete=self.setup_complete(),
                 session_unlocked=self.sessions.is_unlocked(uid),
-                guardian_enabled=self.policy.guardian_enabled,
-                guardian_proven=self.sessions.has_guardian(uid),
+                guardian_enabled=bool(needed),
+                guardian_proven=self.sessions.has_guardian(
+                    uid, needed, fresh=method in access.FRESH_APPROVAL),
             )
             if not requirement.allowed:
                 raise PolicyError(requirement.refusal)
@@ -1153,13 +1175,15 @@ class Daemon:
             args = list(params.unpack())
             if requirement.needs_guardian:
                 # guardian_password is the trailing string argument.
-                if not self.guardian.verify(args[-1]):
-                    raise GuardianError("guardian password incorrect")
-                self.sessions.grant_guardian(uid)
+                self._take_approval(uid, needed, "" if method in access.GUARDIAN_FIRST
+                                    else args[-1], fresh=method in access.FRESH_APPROVAL)
+            elif needed and method in access.GUARDIAN_GATED - access.FRESH_APPROVAL:
+                self.sessions.extend_guardian(uid, needed)
             if method in IN_BACKGROUND:
                 threading.Thread(target=self._answer_in_background, daemon=True,
                                  name=f"call-{method}",
-                                 args=(method, args, uid, sender, invocation)).start()
+                                 args=(method, args, uid, sender, invocation),
+                                 kwargs={"approved": bool(needed)}).start()
                 return
             snapshot = copy.deepcopy(self.policy)
             result = getattr(self, f"impl_{method}")(*args, _uid=uid) \
@@ -1167,7 +1191,7 @@ class Daemon:
             _reply(invocation, result)
             log.info("%s by %s (uid %s): ok", method, sender, uid)
             if method in access.CHANGES:
-                self._note_change(method, args, by=uid)
+                self._note_change(method, args, by=uid, approved=bool(needed))
         except (auth.NotAuthorized, GuardianError, PolicyError, AppError, KeyError, ValueError,
                 TestVmError) as e:
             self._roll_back(snapshot, method)
@@ -1184,7 +1208,8 @@ class Daemon:
             log.exception("%s failed", method)
             invocation.return_dbus_error(ERROR_NAME, f"internal error: {e}")
 
-    def _answer_in_background(self, method, args, uid, sender, invocation) -> None:
+    def _answer_in_background(self, method, args, uid, sender, invocation,
+                              approved: bool = False) -> None:
         """Run one IN_BACKGROUND method on this thread and hand the answer
         back to the main loop, where D-Bus replies and the activity log
         are written. Errors are sorted the way _handle_call sorts them."""
@@ -1209,7 +1234,7 @@ class Daemon:
             _reply(invocation, result)
             log.info("%s by %s (uid %s): ok", method, sender, uid)
             if method in access.CHANGES:
-                self._note_change(method, args, by=uid)
+                self._note_change(method, args, by=uid, approved=approved)
             return False
 
         GLib.idle_add(reply)
@@ -1221,19 +1246,53 @@ class Daemon:
         self.policy = snapshot
         log.warning("%s failed part-way; the policy was put back", method)
 
-    def _note_change(self, method: str, args: list, *, by: int) -> None:
+    def _take_approval(self, uid: int, needed, password: str, *, fresh: bool = False) -> None:
+        """Accept a password sent along with a protected change, or say
+        whose approval the change is waiting for."""
+        waiting = self.sessions.outstanding(uid, needed, fresh=fresh)
+        if not password or len(waiting) != 1:
+            raise GuardianError(self._approval_wanted(waiting))
+        self._approve(uid, waiting[0], password)
+        if not fresh:
+            self.sessions.extend_guardian(uid, needed)
+
+    def _approval_wanted(self, waiting: list[int]) -> str:
+        if waiting == [SHARED]:
+            return "this needs the guardian password"
+        names = " and ".join(self._name_of(a) for a in waiting)
+        return f"this needs the approval of {names}"
+
+    def _approve(self, uid: int, approver: int, password: str) -> None:
+        """Check one approver's password and remember it for `uid`."""
+        if approver == SHARED:
+            if not self.guardian.verify(password):
+                raise GuardianError("guardian password incorrect")
+        elif not self._account_password(approver).verify(password):
+            raise GuardianError(f"that is not {self._name_of(approver)}'s password")
+        self.sessions.grant_guardian(uid, approver)
+
+    def _account_password(self, uid: int) -> AccountPassword:
+        user = self.policy.user(uid)
+        if user is None or not user.admin:
+            raise GuardianError(f"{self._name_of(uid)} is not an administrator of "
+                                "this computer")
+        return AccountPassword(user.username, uid)
+
+    def _note_change(self, method: str, args: list, *, by: int,
+                     approved: bool = False) -> None:
         """One line in the activity log saying who changed what.
 
-        In a household with two admins and a guardian password, "who set
-        this?" is a real question. Passwords never go in: the trailing
-        guardian argument of a gated method is dropped, and the guardian
-        methods log no arguments at all.
+        In a household with two admins and a guardian, "who set this?" is a
+        real question. Passwords never go in: the trailing guardian argument
+        of a gated method is dropped, and the guardian methods log no
+        arguments at all. `approved` is whether the caller has a guardian,
+        so a protected change by them went ahead with that approval.
         """
         from . import activity
 
         try:
             kept = list(args)
-            if method in access.GUARDIAN_GATED and kept:
+            if method in access.GUARDIAN_GATED - access.GUARDIAN_FIRST and kept:
                 kept = kept[:-1]
             if method in access.NO_ARGS_LOGGED:
                 kept = []
@@ -1241,8 +1300,7 @@ class Daemon:
                 and not isinstance(kept[0], bool) and method in access.PER_USER else -1
             activity.record("kosherd", activity.CHANGE, target, by=by,
                             method=method, args=kept,
-                            guardian=self.policy.guardian_enabled
-                            and method in access.GUARDIAN_GATED)
+                            guardian=approved and method in access.GUARDIAN_GATED)
         except Exception:  # noqa: BLE001 - the log is a convenience
             log.debug("could not record a change", exc_info=True)
 
@@ -2549,6 +2607,8 @@ class Daemon:
         an extra step — an administrator can change every other setting.
         """
         user = self._managed(uid)
+        if not admin:
+            self._refuse_if_guardian(user, "stop being an administrator")
         if not admin and user.admin:
             others = [u for u in self.policy.users if u.admin and u.uid != uid]
             if not others:
@@ -2569,10 +2629,32 @@ class Daemon:
                  "" if admin else "no longer ")
         return None
 
+    def _refuse_if_guardian(self, user: UserPolicy, what: str) -> None:
+        """An account in a guardian arrangement keeps its place until the
+        arrangement is ended: without the guardian nobody could approve
+        anything again, and without the guarded administrator the setting
+        would name an account that is not there."""
+        for g in self.policy.guards:
+            if user.uid == g["guardian"]:
+                other = self._name_of(g["guarded"])
+                raise PolicyError(
+                    f"{user.username} is {other}'s guardian and cannot {what}. "
+                    "Change or turn off the guardian first")
+            if user.uid == g["guarded"]:
+                other = self._name_of(g["guardian"])
+                raise PolicyError(
+                    f"{user.username} has {other} as guardian and cannot {what}. "
+                    "Change or turn off the guardian first")
+
+    def _name_of(self, uid: int) -> str:
+        user = self.policy.user(uid)
+        return user.username if user is not None else f"uid {uid}"
+
     def impl_RemoveUser(self, uid: int):
         user = self.policy.user(uid)
         if user is None:
             raise PolicyError(f"uid {uid} is not managed")
+        self._refuse_if_guardian(user, "be removed")
         if user.admin and not [u for u in self.policy.users
                                if u.admin and u.uid != uid]:
             raise PolicyError(
@@ -4108,12 +4190,21 @@ class Daemon:
         return GLib.Variant("(as)", (self._human_accounts(),))
 
     def impl_CreateFirstAdmin(self, username: str, full_name: str, password: str):
-        import pwd
-
         if any(u.admin for u in self.policy.users):
             raise PolicyError("an administrator account already exists")
+        uid = self._make_admin(username, full_name, password)
+        log.info("first admin created: %s (uid %d)", username, uid)
+        return GLib.Variant("(i)", (uid,))
+
+    def _make_admin(self, username: str, full_name: str, password: str) -> int:
+        """Setup only: an administrator with the password typed in the
+        wizard, on a new account or one the computer already had."""
+        import pwd
+
         if len(password) < 6:
             raise PolicyError("password must be at least 6 characters")
+        if "\n" in password or "\r" in password:
+            raise PolicyError("a password cannot contain a line break")
         try:
             existing = pwd.getpwnam(username)
         except KeyError:
@@ -4127,29 +4218,38 @@ class Daemon:
             # already had the one they wanted. The password they type
             # becomes its password; whatever the installer set is gone.
             uid = existing.pw_uid
-            log.info("adopting existing account %s (uid %d) as the first admin",
+            log.info("adopting existing account %s (uid %d) as an administrator",
                      username, uid)
         else:
             raise PolicyError(f"'{username}' is a system account; choose another name")
-        # The admin sets a real password here (not SET_AT_LOGIN): they will
-        # need it immediately for polkit prompts.
-        res = subprocess.run(["chpasswd"], input=f"{username}:{password}",
-                             capture_output=True, text=True)
-        if res.returncode != 0:
-            raise PolicyError(f"could not set password: {res.stderr.strip()}")
-        subprocess.run(["usermod", "-aG", "kosher-admin", username], check=False)
+        try:
+            # A real password here (not SET_AT_LOGIN): it is needed
+            # immediately, for polkit prompts or a guardian's approval.
+            res = subprocess.run(["chpasswd"], input=f"{username}:{password}",
+                                 capture_output=True, text=True)
+            if res.returncode != 0:
+                raise PolicyError(f"could not set password: {res.stderr.strip()}")
+            subprocess.run(["usermod", "-aG", "kosher-admin", username], check=False)
 
-        # Through _new_user, so the administrator gets the same default
-        # category floor as any account. Built directly, this account had
-        # NO categories: the first real family test found gambling, dating
-        # and VPN sites all open for the admin — "filtered" that filtered
-        # nothing, on the one account every machine has.
-        admin = self._new_user(uid, username, "filtered", admin=True)
-        admin.admin = True
-        self.policy.users.append(admin)
-        self._save_and_apply()
-        log.info("first admin created: %s (uid %d)", username, uid)
-        return GLib.Variant("(i)", (uid,))
+            # Through _new_user, so the administrator gets the same default
+            # category floor as any account. Built directly, this account had
+            # NO categories: the first real family test found gambling, dating
+            # and VPN sites all open for the admin — "filtered" that filtered
+            # nothing, on the one account every machine has.
+            admin = self._new_user(uid, username, "filtered", admin=True)
+            admin.admin = True
+            self.policy.users.append(admin)
+            self._save_and_apply()
+        except Exception:
+            # Nothing half made: an account this call created goes again, so
+            # the same name works the next time the button is pressed.
+            if existing is None:
+                try:
+                    self._accounts_delete_user(uid)
+                except Exception:  # noqa: BLE001 - report the original failure
+                    log.exception("could not remove the half-created account %s", username)
+            raise
+        return uid
 
     def impl_NetworkStatus(self):
         from . import wifi
@@ -4227,6 +4327,37 @@ class Daemon:
         return None
 
     def impl_FinishSetup(self, guardian_password: str, grub_password: str):
+        def guardian() -> None:
+            if guardian_password:
+                self.guardian.set_password(guardian_password, replace=True)
+                self.policy.guardian_enabled = True
+                self._save_and_apply()
+
+        self._finish_setup(guardian, grub_password)
+        return None
+
+    def impl_FinishSetupWithGuardianAccount(self, username: str, full_name: str,
+                                            password: str, two_way: bool,
+                                            grub_password: str):
+        """Finish setup with a second administrator as the guardian (#80).
+        The password typed for the guardian is their login password."""
+        first = next((u for u in self.policy.users if u.admin), None)
+
+        def guardian() -> None:
+            if username == first.username:
+                raise PolicyError(f"{username} is the administrator already; the guardian "
+                                  "needs an account of their own")
+            uid = self._make_admin(username, full_name, password)
+            self._set_guards(first.uid, uid, two_way)
+            log.info("guardian account created: %s (uid %d)", username, uid)
+
+        self._finish_setup(guardian, grub_password)
+        return None
+
+    def _finish_setup(self, guardian, grub_password: str) -> None:
+        """The guardian goes last, after everything that can fail: a step
+        that failed after it left a guardian behind that the person, back on
+        the wizard's page, had no way to change."""
         if not any(u.admin for u in self.policy.users):
             raise PolicyError("create the administrator account first")
         from . import disksecurity
@@ -4235,18 +4366,14 @@ class Daemon:
             disksecurity.require_ready()
         except disksecurity.DiskError as exc:
             raise PolicyError(str(exc)) from None
-        if guardian_password:
-            self.guardian.set_password(guardian_password)
-            self.policy.guardian_enabled = True
-            self._save_and_apply()
         if grub_password:
             self._set_grub_password(grub_password)
+        guardian()
         SETUP_STAMP.parent.mkdir(parents=True, exist_ok=True)
         SETUP_STAMP.write_text("1\n")
         subprocess.run(["systemctl", "disable", "kosher-firstboot.service"],
                        capture_output=True)
         log.info("initial setup complete")
-        return None
 
     @staticmethod
     def _set_grub_password(password: str) -> None:
@@ -4394,15 +4521,43 @@ class Daemon:
         return GLib.Variant("(bib)", (
             self.sessions.is_unlocked(_uid),
             int(self.sessions.seconds_remaining(_uid)),
-            not self.policy.guardian_enabled or self.sessions.has_guardian(_uid),
+            self.sessions.has_guardian(_uid, approvers(self.policy, _uid)),
         ))
 
+    def impl_GuardianNeeded(self, *, _uid: int):
+        """Who still has to approve before the caller's next protected
+        change. The apps ask this rather than remember it: the approval runs
+        out here, not in the window."""
+        everyone = approvers(self.policy, _uid)
+
+        def named(who) -> list[dict]:
+            return [{"uid": a, "username": "" if a == SHARED else self._name_of(a)}
+                    for a in who]
+
+        return GLib.Variant("(s)", (json.dumps({
+            "mode": self.policy.guardian_mode,
+            "minutes": int(self.sessions.ttl // 60),
+            "approvers": named(self.sessions.outstanding(_uid, everyone)),
+            # Changing the guardian asks all of them again.
+            "everyone": named(everyone),
+        }),))
+
     def impl_VerifyGuardian(self, password: str, *, _uid: int):
-        if not self.policy.guardian_enabled:
+        """The one password outstanding, whoever's it is."""
+        needed = approvers(self.policy, _uid)
+        waiting = self.sessions.outstanding(_uid, needed) or list(needed)
+        if not waiting:
             return None
-        if not self.guardian.verify(password):
-            raise GuardianError("guardian password incorrect")
-        self.sessions.grant_guardian(_uid)
+        if len(waiting) > 1:
+            raise GuardianError(self._approval_wanted(waiting))
+        self._approve(_uid, waiting[0], password)
+        return None
+
+    def impl_VerifyGuardianAccount(self, approver: int, password: str, *, _uid: int):
+        if approver not in approvers(self.policy, _uid):
+            raise GuardianError(f"{self._name_of(approver)} does not approve changes "
+                                "made from this account")
+        self._approve(_uid, approver, password)
         return None
 
     # ---- Guardian --------------------------------------------------------
@@ -4410,16 +4565,65 @@ class Daemon:
     def impl_IsEnabled(self):
         return GLib.Variant("(b)", (self.policy.guardian_enabled,))
 
-    def impl_SetGuardianPassword(self, old_password: str, new_password: str):
-        self.guardian.set_password(new_password, old_password or None)
-        if not self.policy.guardian_enabled:
+    def impl_SetGuardianPassword(self, old_password: str, new_password: str, *, _uid: int):
+        """Set the shared password, change it, or go over to it from a
+        guardian account. Whoever is the guardian now approves that, in a
+        call just before this one or with `old_password`."""
+        needed = approvers(self.policy, _uid)
+        if not self.sessions.has_guardian(_uid, needed, fresh=True):
+            self._take_approval(_uid, needed, old_password, fresh=True)
+        self.guardian.set_password(new_password, replace=True)
+        if self.policy.guardian_mode != "password":
             self.policy.guardian_enabled = True
+            self.policy.guards = []
             self._save_and_apply()
+        self.sessions.forget_guardians()
         return None
+
+    def impl_SetGuardianAccounts(self, guarded: int, guardian: int, two_way: bool,
+                                 passwords_json: str, *, _uid: int):
+        """Make one administrator the guardian of another, or of each other.
+
+        The other administrator types their login password (`passwords_json`,
+        uid to password) for everyone of the two who is not the caller. It is
+        their consent: without it, whoever opened this page first could lock
+        the other out of the settings. It also shows that the guardian has a
+        password and knows it, since nothing could be approved otherwise.
+        """
+        passwords = {int(k): str(v) for k, v in json.loads(passwords_json or "{}").items()}
+        if guarded == guardian:
+            raise PolicyError("an administrator cannot be their own guardian")
+        for uid in (guarded, guardian):
+            user = self._managed(uid)
+            if not user.admin:
+                raise PolicyError(f"{user.username} is not an administrator; make them "
+                                  "one first")
+            login = self._account_password(uid)
+            if not login.is_set:
+                raise PolicyError(f"{user.username} has not chosen a password yet. They "
+                                  "choose one the first time they sign in")
+            # A guardian who just approved this change has agreed to it.
+            agreed = uid == _uid or self.sessions.has_guardian(_uid, (uid,), fresh=True)
+            if not agreed and not (passwords.get(uid) and login.verify(passwords[uid])):
+                raise GuardianError(f"that is not {user.username}'s password")
+        self._set_guards(guarded, guardian, two_way)
+        return None
+
+    def _set_guards(self, guarded: int, guardian: int, two_way: bool) -> None:
+        self.policy.guardian_enabled = True
+        self.policy.guards = [{"guarded": guarded, "guardian": guardian}]
+        if two_way:
+            self.policy.guards.append({"guarded": guardian, "guardian": guarded})
+        self._save_and_apply()
+        self.guardian.clear()
+        self.sessions.forget_guardians()
 
     def impl_DisableGuardian(self, _guardian_pw: str):
         self.policy.guardian_enabled = False
+        self.policy.guards = []
         self._save_and_apply()
+        self.guardian.clear()
+        self.sessions.forget_guardians()
         return None
 
 

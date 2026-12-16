@@ -110,7 +110,7 @@ steps = [
     (b"Full name",           "Boot Test"),
     (b"Password: ",          "boot-test-pw-1"),
     (b"Confirm password: ",  "boot-test-pw-1"),
-    (b"guardian password",   "n"),
+    (b"Guardian [1]: ",      "1"),
 ]
 if ENCRYPTED:
     steps += [

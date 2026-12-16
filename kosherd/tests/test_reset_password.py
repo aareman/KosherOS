@@ -74,11 +74,11 @@ def test_an_account_this_machine_does_not_manage_is_refused():
         daemon.impl_ResetPassword(4242)
 
 
-def test_it_is_account_management_and_needs_no_guardian_password():
-    # A parent should not need the other parent present to let a child back
-    # into their own account, and this weakens no filter.
+def test_it_is_account_management_and_takes_the_guardians_approval():
+    # Whoever signs in next chooses the password, so an administrator could
+    # take over an account with wider settings than their own (#80).
     assert access.ACTIONS["ResetPassword"] == access.ACTION_MANAGE_USERS
-    assert "ResetPassword" not in access.GUARDIAN_GATED
+    assert "ResetPassword" in access.GUARDIAN_GATED
 
 
 def test_it_is_written_down_as_a_change_to_that_account():

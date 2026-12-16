@@ -32,7 +32,8 @@ from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 from . import labels  # noqa: E402
 from .common import (banner_slot, clear, confirm, error_text, pointer_cursors,  # noqa: E501
                      run_async, tag)  # noqa: E402
-from .dialogs import ListEditDialog, boot_menu_dialog, guardian_dialog  # noqa: E402
+from .dialogs import ListEditDialog, boot_menu_dialog  # noqa: E402
+from .guardian import GuardianDialog, summary as guardian_summary  # noqa: E402
 
 
 def health_rows(status: dict | None) -> list[tuple[str, str, bool]]:
@@ -152,12 +153,12 @@ class ProtectionPage(_Page):
 
         locking = Adw.PreferencesGroup(
             title="Administrator access",
-            description=("Only administrators can change these settings. A guardian password adds an "
-                "extra check before reducing filter restrictions."))
+            description=("Only administrators can change these settings. A guardian is a second "
+                "person who approves the changes."))
         self.guardian_row = Adw.ActionRow(
-            title="Guardian password", subtitle="—", activatable=True)
+            title="Guardian", subtitle="—", subtitle_lines=3, activatable=True)
         self.guardian_row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-        self.guardian_row.connect("activated", lambda _r: guardian_dialog(win))
+        self.guardian_row.connect("activated", lambda _r: GuardianDialog(win).present(win))
         locking.add(self.guardian_row)
         self.boot_row = Adw.ActionRow(title="Boot menu password", subtitle="Checking…",
                                       activatable=True, subtitle_lines=3)
@@ -194,11 +195,7 @@ class ProtectionPage(_Page):
         run_async(self.win.client.boot_menu_protected, show_boot,
                   lambda e: self.boot_row.set_subtitle(f"Could not read: {error_text(e)}"))
 
-        on = self.win.policy.get("guardian", {}).get("enabled", False)
-        self.guardian_row.set_subtitle(
-            "Enabled. Required once per session to reduce filtering restrictions."
-            if on else ("Disabled. Administrators can change filtering without an additional "
-                "password."))
+        self.guardian_row.set_subtitle(guardian_summary(self.win.policy))
 
     def _check(self) -> None:
         self.win.toast("Checking the filter…")
@@ -208,14 +205,10 @@ class ProtectionPage(_Page):
         wanted = switch.get_active()
         if wanted == self.win.policy.get("adblock", {}).get("enabled", True):
             return
-        if wanted:
-            self.win.call(lambda: self.win.client.set_adblock(True),
-                          done_msg="Ads and trackers are blocked for everyone")
-            return
-        # Switching OFF is the guardian-gated direction.
         self.win.with_guardian(lambda pw: self.win.call(
-            lambda: self.win.client.set_adblock(False, pw),
-            done_msg="Ad blocking is off"))
+            lambda: self.win.client.set_adblock(wanted, pw),
+            done_msg="Ads and trackers are blocked for everyone" if wanted
+            else "Ad blocking is off"), on_cancel=self.refresh)
 
 
 class AdvancedPage(_Page):
@@ -662,11 +655,12 @@ class AppsPage(_Page):
                                         use_markup=False)
                     btn = Gtk.Button(label="Approve", valign=Gtk.Align.CENTER)
                     btn.add_css_class("suggested-action")
-                    btn.connect("clicked", lambda _b, a=app: self.win.call(
-                        lambda: self.win.client.approve_app(
-                            a["ref"], a["name"], a.get("summary", "")),
-                        refresh=False, done_msg=f"{a['name']} approved")
-                        or GLib.timeout_add(400, lambda: (self.refresh(), False)[1]))
+                    btn.connect("clicked", lambda _b, a=app: self.win.with_guardian(
+                        lambda _pw: self.win.call(
+                            lambda: self.win.client.approve_app(
+                                a["ref"], a["name"], a.get("summary", "")),
+                            refresh=False, done_msg=f"{a['name']} approved",
+                            on_done=self.refresh)))
                     row.add_suffix(btn)
                     self.results_box.append(row)
 

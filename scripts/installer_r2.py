@@ -75,6 +75,27 @@ def manifest(path, version, image):
                 sha256=sha, url=f"{PUBLIC}/{key}")
 
 
+def publish_latest(client, bucket, info, repo):
+    # Both destinations use the verified manifest. Do not cache the moving pointer.
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("Invalid repository")
+    release = f"https://github.com/{repo}/releases/tag/{info['version']}"
+    page = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stable installer {info['version']}</title>
+<style>body{{max-width:36rem;margin:12vh auto;padding:1rem;background:#fff8f4;
+color:#321323;font:1.2rem/1.6 system-ui}}a{{color:#a00d41}}</style>
+<h1>Stable installer {info['version']}</h1>
+<p><a href="{info['url']}">Download the x86_64 ISO</a> ({info['bytes']:,} bytes)</p>
+<p><a href="{release}">Release notes and signed checksums</a></p>
+<p>Verify the download and back up your files before installing.
+Installation erases the selected disk.</p></html>"""
+    for key, data, mime in [("latest.json", json.dumps(info, indent=2) + "\n", "application/json"),
+                            ("latest.html", page, "text/html; charset=utf-8")]:
+        client.put_object(Bucket=bucket, Key=key, Body=data.encode(), ContentType=mime,
+                          CacheControl="no-store")
+
+
 def main(action):
     import boto3
     from botocore.config import Config
@@ -99,13 +120,13 @@ def main(action):
         with path.open("rb") as stream:
             upload(client, bucket, info["url"].removeprefix(PUBLIC + "/"), stream, info["sha256"])
         Path("installer.json").write_text(json.dumps(info, indent=2) + "\n")
-        Path("SHA256SUMS").write_text(f"{info['sha256']}  {path.name}\n")
+        Path("SHA256SUMS").write_text(f"{info['sha256']}  {path.name}\n"
+                                      f"# {info['version']} {info['image']}\n")
         print(info["url"], info["bytes"], "bytes")
     elif action == "latest":
         if json.loads(Path("installer.json").read_text()) != info:
             raise ValueError("Manifest changed")
-        client.put_object(Bucket=bucket, Key="latest.json", Body=Path("installer.json").read_bytes(),
-                          ContentType="application/json", CacheControl="no-store")
+        publish_latest(client, bucket, info, os.environ["GITHUB_REPOSITORY"])
     else:
         raise ValueError("Unknown action")
 

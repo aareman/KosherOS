@@ -113,3 +113,27 @@ def test_probe_only_and_release_permissions():
     assert workflow.index("installer_r2.py upload") < workflow.index("installer-assets.sh")
     assert workflow.index("installer-assets.sh") < workflow.index("gh release edit")
     assert workflow.index("gh release edit") < workflow.index("installer_r2.py latest")
+
+
+def test_only_the_tested_hash_can_advance_stable():
+    yaml = pytest.importorskip("yaml")
+    workflow = yaml.safe_load((ROOT / ".github/workflows/release-stable.yml").read_text())
+    steps = workflow["jobs"]["promote"]["steps"]
+    changes = [step for step in steps if "gh release edit" in step.get("run", "")
+               or "installer_r2.py latest" in step.get("run", "")]
+    assert len(changes) == 2
+    for step in changes:
+        assert step["if"] == "inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha"
+
+
+def test_latest_page_and_manifest_link_the_same_bytes(client, tmp_path):
+    path = tmp_path / "OS-1.2.3-x86_64.iso"
+    path.write_bytes(DATA)
+    info = r2.manifest(path, "v1.2.3", "sha256:" + "a" * 64)
+    r2.publish_latest(client, "bucket", info, "owner/repo")
+    objects = {call.kwargs["Key"]: call.kwargs for call in client.put_object.call_args_list}
+    assert set(objects) == {"latest.json", "latest.html"}
+    for item in objects.values():
+        assert info["url"].encode() in item["Body"]
+        assert item["CacheControl"] == "no-store"
+    assert b"github.com/owner/repo/releases/tag/v1.2.3" in objects["latest.html"]["Body"]

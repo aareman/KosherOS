@@ -860,6 +860,8 @@ class DemoClient:
     def disconnect_signals(self, subscription):
         if subscription == 2:
             self._on_update_progress = self._on_update_finished = None
+        elif subscription == 4:
+            self._on_wifi_sign_in = None
 
     def list_channels(self):
         from kosherd import updates
@@ -907,6 +909,14 @@ class DemoClient:
         return [{"ssid": "Home", "signal": 82, "secured": True, "active": False},
                 {"ssid": "Shul Guest", "signal": 61, "secured": False, "active": False},
                 {"ssid": "Next door", "signal": 34, "secured": True, "active": False}]
+
+    def wifi_sign_in(self):
+        """The demo network has no captive portal."""
+        return ""
+
+    def connect_wifi_sign_in(self, on_change):
+        self._on_wifi_sign_in = on_change
+        return 4
 
     def connect_wifi(self, ssid, password=""):
         if ssid == "Home" and password != "letmein":

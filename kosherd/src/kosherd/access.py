@@ -37,7 +37,7 @@ ACTION_APPLY_UPDATES = "org.kosherlinux.apply-updates"
 ACTION_MANAGE_GUARDIAN = "org.kosherlinux.manage-guardian"
 # Granted to every active local user: a test machine's network (#307).
 # kosherd itself refuses anyone whose administrator has not turned "Test
-# KosherOS in virtual machines" on for them (UserPolicy.test_vms).
+# POM OS in virtual machines" on for them (UserPolicy.test_vms).
 ACTION_USE_TEST_VMS = "org.kosherlinux.use-test-vms"
 
 # method -> polkit action.

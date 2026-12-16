@@ -143,7 +143,7 @@ DEFAULT_LAYOUT = "classic"
 COMPOSITORS = ("niri", "hyprland", "umbriel")
 DEFAULT_COMPOSITOR = "niri"
 
-# How often the computer fetches a new KosherOS version on its own (#19).
+# How often the computer fetches a new POM OS version on its own (#19).
 # The download is staged for the next restart; nothing restarts by itself.
 #   off       only when an administrator presses Check
 #   daily … monthly   that often, counted from the last check that worked
@@ -330,7 +330,7 @@ class UserPolicy:
     # tools on, and off by default: what arrives over the connection is not
     # read by the filter.
     ssh_in: bool = False
-    # May this account run KosherOS test machines with a network of their
+    # May this account run POM OS test machines with a network of their
     # own (#307, testvm.py)? Only with developer tools on, and off by
     # default. A test machine's traffic leaves as the kosher-testvm system
     # identity instead of as this account: family DNS, only to addresses

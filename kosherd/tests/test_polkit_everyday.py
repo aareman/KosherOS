@@ -1,6 +1,6 @@
 """The polkit rule that lets an administrator change the time zone.
 
-KosherOS has no polkit admin identities at all (40-kosher-no-admin.rules),
+POM OS has no polkit admin identities at all (40-kosher-no-admin.rules),
 which is right for "rebase the OS" and wrong for "set the clock": GNOME
 Settings said "some settings are locked" to the person who set the
 computer up. 45-kosher-admin-system.rules grants a named list of everyday

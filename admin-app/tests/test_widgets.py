@@ -340,7 +340,7 @@ def test_the_summary_says_how_many_ship_and_how_many_you_changed():
                                        "remove": ["heck"], "shipped": 119}))
     dialog = dialogs.ListEditDialog(win, "wordlist.json", "Bad language", "", "word")
     drain()
-    assert dialog.summary.get_title() == "119 come with KosherOS · you added 1 · you removed 1"
+    assert dialog.summary.get_title() == "119 come with POM OS · you added 1 · you removed 1"
 
 
 def test_saving_a_list_sends_exactly_what_is_shown():
@@ -2525,7 +2525,12 @@ def _real_window():
     was_admin = admin.Window._not_an_admin
     admin.Window._not_an_admin = lambda self: False
     win = admin.Window()
-    drain()
+    # Wait for the sample family to load even on a busy builder.
+    import time
+    until = time.monotonic() + 3
+    while not win._landed and time.monotonic() < until:
+        time.sleep(0.005)
+        drain()
 
     def restore():
         admin.DaemonClient = original
@@ -3396,9 +3401,9 @@ def test_switching_sign_in_over_ssh_on_calls_the_daemon():
 def test_test_machines_are_offered_only_with_developer_tools_on():
     _win, page = _detail_for(a_user(mode="filtered"))
     with pytest.raises(AssertionError):
-        _row_named(page, "Test KosherOS in virtual machines")
+        _row_named(page, "Test POM OS in virtual machines")
     _win, page = _detail_for(a_user(mode="filtered", developer_tools=True))
-    row = _row_named(page, "Test KosherOS in virtual machines")
+    row = _row_named(page, "Test POM OS in virtual machines")
     assert not row.get_active()
     # it says what still applies and what does not
     assert "family DNS" in row.get_subtitle()
@@ -3407,7 +3412,7 @@ def test_test_machines_are_offered_only_with_developer_tools_on():
 
 def test_switching_test_machines_on_calls_the_daemon():
     win, page = _detail_for(a_user(mode="filtered", developer_tools=True))
-    _row_named(page, "Test KosherOS in virtual machines").set_active(True)
+    _row_named(page, "Test POM OS in virtual machines").set_active(True)
     drain()
     assert ("set_test_vms", 1001, True) in win.client.calls
 

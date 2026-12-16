@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate KosherOS's SearXNG settings against the SearXNG in the image.
+"""Validate POM OS's SearXNG settings against the SearXNG in the image.
 
 Run at image build. Both halves of this caught a real bug that had already
 shipped: an invalid `preferences.lock` entry stopped the engine starting at

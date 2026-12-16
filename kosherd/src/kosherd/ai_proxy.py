@@ -1,6 +1,6 @@
 """mitmproxy addon: AI answers in the browser pass the account's filter.
 
-Runs after the main KosherOS addon and reuses its policy, word list, scorer
+Runs after the main POM OS addon and reuses its policy, word list, scorer
 and picture detector. It touches only the responses that carry an answer:
 ChatGPT's line-by-line conversation stream, ChatGPT's and Claude's event
 streams, and the JSON of a conversation being opened. Everything else on

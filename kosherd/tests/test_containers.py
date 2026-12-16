@@ -197,7 +197,7 @@ def test_the_tools_inside_a_container_are_pointed_at_it():
                 "CARGO_HTTP_CAINFO", "GIT_SSL_CAINFO", "NIX_SSL_CERT_FILE"):
         assert env[var] == inside, var
     assert env["DENO_TLS_CA_STORE"] == "system" and env["UV_NATIVE_TLS"] == "1"
-    assert CONF.lstrip("#").strip().startswith("KosherOS") and "[containers]" in CONF
+    assert CONF.lstrip("#").strip().startswith("POM OS") and "[containers]" in CONF
     # The same set the host gives a login shell, so a tool behaves the
     # same inside and out.
     host = (FILES / "etc/profile.d/kosher-ca.sh").read_text()

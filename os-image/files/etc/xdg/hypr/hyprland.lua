@@ -1,4 +1,4 @@
--- KosherOS: the advanced desktop on Hyprland, with the Noctalia shell.
+-- POM OS: the advanced desktop on Hyprland, with the Noctalia shell.
 --
 -- Hyprland reads ~/.config/hypr/hyprland.lua if it exists and this file
 -- otherwise, so this is what every account gets until it writes its own.
@@ -97,7 +97,7 @@ hl.config({
 
     misc = {
         -- Hyprland's own wallpapers are not in the image; Noctalia draws
-        -- the KosherOS one. Until it does, a plain colour.
+        -- the POM OS one. Until it does, a plain colour.
         force_default_wallpaper  = 0,
         disable_hyprland_logo    = true,
         disable_splash_rendering = true,

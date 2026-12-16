@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS: apply this account's desktop layout
+Description=POM OS: apply this account's desktop layout
 Documentation=file:///usr/share/doc/kosher/desktop.md
 # Runs once per graphical sign-in, as the person signing in. It asks
 # kosherd which layout is theirs and writes that layout's GNOME settings

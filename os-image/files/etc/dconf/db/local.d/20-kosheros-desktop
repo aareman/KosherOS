@@ -16,7 +16,7 @@ enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 
 # desktop down with it. Locked: the same answer for every account.
 allow-extension-installation=false
 # GNOME's "Welcome to GNOME" dialog explains GNOME and offers a tour of
-# it. KosherOS has its own welcome (kosher-welcome, from an autostart
+# it. POM OS has its own welcome (kosher-welcome, from an autostart
 # entry) that explains this computer, differently to an administrator and
 # to a managed user. The Shell shows its dialog when this is below the
 # running version; a version it will not reach, locked for every account.
@@ -28,7 +28,7 @@ welcome-dialog-last-shown-version='99'
 hide-overview-on-startup=true
 # The start button is ArcMenu's (below), which takes the place of this
 # one when both are enabled. Should ArcMenu be missing from a build, this
-# is the fallback: the Bais Hamikdosh on Dash to Panel's own apps button.
+# is the fallback: the seed grid on Dash to Panel's own apps button.
 show-apps-icon-file='/usr/share/pixmaps/kosheros-home.png'
 show-apps-icon-side-padding=10
 # Group windows of one app under one icon and cycle them on click, the
@@ -50,43 +50,36 @@ highlight-appicon-hover-border-radius=10
 tray-padding=6
 status-icon-padding=6
 trans-use-custom-bg=true
-trans-bg-color='#0b1a33'
+trans-bg-color='#291120'
 trans-use-custom-opacity=true
 trans-panel-opacity=0.88
 trans-use-dynamic-opacity=false
 trans-use-border=true
 trans-border-width=1
 trans-border-use-custom-color=true
-trans-border-custom-color='rgba(210,225,245,0.16)'
+trans-border-custom-color='rgba(255,215,230,0.16)'
 dot-style-focused='DASHES'
 dot-style-unfocused='DOTS'
 dot-color-override=true
-dot-color-1='#8bb8ff'
-dot-color-2='#8bb8ff'
-dot-color-3='#8bb8ff'
-dot-color-4='#8bb8ff'
-focus-highlight-color='#8bb8ff'
+dot-color-1='#ff91ac'
+dot-color-2='#ff91ac'
+dot-color-3='#ff91ac'
+dot-color-4='#ff91ac'
+focus-highlight-color='#ff91ac'
 focus-highlight-opacity=18
-highlight-appicon-hover-background-color='rgba(210,225,245,0.12)'
-highlight-appicon-pressed-background-color='rgba(210,225,245,0.20)'
+highlight-appicon-hover-background-color='rgba(255,215,230,0.12)'
+highlight-appicon-pressed-background-color='rgba(255,215,230,0.20)'
 
 [org/gnome/shell/extensions/arcmenu]
-# The start menu. A picture alone does not say "this is where the apps
-# are" to someone who has never seen it, so the button is the Bais
-# Hamikdosh AND the word "Apps", on a filled pill so it stands out from the
-# taskbar's other icons. The Windows-style layout: pinned apps, an
-# all-apps list, search — what most people's hands already know.
+# A seed grid and a label distinguish Apps from the Admin icon.
 menu-button-appearance='Icon_Text'
 menu-button-text='Apps'
-# The front of the Bais Hamikdosh in the brand blue, not the KosherOS mark:
-# the mark is the admin app's icon, and on the taskbar it read as "admin"
-# rather than "your apps". The pill is cream so the blue and the word stand on it.
 menu-button-icon='/usr/share/pixmaps/kosheros-home.png'
 menu-button-icon-size=24
 menu-button-padding=6
 menu-button-bg-color=(true, 'rgba(250,247,240,0.96)')
 menu-button-hover-bg-color=(true, 'rgba(255,255,255,1.0)')
-menu-button-fg-color=(true, 'rgb(29,78,216)')
+menu-button-fg-color=(true, 'rgb(174,25,68)')
 menu-button-border-radius=(true, 10)
 menu-layout='windows'
 hide-overview-on-startup=true

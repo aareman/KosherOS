@@ -1,6 +1,6 @@
 """The machine has to introduce itself by name.
 
-`echo kosheros > /etc/hostname` in a Containerfile RUN does nothing: the
+`echo pom-os > /etc/hostname` in a Containerfile RUN does nothing: the
 container engine bind-mounts that file over the build container, so the
 write lands on a temporary file and the image ships an empty one. systemd
 then falls back to DEFAULT_HOSTNAME, which Fedora sets to "fedora", and
@@ -23,7 +23,7 @@ CONTAINERFILE = ROOT / "os-image/Containerfile"
 def test_the_hostname_is_shipped_as_a_file():
     hostname = FILES / "etc/hostname"
     assert hostname.exists(), "no /etc/hostname in the image files"
-    assert hostname.read_text().strip() == "kosheros"
+    assert hostname.read_text().strip() == "pom-os"
 
 
 def test_the_hostname_is_copied_and_not_written_in_a_run():
@@ -40,7 +40,7 @@ def test_the_fallback_hostname_is_ours_too():
     # systemd uses DEFAULT_HOSTNAME whenever /etc/hostname is absent or
     # empty, which is precisely the state that caused this.
     body = CONTAINERFILE.read_text()
-    assert "DEFAULT_HOSTNAME=kosheros" in body
+    assert "DEFAULT_HOSTNAME=pom-os" in body
 
 
 def test_the_other_files_the_engine_mounts_are_not_written_either():

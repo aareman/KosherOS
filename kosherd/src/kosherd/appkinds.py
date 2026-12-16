@@ -1,8 +1,8 @@
-"""The kinds of app KosherOS sorts the store into, and blocks by.
+"""The kinds of app POM OS sorts the store into, and blocks by.
 
 Flathub describes every app with freedesktop menu categories (Network,
 Game, AudioVideo, ...): dozens of them, several per app, and not a
-vocabulary a parent should have to learn. KosherOS folds them into ten
+vocabulary a parent should have to learn. POM OS folds them into ten
 kinds — Internet, Work, Learning, Games, Music, Pictures & video,
 Developer tools, Fonts, Utilities and Everything else — which are the shelves
 the Store shows and the switches an administrator blocks with. One

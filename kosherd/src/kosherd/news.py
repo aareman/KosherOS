@@ -1,7 +1,7 @@
-"""What is new in KosherOS: one short file per change worth telling about.
+"""What is new in POM OS: one short file per change worth telling about.
 
 The files are data/news/DATE-NAME.md, shipped in the image, so What's new in
-KosherOS Admin reads them with no internet. scripts/release-notes.py writes
+POM OS Admin reads them with no internet. scripts/release-notes.py writes
 the weekly GitHub release from the same files, so both say the same thing.
 
     # Sign in to hotel and airport Wi-Fi

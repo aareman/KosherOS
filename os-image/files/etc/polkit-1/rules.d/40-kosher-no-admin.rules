@@ -1,4 +1,4 @@
-// Kosher Linux: there are NO polkit admin identities for stock actions.
+// POM OS: there are NO polkit admin identities for stock actions.
 // Every stock action that defaults to auth_admin (adding flatpak remotes,
 // rpm-ostree rebase, NetworkManager system changes, ...) becomes
 // unsatisfiable. Admin capability exists ONLY through the org.kosherlinux.*

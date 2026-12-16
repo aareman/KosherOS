@@ -150,7 +150,7 @@ def _flathub_status(ref: str) -> int | None:
     import urllib.request
 
     request = urllib.request.Request(FLATHUB_APP.format(ref), method="HEAD",
-                                     headers={"User-Agent": "KosherOS catalog test"})
+                                     headers={"User-Agent": "POM OS catalog test"})
     try:
         with urllib.request.urlopen(request, timeout=10) as answer:
             return answer.status

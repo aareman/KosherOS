@@ -30,7 +30,7 @@ def web_url(value) -> str:
 def fetch_bytes(url: str, limit: int = 8 * 1024 * 1024) -> bytes:
     if not web_url(url):
         raise DetailsError("This link is not a web address.")
-    request = Request(url, headers={"User-Agent": "KosherOS-Store/1.0"})
+    request = Request(url, headers={"User-Agent": "POM-OS-Store/1.0"})
     with urlopen(request, timeout=15) as response:
         if not web_url(response.url):
             raise DetailsError("The download redirected to an unsupported address.")

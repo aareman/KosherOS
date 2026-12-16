@@ -19,7 +19,7 @@ def test_the_overview_is_written_for_the_site_not_lifted_from_the_readme():
     page = (ROOT / "docs/overview.md").read_text()
     assert "<div align=" not in page and "<details>" not in page
     assert "[ci-shield]" not in page, "reference-style badges never resolve here"
-    assert page.startswith("# KosherOS")
+    assert page.startswith("# POM OS")
     generated = {"index.md", "releases.md", "third-party.md"}
     for target in set(re.findall(r"\]\(([a-z-]+\.md)\)", page)) - generated:
         assert (ROOT / "docs" / target).is_file(), target
@@ -47,7 +47,8 @@ def test_the_front_page_is_the_landing_template_and_everything_it_names_exists()
             assert page.is_file() or section.is_file(), target
         else:
             assert (ROOT / "docs" / target).is_file(), target
-    for asset in ("docs/stylesheets/home.css", "docs/javascripts/home.js", "docs/images/hero.jpg"):
+    for asset in ("docs/stylesheets/home.css", "docs/javascripts/home.js", "docs/images/desktop.jpg",
+                  "docs/images/desktop-dark.jpg"):
         assert (ROOT / asset).is_file(), asset
 
 
@@ -92,9 +93,9 @@ def test_no_page_on_the_site_hides_markdown_inside_raw_html():
 
 def test_the_releases_page_lists_every_release_newest_first():
     page = bd.releases_page([
-        {"tagName": "v0.1.0-pre.2", "name": "KosherOS 0.1.0-pre.2", "isPrerelease": True,
+        {"tagName": "v0.1.0-pre.2", "name": "POM OS 0.1.0-pre.2", "isPrerelease": True,
          "publishedAt": "2026-09-15T02:00:00Z", "isLatest": False, "body": "- Two"},
-        {"tagName": "v0.1.0-pre.1", "name": "KosherOS 0.1.0-pre.1", "isPrerelease": False,
+        {"tagName": "v0.1.0-pre.1", "name": "POM OS 0.1.0-pre.1", "isPrerelease": False,
          "publishedAt": "2026-09-14T02:00:00Z", "isLatest": True,
          "body": "- One\n\n**Promoted to the stable channel on 2026-09-14.**"},
     ])
@@ -125,7 +126,7 @@ Behind the scenes: five changes to the build tooling and the docs. Since **v0.1.
 
 
 def _release(n, body, **more):
-    return {"tagName": f"v0.1.0-pre.{n:03d}", "name": f"KosherOS 0.1.0-pre.{n:03d}",
+    return {"tagName": f"v0.1.0-pre.{n:03d}", "name": f"POM OS 0.1.0-pre.{n:03d}",
             "isPrerelease": True, "publishedAt": f"2026-09-{n:02d}T02:00:00Z",
             "isLatest": False, "body": body, **more}
 
@@ -173,10 +174,10 @@ def test_the_older_notes_are_flattened_the_same_way():
 
 
 def test_a_build_that_changes_nothing_says_so_in_one_line():
-    body = ("**Nothing on a KosherOS machine changes in this build.**\n\n"
+    body = ("**Nothing on a POM OS machine changes in this build.**\n\n"
             "Behind the scenes: two changes to the docs. Since **v0.1.0-pre.001**.")
     page = bd.releases_page([_release(2, body)])
-    assert "Nothing on a KosherOS machine changes in this build." in page
+    assert "Nothing on a POM OS machine changes in this build." in page
     assert "*Behind the scenes: two changes to the docs.*" in page
 
 
@@ -252,10 +253,10 @@ def test_the_releases_page_sorts_by_date_whatever_order_github_gives():
 
 
 def test_the_site_wears_the_products_own_colours():
-    # Sampled from branding/wallpaper.png, not a stock Material palette, so
+    # Sampled from branding/wallpapers/pair.jpg, not a stock Material palette, so
     # the site, the desktop and the boot splash read as one product.
     css = (ROOT / "docs/stylesheets/brand.css").read_text()
-    for value in ("#faf7f0", "#48423a", "#8f6a3f", "#1b1813", "#c99a66"):
+    for value in ("#fff8f2", "#34192a", "#a61743", "#291120", "#ff96af"):
         assert value in css, value
     for scheme in ('[data-md-color-scheme="default"]', '[data-md-color-scheme="slate"]'):
         assert scheme in css, scheme
@@ -267,22 +268,49 @@ def test_the_site_wears_the_products_own_colours():
 def test_the_cream_is_the_artworks_cream():
     from PIL import Image
 
-    wallpaper = Image.open(ROOT / "branding/wallpaper.png").convert("RGB")
+    wallpaper = Image.open(ROOT / "branding/wallpapers/pair.jpg").convert("RGB")
     wallpaper.thumbnail((80, 80))
     lights = [p for p in wallpaper.getdata() if min(p) > 200]
-    assert lights, "the artwork is a light sepia painting"
-    # Its paper is warm: more red than blue, which is what #faf7f0 is too.
+    assert lights, "the artwork is a warm still life"
+    # Its paper is warm: more red than blue, which is what #fff8f2 is too.
     average = tuple(sum(c[i] for c in lights) / len(lights) for i in range(3))
     assert average[0] > average[2], "warm, not a cool grey"
 
 
+def test_release_headings_remain_short_across_the_rename():
+    for product in ("KosherOS", "POM OS"):
+        assert bd.version_of({"name": f"{product} 0.29.3"}) == "0.29.3"
+
+
 def test_a_release_with_news_lists_the_news_and_leaves_the_rest_folded():
     body = ("### Sign in to hotel Wi-Fi\n\nA small window opens.\n\n"
-            "Find it in KosherOS Admin: Protection.\n\n### Charts\n\nSee each day.\n\n"
+            "Find it in POM OS Admin: Protection.\n\n### Charts\n\nSee each day.\n\n"
             "<details>\n<summary>One smaller change</summary>\n\n- A fix nobody needs here\n\n</details>\n\n"
             "[Every change since 0.29.3](https://example.test)\n")
     parts = bd.digest(body)
     assert parts["bullets"] == [
-        ("✨", "**Sign in to hotel Wi-Fi.** A small window opens. Find it in KosherOS Admin: Protection."),
+        ("✨", "**Sign in to hotel Wi-Fi.** A small window opens. Find it in POM OS Admin: Protection."),
         ("✨", "**Charts.** See each day.")]
     assert parts["notes"] == []
+
+
+def test_installer_links_are_bound_to_the_stable_version_and_checksum():
+    from types import SimpleNamespace
+
+    spec = importlib.util.spec_from_file_location("site_installer", ROOT / "scripts/site_installer.py")
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    sha = "b" * 64
+    url = f"{hook.PUBLIC}/releases/v1.2.3/{sha}/POM-OS-1.2.3-x86_64.iso"
+    info = dict(version="v1.2.3", sha256=sha, url=url, bytes=123456)
+    for change in (dict(version="v1.2.4"), dict(sha256="a" * 64), dict(bytes=-1),
+                   dict(url=url + "?redirect"), dict(url=url.replace(hook.PUBLIC, "https://example.org"))):
+        assert hook.installer(info | change) is None
+    page = SimpleNamespace(file=SimpleNamespace(src_uri="install.md"))
+    config = SimpleNamespace(extra={"installer": hook.installer(info)})
+    source = (ROOT / "docs/install.md").read_text()
+    html = hook.on_page_markdown(source, page, config)
+    assert url in html and f"`{sha}`" in html
+    assert "/releases/download/v1.2.3/SHA256SUMS.bundle" in html
+    config.extra["installer"] = None
+    assert "No stable ISO" in hook.on_page_markdown(source, page, config)

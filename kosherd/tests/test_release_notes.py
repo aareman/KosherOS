@@ -133,7 +133,7 @@ def test_a_build_of_housekeeping_says_nothing_changes_for_a_machine(monkeypatch)
         ("The site wears the artwork's cream", ["docs/stylesheets/brand.css", "mkdocs.yml"]),
     ])
     text = rn.notes("0.1.0-pre.030", "v0.1.0-pre.029", "HEAD", "ghcr.io/x/k", "no")
-    assert text.startswith("**Nothing on a KosherOS machine changes in this build.**\n")
+    assert text.startswith("**Nothing on a POM OS machine changes in this build.**\n")
     assert "## " not in text and "\n- " not in text
     assert "Behind the scenes: one change to the docs." in text
     assert "No new image" not in text, "already said: nothing changes"

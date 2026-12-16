@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS URL filter (mitmproxy, inspect mode)
+Description=POM OS URL filter (mitmproxy, inspect mode)
 After=kosher-firewall.service kosher-dns.service network.target systemd-tmpfiles-setup.service
 Wants=kosher-dns.service
 # Restarted on every policy change; see kosher-dns.service.

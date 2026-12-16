@@ -1,4 +1,4 @@
-/* KosherOS calm filter: the calmer versions of the addictive sites (#179).
+/* POM OS calm filter: the calmer versions of the addictive sites (#179).
  *
  * x.com, reddit, YouTube and facebook cannot always be blocked wholesale —
  * an article links a tweet you need, a reddit post holds the answer to a
@@ -232,7 +232,7 @@
     head.textContent = "That is " + count + " items — the end of this feed.";
     var tail = document.createElement("div");
     tail.style.cssText = "margin-top:6px;opacity:.7;font-size:13px;";
-    tail.textContent = "KosherOS ends these feeds on purpose. The site comes back fresh tomorrow.";
+    tail.textContent = "POM OS ends these feeds on purpose. The site comes back fresh tomorrow.";
     box.appendChild(head);
     box.appendChild(tail);
     return box;

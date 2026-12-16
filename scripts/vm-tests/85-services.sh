@@ -98,9 +98,9 @@ section "[N9] Nix still builds in its own sandbox"
 if ! command -v nix >/dev/null 2>&1; then
     . /etc/os-release
     if [ "${VARIANT_ID:-}" = kosheros ]; then
-        bad "[N9] Nix is missing from the KosherOS image"
+        bad "[N9] Nix is missing from the POM OS image"
     else
-        skip "[N9] Nix service hardening needs the KosherOS image, not the stage-1 VM"
+        skip "[N9] Nix service hardening needs the POM OS image, not the stage-1 VM"
     fi
     report
     exit $?

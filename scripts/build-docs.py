@@ -75,7 +75,7 @@ def releases_from_git() -> list[dict]:
         span = f"{prev}..{tag}" if prev else tag
         log = subprocess.run(["git", "log", "--format=- %s", span], check=True,
                              capture_output=True, text=True, cwd=ROOT).stdout.strip()
-        found.append({"tagName": tag, "name": f"KosherOS {tag[1:]}",
+        found.append({"tagName": tag, "name": f"POM OS {tag[1:]}",
                       "isPrerelease": "-pre." in tag, "publishedAt": "", "isLatest": False,
                       "body": log or "(no commits recorded locally)"})
     return found
@@ -187,8 +187,9 @@ def digest(body: str) -> dict:
 def version_of(release: dict) -> str:
     """'0.1.0-pre.057' — the heading, short enough for a table of contents."""
     name = release.get("name") or ""
-    if name.startswith("KosherOS "):
-        return name[len("KosherOS "):]
+    for prefix in ("POM OS ", "KosherOS "):
+        if name.startswith(prefix):
+            return name[len(prefix):]
     tag = release.get("tagName") or name
     return tag[1:] if tag.startswith("v") else tag
 
@@ -285,7 +286,7 @@ def main(argv=None) -> int:
         # traceback. The same goes for a second preview, so that one says
         # where the first is instead.
         port = int(os.environ.get("KOSHER_DOCS_PORT", "8010"))
-        url = f"http://127.0.0.1:{port}/KosherOS/"
+        url = f"http://127.0.0.1:{port}/"
         with socket.socket() as probe:
             if probe.connect_ex(("127.0.0.1", port)) == 0:
                 print(f"Port {port} is in use; if that is the docs preview, it is at {url}")

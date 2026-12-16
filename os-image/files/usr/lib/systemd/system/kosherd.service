@@ -1,5 +1,5 @@
 [Unit]
-Description=Kosher Linux privileged management daemon
+Description=POM OS privileged management daemon
 Documentation=https://github.com/aareman/kosher-linux
 After=dbus.service kosher-firewall.service polkit.service
 Wants=kosher-firewall.service

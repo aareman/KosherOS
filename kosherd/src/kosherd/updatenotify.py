@@ -32,12 +32,12 @@ from . import news, updates
 
 log = logging.getLogger("kosher-update-notify")
 
-APP_NAME = "KosherOS"
+APP_NAME = "POM OS"
 ICON = "software-update-available-symbolic"
 INDICATOR_ID = "kosheros-update"
 INDICATOR_TITLE = "Update ready — restart to use it"
 EXPLAIN_SUMMARY = "Update ready"
-EXPLAIN_BODY = ("A new version of KosherOS is downloaded. Restart the computer "
+EXPLAIN_BODY = ("A new version of POM OS is downloaded. Restart the computer "
                 "to start using it. Anything open will be closed, so save your "
                 "work first.")
 RESTART_ACTION = "restart"
@@ -177,7 +177,7 @@ class NewsNotice:
                 body += f" And {rest} more."
             try:
                 self._ids.add(int(self._notify(
-                    "What's new in KosherOS", body, [DEFAULT_ACTION, "Read more", WHATS_NEW_ACTION, "Read more"]) or 0))
+                    "What's new in POM OS", body, [DEFAULT_ACTION, "Read more", WHATS_NEW_ACTION, "Read more"]) or 0))
             except Exception as e:  # noqa: BLE001 - told again next sign-in
                 log.warning("could not show the news notice: %s", e)
                 return

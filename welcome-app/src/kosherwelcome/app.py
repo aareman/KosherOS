@@ -27,6 +27,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
+from kosherd import gtktheme  # noqa: E402
 from kosherd.client import DaemonClient  # noqa: E402
 
 APP_ID = "org.kosherlinux.Welcome"
@@ -62,31 +63,31 @@ def first_name(settings: dict) -> str:
 # title, a paragraph, and rows of (icon, name, what it is).
 
 ADMIN_PAGES = (
-    ("Welcome to KosherOS, {name}",
-     "This computer is set up for a family. The internet is filtered for each "
-     "account separately, and you are an administrator, so you decide what each "
+    ("Welcome to POM OS, {name}",
+     "Everyone can use this computer differently. Give each person a separate "
+     "account. Since you are an administrator, you choose the apps and access each "
      "person gets.",
      ()),
     ("Where things are",
      "",
      (("go-home-symbolic", "Apps",
        "The button at the bottom left opens every program on this computer."),
-      ("security-high-symbolic", "KosherOS Admin",
+      ("security-high-symbolic", "POM OS Admin",
        "Family accounts, what each one may see, time limits, and what the filter has been doing."),
       ("system-software-install-symbolic", "Store",
        "Install apps. Each account gets the ones you have approved for it."),
       ("preferences-desktop-appearance-symbolic", "Look",
-       "Each person chooses their own desktop and how the taskbar looks."),
+       "Each person can choose their desktop, wallpaper and colors."),
       ("view-list-bullet-symbolic", "My Filter",
        "Shows an account its own rules in plain words."))),
     ("A few things to do first",
      "",
      (("system-users-symbolic", "Add an account for each person",
-       "In KosherOS Admin. Each one has its own filter settings."),
+       "In POM OS Admin. Each one has its own filter settings."),
       ("dialog-password-symbolic", "Set a guardian password if you want one",
        "Then changes to the filtering ask for a second password, even from an administrator."),
       ("software-update-available-symbolic", "Updates arrive on their own",
-       "KosherOS Admin shows when one is waiting to be installed."),
+       "POM OS Admin shows when one is waiting to be installed."),
       ("input-keyboard-symbolic", "Hebrew",
        "Alt+Shift switches the keyboard between English and Hebrew."))),
 )
@@ -104,7 +105,7 @@ USER_PAGES = (
       ("system-software-install-symbolic", "Store",
        "The apps you are allowed to install."),
       ("preferences-desktop-appearance-symbolic", "Look",
-       "Choose your desktop and how the taskbar looks."),
+       "Choose your desktop, wallpaper and colors."),
       ("view-list-bullet-symbolic", "My Filter",
        "Your own rules in plain words, and how much time you have today."))),
     ("Good to know",
@@ -118,7 +119,7 @@ USER_PAGES = (
 TIME_ROW = ("alarm-symbolic", "Your time",
             "You have {limit} on this computer each day. My Filter shows what is left.")
 
-BUTTONS = {"next": "Next", "back": "Back", "done": "Done", "admin": "Open KosherOS Admin"}
+BUTTONS = {"next": "Next", "back": "Back", "done": "Done", "admin": "Open POM OS Admin"}
 
 
 def pages_for(settings: dict) -> list[tuple[str, str, tuple]]:
@@ -161,8 +162,9 @@ def open_admin() -> None:
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application | None, *, client=None, home: Path | None = None):
-        super().__init__(application=app, title="Welcome to KosherOS",
+        super().__init__(application=app, title="Welcome to POM OS",
                          default_width=620, default_height=600)
+        gtktheme.install()
         self.client = client
         self.home = home
         self.pages: list = []
@@ -283,7 +285,7 @@ class Application(Adw.Application):
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="the KosherOS welcome, once per account")
+    p = argparse.ArgumentParser(description="the POM OS welcome, once per account")
     p.add_argument("--again", action="store_true", help="open it even if this account has seen it")
     args = p.parse_args(argv)
     if seen() and not args.again:

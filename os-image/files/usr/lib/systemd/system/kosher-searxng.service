@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS metasearch engine (SearXNG, loopback only)
+Description=POM OS metasearch engine (SearXNG, loopback only)
 After=kosher-firewall.service kosher-dns.service kosher-search-secret.service network-online.target
 Requires=kosher-search-secret.service
 Wants=kosher-dns.service

@@ -267,7 +267,7 @@ class DaemonClient:
         self._call("Profiles", "SetSshIn", "(ibs)", uid, bool(enabled), guardian_password)
 
     def set_test_vms(self, uid: int, enabled: bool, guardian_password: str = "") -> None:
-        """May the account run KosherOS test machines with a network of
+        """May the account run POM OS test machines with a network of
         their own (#307)? Needs developer tools on."""
         self._call("Profiles", "SetTestVms", "(ibs)", uid, bool(enabled), guardian_password)
 

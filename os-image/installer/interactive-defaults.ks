@@ -1,9 +1,9 @@
-# Anaconda's interactive defaults for the KosherOS web installer
+# Anaconda's interactive defaults for the POM OS web installer
 # (os-image/installer/Containerfile). Nothing here answers the disk
 # question: with no partitioning, the person picks the disk and confirms
 # what will be erased (#134).
 #
-# The payload: KosherOS from the ISO itself; the installed machine
+# The payload: POM OS from the ISO itself; the installed machine
 # follows @TARGET@ for updates.
 bootc --source-imgref oci:/usr/share/kosher/os-image --target-imgref @TARGET@
 timezone America/New_York --utc

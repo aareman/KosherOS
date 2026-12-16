@@ -15,7 +15,7 @@ account, so the firewall closes each developer account's pair to the
 others (nft.py), as it does Syncthing's web page: a family's other
 accounts do not reach somebody's dev servers.
 
-One pair per account, from its uid, clear of every port KosherOS uses
+One pair per account, from its uid, clear of every port POM OS uses
 (Syncthing's GUI from 8384, the search pages on 8888/8889, the filter's
 listeners from 29999). Two accounts whose uids are 400 apart would share
 a pair; a family computer has nowhere near that many.

@@ -9,7 +9,7 @@ password, and this session is what turns it into a sliding window.
 
 A guardian's approval works the same way: it is given once and covers the
 protected changes of the next 15 minutes. Only a protected change extends it.
-KosherOS Admin reads the activity feed every minute while it is open, and when
+POM OS Admin reads the activity feed every minute while it is open, and when
 any call extended the approval it never ran out on an open window (#80).
 
 Sessions are per-uid, in-memory only (a daemon restart or reboot clears

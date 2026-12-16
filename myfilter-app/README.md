@@ -19,7 +19,7 @@ the person in front of it.
 What it deliberately does **not** show is the filter's current health.
 `FilterStatus` stays admin-only, because "picture checking has backed off
 right now" tells someone when the machine is at its weakest. That belongs
-in KosherOS Admin, where it already is.
+in POM OS Admin, where it already is.
 
 ```sh
 kosher-my-filter

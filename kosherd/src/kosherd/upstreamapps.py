@@ -101,7 +101,7 @@ def package(ref: str) -> str:
     picks URLs and a key, so nothing else may reach that far."""
     name = ref[len(PREFIX):] if is_upstream(ref) else ""
     if name not in RELEASES and name not in OWN_LAYOUT:
-        raise UpstreamAppError(f"{ref!r} is not an app KosherOS knows how to fetch")
+        raise UpstreamAppError(f"{ref!r} is not an app POM OS knows how to fetch")
     return name
 
 

@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # (sourced by every login shell, and by Fedora's bashrc for the others.)
-# KosherOS: devenv's local proxy on ports an account may bind. Its default
+# POM OS: devenv's local proxy on ports an account may bind. Its default
 # is 127.0.0.1:80/443, and a port below 1024 makes devenv ask for sudo,
 # which nobody has here. Each account gets its own pair, the one the
 # firewall keeps for it alone (kosherd/devenvproxy.py: 7100 + 2 * (uid % 400),

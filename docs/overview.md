@@ -1,10 +1,12 @@
-# KosherOS
+# POM OS
 
-**A family computer that is filtered, locked down, and still a real computer.**
+**One computer. Many ways to use it.**
 
-A Linux distribution for frum families: a modern GNOME desktop on an immutable Fedora
-base, with a content filter that lives on the machine itself and a parent in charge
-without anyone having root. Powered by Fedora.
+A classroom in the morning, an art studio after school and a place to write code in the evening.
+POM OS is a Linux desktop for shared computers. Set up the apps, internet access and hours
+that fit each person in the family. Everyone gets their own desktop.
+
+Powered by Fedora.
 
 !!! warning "Pre-alpha"
 
@@ -17,23 +19,23 @@ without anyone having root. Powered by Fedora.
 ![The admin app: a sidebar listing every person in the family and the administration
 pages, with one person's page open](images/admin-person.png)
 
-## The idea
+## Sharing a computer
 
-KosherOS comes at filtering from a different direction: it builds the operating system
-around what a Jewish family needs. The filter runs on the machine, works for every browser
-and every app, cannot be uninstalled by the person it applies to, and is configured by a
-parent in the family's own words: *hide immodest pictures*,
-*replace bad language with a milder word*. It is also a kosher filter for Linux, which has
-not had one, and which many developers use.
+A student can use a handful of sites for homework. An illustrator can choose a drawing
+app and a distraction-free desktop. A developer can use the same machine to
+build software. Signing in switches between accounts, each with its own rules and files.
+See [what works](supported.md) before relying on a particular setup.
 
-Three ideas hold it together.
+POM OS began as KosherOS, a project for Jewish families. Hebrew input and optional Torah
+study resources remain available. Every household chooses its own groups and settings.
+Older releases, repository links and some technical names still use the original name.
 
 **Complete out of the box.** A parent installs it, puts each person in a group of their own
 naming, or leaves the strict default, and is done. The category lists, word lists and
 picture filter ship whole; adding a site or a word is possible, but never required.
 
 **Local first.** Filtering happens on the device, on modest hardware, with no account and
-no subscription. Nothing about what the family reads leaves the house.
+no subscription. Websites and online services still receive the requests needed to use them.
 
 **Locked, not hidden.** There is no root. The root filesystem is read-only and updates are
 atomic and signed. The one privileged surface is a small daemon, and the only thing it
@@ -66,12 +68,12 @@ few frames at a time, and apply YouTube limits inside the app rather than on top
 Ads and trackers are blocked at the resolver for every account, the way a Pi-hole does it.
 See [content filtering](content-filtering.md) and [media filtering](media-filtering.md).
 
-**Search that respects the filter.** A local SearXNG behind a KosherOS front end filters
+**Search that respects the filter.** A local SearXNG behind a POM OS front end filters
 results with the same policy as the traffic, so a filtered user never clicks into a block
 page and a whitelist user can finally *see* what the whitelist contains. See
 [search](search.md).
 
-**Apps, as much of the store as each account should have.** The KosherOS Store installs
+**Apps, as much of the store as each account should have.** The POM OS Store installs
 from upstream Flathub. An account starts with only the apps a parent has approved. A parent
 can open an account, or a whole group, to the whole store and block kinds of app (games,
 internet, music and so on) or single apps; the blocks apply to running as well as installing.
@@ -145,7 +147,7 @@ app reads. [Architecture](architecture.md) has the map.
 
 ## Getting started
 
-Nothing is hosted for download yet. To try KosherOS on a spare computer once an installer
+Nothing is hosted for download yet. To try POM OS on a spare computer once an installer
 is published, follow [the installation guide](install.md). To build it yourself, or to open
 the admin app and the Store against a sample family without installing anything, see
 [how to contribute](contributing.md#the-loops).
@@ -156,9 +158,9 @@ Built and covered by tests: over twelve hundred unit tests, widget tests that bu
 real GTK screens, and live checks that exercise the firewall, the resolver and the proxy
 inside the built image.
 
-Not yet proven: time on a booted machine. Several recent pieces have been seen rendering
-but not used on a real KosherOS session, and the update-rollback path has never fired for
-real. Treat every claim here as "built and tested", not "proven in a home".
+The maintainer uses POM OS for much of his daily development work. We still need
+people to [try complete workflows](workflows.md) on different hardware, including
+upgrades and rollback. The project remains pre-alpha.
 
 What has to happen before the first family installs it is on the
 [updates and channels](deployment.md) page, and every build so far is on the

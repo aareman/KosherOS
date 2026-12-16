@@ -1,4 +1,4 @@
-"""KosherOS Store — browse and install applications.
+"""POM OS Store — browse and install applications.
 
 Open to every user. What it shows is decided by kosherd for the account
 at the keyboard (kosherd.appaccess): the apps an administrator has
@@ -29,6 +29,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from kosherd import appkinds  # noqa: E402
+from kosherd import gtktheme  # noqa: E402
 from kosherd.client import CLEANUP_REF, DaemonClient  # noqa: E402
 
 APP_ID = "org.kosherlinux.Store"
@@ -140,6 +141,15 @@ def letter_tile(app: dict, size: int = ICON_SIZE) -> Gtk.Label:
     attrs.insert(Pango.attr_scale_new(size / 24))
     label.set_attributes(attrs)
     return label
+
+
+def shelf_icon(key: str) -> str:
+    """Use symbolic icons so the category grid can follow the accent."""
+    theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+    for icon in SHELF_ICONS.get(key, ()):
+        if theme.has_icon(icon + "-symbolic"):
+            return icon + "-symbolic"
+    return "document-new-symbolic" if key == "work" else "view-grid-symbolic"
 
 
 def app_icon(app: dict, size: int = ICON_SIZE) -> Gtk.Widget:
@@ -352,8 +362,9 @@ class ShelfTile(Gtk.Box):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, **kwargs):
-        super().__init__(**kwargs, title="KosherOS Store",
+        super().__init__(**kwargs, title="POM OS Store",
                          default_width=980, default_height=700)
+        gtktheme.install()
         self.client = DaemonClient()
         self.installed: set[str] = set()
         # Everything installed on this machine as the daemon reports it,
@@ -771,7 +782,7 @@ class Window(Adw.ApplicationWindow):
         # tiles here they crowded the categories out; they live in the
         # sidebar, always, with their counts — Updates with or without one
         # waiting, so the feature can be found.
-        tiles = [(key, label, SHELF_ICONS.get(key, (FALLBACK_ICON,))[0])
+        tiles = [(key, label, shelf_icon(key))
                  for key, label in self.shelves_with_apps()]
         tiles.append(("all", "All apps", "view-grid-symbolic"))
         for key, label, icon in tiles:
@@ -795,7 +806,7 @@ class Window(Adw.ApplicationWindow):
         if total:
             return (f"{total} approved {'app' if total == 1 else 'apps'}. "
                     "Browse a category or search by name.")
-        return ("Ask an administrator to approve apps in KosherOS Admin.")
+        return ("Ask an administrator to approve apps in POM OS Admin.")
 
     def _on_tile(self, _box, child) -> None:
         self.show_shelf(getattr(child, "key", "all"))
@@ -819,7 +830,7 @@ class Window(Adw.ApplicationWindow):
                     "emblem-ok-symbolic" if key == "installed" else
                     "folder-download-symbolic" if key == "installing" else
                     "software-update-available-symbolic" if key == "updates" else
-                    SHELF_ICONS.get(key, (FALLBACK_ICON,))[0])
+                    shelf_icon(key))
             box.append(Gtk.Image(icon_name=icon, pixel_size=16))
             box.append(Gtk.Label(label=label, xalign=0, hexpand=True, ellipsize=3))
             count = Gtk.Label(label=str(counts.get(key, 0)))
@@ -930,7 +941,7 @@ class Window(Adw.ApplicationWindow):
             elif not self.catalog:
                 self.empty.set_title("No apps are approved yet")
                 self.empty.set_description(
-                    "Ask an administrator to approve apps in KosherOS Admin.")
+                    "Ask an administrator to approve apps in POM OS Admin.")
             else:
                 self.empty.set_title("No apps in this category")
                 self.empty.set_description("Try another category.")

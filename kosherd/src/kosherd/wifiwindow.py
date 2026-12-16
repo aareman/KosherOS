@@ -21,7 +21,7 @@ import sys
 
 log = logging.getLogger("kosher-wifi-sign-in")
 
-APP_NAME = "KosherOS"
+APP_NAME = "POM OS"
 ICON = "network-wireless-symbolic"
 TITLE = "Sign in to Wi-Fi"
 AGAIN_SUMMARY = "This Wi-Fi still needs you to sign in"

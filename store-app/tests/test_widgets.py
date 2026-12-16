@@ -211,7 +211,7 @@ def test_an_empty_catalogue_says_who_approves_apps(monkeypatch):
     drain()
     assert win.results.get_visible_child_name() == "empty"
     assert "No apps are approved yet" == win.empty.get_title()
-    assert "KosherOS Admin" in win.home_subtitle.get_label()
+    assert "POM OS Admin" in win.home_subtitle.get_label()
     assert win.heading.get_label() == "Approved apps"
 
 

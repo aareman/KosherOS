@@ -127,7 +127,7 @@ class Sidebar(Adw.NavigationPage):
     """The navigation pane of the split view."""
 
     def __init__(self, win):
-        super().__init__(title="KosherOS Admin", tag="sidebar")
+        super().__init__(title="POM OS Admin", tag="sidebar")
         self.win = win
         self.rows: dict[str, _Row] = {}
         self._selecting = False
@@ -143,7 +143,7 @@ class Sidebar(Adw.NavigationPage):
         scroller.set_child(self.list)
 
         header = Adw.HeaderBar()
-        header.set_title_widget(Adw.WindowTitle(title="KosherOS", subtitle="Admin"))
+        header.set_title_widget(Adw.WindowTitle(title="POM OS", subtitle="Admin"))
         # The two ways to add somebody, offered from the "Add a person…" row
         # at the top of the family (a bare + in the header was not clear).
         self.add_menu = Gio.Menu()

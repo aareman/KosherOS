@@ -20,12 +20,15 @@ leaves whichever session is running: GNOME, niri, Hyprland or Umbriel.
 
 The glass: the blur behind the taskbar and the windows on or off, how
 much, and how see-through the windows are, with a way back to the
-KosherOS look. All of it is written into Blur My Shell's own settings
+POM OS look. All of it is written into Blur My Shell's own settings
 for this account. The rest of
 the taskbar is tuned in its own settings, a right-click on the bar away.
 
-Wallpaper, dark mode and text size stay in GNOME Settings, which does
-them well; the app points there.
+**Wallpaper and color** previews six built-in scenes. Pick a hue to recolor
+the fruit and the desktop together, or match the accent to the original.
+Apply renders a local copy for this account. It updates GNOME or sends the
+new picture to Noctalia. Personal photos, dark mode and text size stay
+in the desktop settings. See the [desktop guide](../docs/desktop.md).
 
 ```sh
 kosher-look

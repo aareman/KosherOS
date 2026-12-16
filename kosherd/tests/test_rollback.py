@@ -1,6 +1,6 @@
 """Going back, and the machine that puts itself back.
 
-A KosherOS machine has no sudo and no root shell, so a family cannot
+A POM OS machine has no sudo and no root shell, so a family cannot
 repair a bad update from the inside. That makes the rollback path a safety
 floor rather than a convenience: if an image boots without the filter
 enforcing, the machine has to undo it with nobody present.

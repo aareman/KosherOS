@@ -91,7 +91,7 @@ def mitm_ports(policy: Policy) -> dict[int, int]:
                    if u.mode in PROXIED_MODES and u.mode not in INSPECTED_MODES)
     return {uid: MITM_PORT_BASE + i for i, uid in enumerate(inspected + names)}
 
-# The KosherOS search front end (the page users get) and the metasearch
+# The POM OS search front end (the page users get) and the metasearch
 # engine behind it. Only the front end filters, so the backend must not be
 # reachable by a person: its raw results carry the very snippets the
 # filter exists to withhold.
@@ -181,7 +181,7 @@ SSH_PORT = 22
 SSH_PORTS_REFUSED = (53, 80, 443)
 TAILNET_RANGES4 = ("100.64.0.0/10",)
 TAILNET_RANGES6 = ("fd7a:115c:a1e0::/48",)
-# A KosherOS test machine's network (#307, testvm.py). Its traffic leaves
+# A POM OS test machine's network (#307, testvm.py). Its traffic leaves
 # through passt running as the kosher-testvm system user, never as the
 # developer who started it, so none of the developer's own rules apply —
 # least of all the proxy, whose inspection the guest's own filter is
@@ -850,7 +850,7 @@ table {TABLE} {{
     }}
 
     chain test_vm {{
-        # A KosherOS test machine's network (#307): see TEST_VM_TCP_PORTS.
+        # A POM OS test machine's network (#307): see TEST_VM_TCP_PORTS.
         # The web, mail and the git hosts' SSH, at addresses the dnsfilter
         # resolver handed out; never the home network or the tailnet.
         jump evasion_block

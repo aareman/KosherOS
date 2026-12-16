@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS: open the sign-in page of a hotel's or an airport's Wi-Fi
+Description=POM OS: open the sign-in page of a hotel's or an airport's Wi-Fi
 # Runs for the whole graphical session, as the person signed in. kosherd
 # finds the page and says so on the system bus; this shows it in a window of
 # its own, through the person's own filter (see kosherd/wifiwindow.py).

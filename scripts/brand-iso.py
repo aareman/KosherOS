@@ -9,7 +9,7 @@ starts (dracut's `anaconda_auto_updates`, then `apply-live-updates`). So a
 small cpio archive can replace three things without rebuilding anything:
 
 - `/.buildstamp`, where Anaconda reads the product name and version it
-  prints ("WELCOME TO KOSHEROS 0.1");
+  prints ("WELCOME TO POM OS 0.1");
 - `/etc/anaconda/conf.d/90-kosheros.conf`, a drop-in loaded after the
   Fedora profile, pointing `custom_stylesheet` at ours;
 - `/usr/share/anaconda/pixmaps/kosheros/`, the stylesheet and the logo it
@@ -38,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BRANDING = ROOT / "branding"
 
-PRODUCT = "KosherOS"
+PRODUCT = "POM OS"
 # One version for the whole product, read from the tags by scripts/version.py
 # (the Containerfile puts the same number in os-release). `just release-iso`
 # passes the version found inside the image instead.
@@ -47,22 +47,22 @@ _version_tool = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_version_tool)
 VERSION = _version_tool.dev_version()
 BUG_URL = "https://github.com/aareman/KosherOS/issues"
-# The deep navy of the boot splash (plymouth kosheros.script), so the
+# The deep plum of the boot splash (plymouth kosheros.script), so the
 # installer, the splash and the login screen read as one product.
-NAVY = "#0d1729"
+PLUM = "#291120"
 PIXMAPS = "usr/share/anaconda/pixmaps/kosheros"
 STYLESHEET = f"/{PIXMAPS}/kosheros.css"
 # Where Fedora's profile points custom_stylesheet; overwritten with ours.
 FEDORA_STYLESHEET = "usr/share/anaconda/pixmaps/fedora.css"
 LOGO_SIZE = 150
 
-CSS = f"""/* KosherOS installer theme: loaded by Anaconda as the custom stylesheet.
+CSS = f"""/* POM OS installer theme: loaded by Anaconda as the custom stylesheet.
    Only what differs from Anaconda's own anaconda-gtk.css is here. */
-@define-color kosheros_navy {NAVY};
+@define-color kosheros_plum {PLUM};
 
-/* The sidebar on every hub and spoke: navy, with the mark at the top. */
+/* The sidebar on every hub and spoke: plum, with the mark at the top. */
 .logo-sidebar {{
-    background-color: @kosheros_navy;
+    background-color: @kosheros_plum;
     background-image: none;
 }}
 .logo {{
@@ -78,7 +78,7 @@ CSS = f"""/* KosherOS installer theme: loaded by Anaconda as the custom styleshe
 
 /* The bar across the top with the product name and the step title. */
 AnacondaSpokeWindow #nav-box {{
-    background-color: @kosheros_navy;
+    background-color: @kosheros_plum;
     background-image: none;
     color: white;
 }}
@@ -101,7 +101,7 @@ HIDDEN_SPOKES = (
     "SoftwareSelectionSpoke",  # a bootc image has no package selection
 )
 
-ANACONDA_DROPIN = f"""# KosherOS: loaded after the Fedora profile (see /etc/anaconda/profile.d).
+ANACONDA_DROPIN = f"""# POM OS: loaded after the Fedora profile (see /etc/anaconda/profile.d).
 [User Interface]
 custom_stylesheet = {STYLESHEET}
 # One question, one button: everything the kickstart answers is hidden,
@@ -210,12 +210,12 @@ def product_img(dest: Path, src: Path = BRANDING, version: str = VERSION) -> Pat
 
 
 def release_name(version: str = VERSION, arch: str | None = None) -> str:
-    """'KosherOS-0.1.0-pre.37-x86_64.iso': what a person sees in Ventoy's
+    """'POM-OS-0.1.0-pre.37-x86_64.iso': what a person sees in Ventoy's
     menu or a downloads folder. Every commit has its own version, so the
     version alone tells two builds apart; the date it used to carry only
     made the same release look like two files."""
     arch = arch or os.uname().machine
-    return f"{PRODUCT}-{version}-{arch}.iso"
+    return f"{PRODUCT.replace(' ', '-')}-{version}-{arch}.iso"
 
 
 def rename(iso: Path, version: str = VERSION) -> Path:

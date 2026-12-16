@@ -1,4 +1,4 @@
-# Kosher Linux OS image — a thin, locked-down layer over Fedora bootc.
+# POM OS image — a thin, locked-down layer over Fedora bootc.
 # Build:  just build      Fresh VM disk:  just vm      Update a RUNNING VM:  just vm-upgrade
 
 # --- Builder: GNOME Shell extensions Fedora does not package -------------------
@@ -74,7 +74,7 @@ RUN bash /build-umbriel.sh /tmp/umbriel /tmp/xdg-desktop-portal-umbriel /out \
 # PATH: on its own it would call keyd's socket, which nobody has (see
 # keyboard.py). kosher-keyd-apps.service runs it with KEYD_BIN pointing at
 # kosher-keyd-bind, which goes through kosherd. Its GNOME extension is
-# replaced by KosherOS's own (files/usr/share/gnome-shell/extensions), which
+# replaced by POM OS's own (files/usr/share/gnome-shell/extensions), which
 # only reports the window in front: upstream's also starts the mapper, and
 # kills it whenever GNOME turns extensions off, as it does at the lock screen.
 FROM ghcr.io/aareman/kosher-base-fedora:44-20261215@sha256:7f7b2df12baab964cb77e53fda086264f8c7ad815cc61998667c336731d03625 as keyd-build
@@ -143,12 +143,12 @@ RUN dnf -y install dnsmasq nftables python3-gobject python3-jsonschema python3-p
         # containers.conf.d/ put the filter's certificate inside every
         # container; kosherd gives each account its subordinate ids.
         podman podman-docker podman-compose passt \
-        # QEMU, for working on KosherOS on KosherOS: bcvk (scripts/
+        # QEMU, for working on POM OS on POM OS: bcvk (scripts/
         # rootless-disk.sh) makes a test disk with the QEMU in /usr, which an
         # account cannot add to a bootc image. The emulator only, no libvirt
         # and no Boxes: its network is the account's own (QEMU's user
         # network or passt), filtered as the account, and a test machine of
-        # KosherOS gets its own with "Test KosherOS in virtual machines".
+        # POM OS gets its own with "Test POM OS in virtual machines".
         qemu-system-x86-core \
         malcontent malcontent-tools flatpak accountsservice cage \
         # gpgv checks a developer's own signed build before the Store
@@ -204,7 +204,7 @@ RUN dnf -y install dnsmasq nftables python3-gobject python3-jsonschema python3-p
 # and a list. A server console wants that; a family's terminal does not,
 # and a developer opening Console saw it before the first prompt.
 # gnome-tour is what the Shell's "Welcome to GNOME" dialog offers; the
-# dialog is off (see dconf) and KosherOS has its own welcome.
+# dialog is off (see dconf) and POM OS has its own welcome.
 # QEMU came in with the Workstation group as a dependency of Boxes, so
 # removing Boxes took it too (the install above found it there and left it
 # marked a dependency). Marked wanted first, and checked after.
@@ -271,7 +271,7 @@ COPY --from=glass-build /out/usr/ /usr/
 # its packages; dnf checks them against the COPR's key. The repository is
 # used for this install only and then removed, so nothing on the machine
 # points at it. Hyprland's own wallpapers include anime drawings of its
-# mascot, so they are deleted; the advanced desktop shows the KosherOS one.
+# mascot, so they are deleted; the advanced desktop shows the POM OS one.
 # A failed install leaves the image without Hyprland rather than without an
 # image; the Look app offers only the compositors that are installed.
 ARG HYPRLAND_VERSION=0.56
@@ -450,17 +450,15 @@ RUN python3 /usr/share/kosher/branding/rasters.py --out /tmp/rasters --version 0
     && rm -rf /tmp/rasters \
     && . /usr/lib/os-release \
     && sed -i \
-        -e 's/^NAME=.*/NAME="KosherOS"/' \
-        -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"KosherOS (powered by Fedora ${VERSION_ID})\"/" \
+        -e 's/^NAME=.*/NAME="POM OS"/' \
+        -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"POM OS (powered by Fedora ${VERSION_ID})\"/" \
         -e '/^VARIANT=/d' -e '/^VARIANT_ID=/d' -e '/^DEFAULT_HOSTNAME=/d' \
         /usr/lib/os-release \
-    && printf 'VARIANT="KosherOS"\nVARIANT_ID=kosheros\nDEFAULT_HOSTNAME=kosheros\n' >> /usr/lib/os-release
+    && printf 'VARIANT="POM OS"\nVARIANT_ID=kosheros\nDEFAULT_HOSTNAME=pom-os\n' >> /usr/lib/os-release
 RUN true \
-    # The SVG is the older placeholder gradient, kept for anything still
-    # pointing at it. The GIMP sources travel in the repo, not in the image.
+    # Retain the old SVG path for existing accounts.
     && install -D -m644 /usr/share/kosher/branding/wallpaper.svg \
          /usr/share/backgrounds/kosheros/kosheros.svg \
-    && rm -f /usr/share/kosher/branding/*.xcf \
     # Boot progress bar: Plymouth's script language cannot draw solid
     # colours, so the bar is two images the theme scales.
     && rsvg-convert -w 200 -h 8 /usr/share/kosher/branding/bar-track.svg \
@@ -477,6 +475,7 @@ RUN true \
     && dracut --force --kver "$kver" "/usr/lib/modules/$kver/initramfs.img" \
     && lsinitrd "/usr/lib/modules/$kver/initramfs.img" | grep -q 'plymouth/themes/kosheros/kosheros.script' \
     && lsinitrd "/usr/lib/modules/$kver/initramfs.img" | grep -q 'plymouth/themes/kosheros/logo.png' \
+    && lsinitrd "/usr/lib/modules/$kver/initramfs.img" | grep -q 'plymouth/themes/kosheros/pom-23.png' \
     # ...without every graphics driver's firmware (the boot loader reads
     # all of it at every start): no amdgpu, and under 140 MB in all.
     && ! lsinitrd "/usr/lib/modules/$kver/initramfs.img" | grep -q 'lib/firmware/amdgpu' \
@@ -543,8 +542,8 @@ COPY os-image/files/ /
 # Umbriel ships its own starter config at /usr/share/umbriel/config.toml,
 # headed "Copy this file to ~/.config/umbriel/config.toml": no shell at
 # startup, no help or settings keys, bare Super for the launcher. Copied
-# by hand, it replaced the KosherOS one whole and the desktop came up
-# black. The KosherOS config takes its place, so either copy is ours.
+# by hand, it replaced the POM OS one whole and the desktop came up
+# black. The POM OS config takes its place, so either copy is ours.
 RUN install -m 0644 /etc/xdg/umbriel/config.toml /usr/share/umbriel/config.toml \
     && cmp /etc/xdg/umbriel/config.toml /usr/share/umbriel/config.toml
 
@@ -556,7 +555,7 @@ RUN install -m 0644 /etc/xdg/umbriel/config.toml /usr/share/umbriel/config.toml 
 # would fail with a certificate error. The system bundle goes first in its
 # list. (profile.d/kosher-ca.sh sets the same variable; this keeps nix.sh,
 # which runs after it, from overriding it.)
-RUN sed -i 's|^    if \[ -e /etc/ssl/certs/ca-certificates.crt \]; then|    if [ -e /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem ]; then # KosherOS: the system bundle, with the filter CA\n        export NIX_SSL_CERT_FILE=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem\n    elif [ -e /etc/ssl/certs/ca-certificates.crt ]; then|' \
+RUN sed -i 's|^    if \[ -e /etc/ssl/certs/ca-certificates.crt \]; then|    if [ -e /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem ]; then # POM OS: the system bundle, with the filter CA\n        export NIX_SSL_CERT_FILE=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem\n    elif [ -e /etc/ssl/certs/ca-certificates.crt ]; then|' \
         /etc/profile.d/nix.sh \
     && grep -q 'NIX_SSL_CERT_FILE=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem' /etc/profile.d/nix.sh \
     && sh -n /etc/profile.d/nix.sh \
@@ -590,12 +589,12 @@ RUN true \
     # bootc images have no /etc/default/grub; create it for the menu title.
     # (The timeout GRUB actually uses is set in the static config,
     # configs.d/09_kosheros_quiet.cfg; this file is documentation.)
-    && printf 'GRUB_DISTRIBUTOR="KosherOS"\nGRUB_TIMEOUT=1\nGRUB_TIMEOUT_STYLE=hidden\n' > /etc/default/grub \
+    && printf 'GRUB_DISTRIBUTOR="POM OS"\nGRUB_TIMEOUT=1\nGRUB_TIMEOUT_STYLE=hidden\n' > /etc/default/grub \
     # No systemd.show_status: it surfaced "Starting Plymouth…" and unit
     # names on the splash, which is not a sentence a family should have to
     # read. Our own units say what is happening instead, in plain words,
     # through `plymouth display-message` (see the *.service.d/10-kosheros-
-    # splash.conf drop-ins), and the theme opens on "Starting KosherOS…".
+    # splash.conf drop-ins), and the theme opens on "Starting POM OS…".
     # The rest keep the text console blank:
     # between the login screen and the desktop (and back, at sign-out) the
     # display falls to the kernel console for a moment, and what it showed
@@ -701,7 +700,7 @@ RUN passwd -l root \
     && rm -f /etc/flatpak/remotes.d/*.flatpakrepo
 
 # Image trust (#70). /etc/containers/policy.json (files/etc/containers)
-# accepts an image from KosherOS's own repository only with the KosherOS
+# accepts an image from POM OS's own repository only with the POM OS
 # key's signature, which CI puts on every image it publishes; bootc
 # verifies it on every update once a machine's deployment is marked to
 # enforce the policy (kosherd does that with its first update, see
@@ -723,7 +722,7 @@ RUN python3 -c 'import json; p = json.load(open("/etc/containers/policy.json"));
 # The version, last before the apps: every step after an ARG whose value
 # changes is rebuilt, and the version changes with every merge.
 # --- Version and identity ----------------------------------------------------
-# Identity: KosherOS, powered by Fedora (Fedora Remix terms). ID stays
+# Identity: POM OS, powered by Fedora (Fedora Remix terms). ID stays
 # "fedora" — tooling keys off it; only the human-facing names change.
 # One version number for the whole product, passed in by the build
 # (KOSHER_VERSION, from scripts/version.py: the tag is the version). It names
@@ -737,11 +736,11 @@ RUN test -n "$KOSHER_VERSION" \
 RUN . /usr/lib/os-release \
     && kosher_version="$(tr -d '[:space:]' < /usr/share/kosher/VERSION)" \
     && sed -i \
-        -e 's/^NAME=.*/NAME="KosherOS"/' \
-        -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"KosherOS ${kosher_version} (powered by Fedora ${VERSION_ID})\"/" \
+        -e 's/^NAME=.*/NAME="POM OS"/' \
+        -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"POM OS ${kosher_version} (powered by Fedora ${VERSION_ID})\"/" \
         -e '/^VARIANT=/d' -e '/^VARIANT_ID=/d' \
         /usr/lib/os-release \
-    && printf 'VARIANT="KosherOS"\nVARIANT_ID=kosheros\n' >> /usr/lib/os-release \
+    && printf 'VARIANT="POM OS"\nVARIANT_ID=kosheros\n' >> /usr/lib/os-release \
     # DEFAULT_HOSTNAME is the fallback systemd uses when /etc/hostname is
     # absent or empty, and Fedora sets it to "fedora". The hostname file
     # itself is shipped by COPY, not written here: podman bind-mounts
@@ -750,9 +749,9 @@ RUN . /usr/lib/os-release \
     # That is exactly what happened, and the machine introduced itself as
     # "fedora login:" at every prompt.
     && sed -i '/^DEFAULT_HOSTNAME=/d' /usr/lib/os-release \
-    && echo 'DEFAULT_HOSTNAME=kosheros' >> /usr/lib/os-release
+    && echo 'DEFAULT_HOSTNAME=pom-os' >> /usr/lib/os-release
 
-# Every raster from the real artwork (branding/logo.png, wallpaper.png):
+# Every raster from the real artwork (branding/logo.png, wallpapers/):
 # the boot-splash logo, the start button, the login-screen lockup with the
 # name beside the logo, the wallpaper and its per-screen-shape crops plus
 # the background XML that lets GNOME pick the right one. See the script.
@@ -798,6 +797,7 @@ RUN python3 -m pip install --prefix=/usr --no-deps \
     && systemctl enable kosher-firstboot.service \
     # Every graphical sign-in applies that account's desktop layout.
     && systemctl --global enable kosher-layout.service \
+    && systemctl --global enable pom-wallpaper.service \
     # ...and listens for kosherd's time warnings, so "5 minutes left" is a
     # notification on the person's screen, not a line in a log.
     && systemctl --global enable kosher-time-notify.service \
@@ -876,8 +876,8 @@ RUN for f in gdm-password gdm-autologin login sshd; do \
 # the test suite instead, and DEFAULT_HOSTNAME below is the belt to its
 # braces: systemd falls back to it whenever /etc/hostname is missing or
 # empty, which is exactly the case that bit us.
-RUN grep -q '^DEFAULT_HOSTNAME=kosheros' /usr/lib/os-release \
-    && grep -q '^NAME="KosherOS"' /usr/lib/os-release \
+RUN grep -q '^DEFAULT_HOSTNAME=pom-os' /usr/lib/os-release \
+    && grep -q '^NAME="POM OS"' /usr/lib/os-release \
     && grep -q '^VARIANT_ID=kosheros' /usr/lib/os-release \
     && echo "identity ok"
 

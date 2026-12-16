@@ -832,13 +832,13 @@ GRANT_SCOPES = ("page", "folder", "site")
 
 
 # Where ostree keeps each deployment's tree. A deployment's own
-# /usr/share/kosher/VERSION says which KosherOS it is, whatever its image
+# /usr/share/kosher/VERSION says which POM OS it is, whatever its image
 # label says (see _deployment_version).
 DEPLOY_ROOT = Path("/ostree/deploy")
 
 
 def _deployment_version(entry: dict) -> str | None:
-    """The KosherOS version a deployment carries, read from its own tree.
+    """The POM OS version a deployment carries, read from its own tree.
 
     bootc's `version` for a deployment is the image's OCI version label,
     and on every build before the label was ours that was Fedora's own
@@ -1996,7 +1996,7 @@ class Daemon:
         return None
 
     def impl_SetTestVms(self, uid: int, enabled: bool, _guardian_pw: str):
-        """May this account run KosherOS test machines with a network of
+        """May this account run POM OS test machines with a network of
         their own (#307, testvm.py)?
 
         Guardian-gated: what the machine sends is not read by this
@@ -2332,7 +2332,7 @@ class Daemon:
             settings["calm"] = user.calm
         if user.mode == "whitelist":
             # The whitelist is already deliberately discoverable through
-            # KosherOS Search, so listing it here reveals nothing new and
+            # POM OS Search, so listing it here reveals nothing new and
             # answers the question this app exists to answer.
             settings["whitelist"] = sorted(user.whitelist)
         # A person who can see their own limit, and how much of today is
@@ -3166,7 +3166,7 @@ class Daemon:
     # ---- System ----------------------------------------------------------
 
     # The services whose journal an administrator may read. Nobody on a
-    # KosherOS machine has root, so "look at the log" needs a door here.
+    # POM OS machine has root, so "look at the log" needs a door here.
     LOGGED_UNITS = ("kosher-mitm", "kosherd", "kosher-dns")
 
     def impl_FilterLog(self, lines: int):
@@ -4481,7 +4481,7 @@ class Daemon:
             raise PolicyError(
                 f"could not write the boot password to {GRUB_USER_CFG}: {e}. "
                 "Turn the boot menu password off for now and set it later in "
-                "KosherOS Admin.")
+                "POM OS Admin.")
         log.info("boot menu password set")
 
     def _quiet_boot_menu(self) -> None:

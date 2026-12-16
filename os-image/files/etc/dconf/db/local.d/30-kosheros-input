@@ -1,7 +1,7 @@
 # Keyboard: English first, Hebrew ready, for every account.
 #
-# A frum family types Hebrew. Out of the box the machine should have both
-# layouts set up — English as the default so nothing surprises a Windows
+# English and Hebrew are both available at first sign-in. We set up
+# both layouts — English as the default so nothing surprises a Windows
 # or Mac user, Hebrew one switch away — with the switcher visible in the
 # panel (GNOME shows its keyboard indicator whenever more than one source
 # is configured; Dash to Panel carries it in the classic layout's taskbar).

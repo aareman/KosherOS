@@ -148,7 +148,7 @@ def refusal(host: str, username: str | None = None) -> str:
     """What the build log shows when a host is not on the list."""
     because = (f" while {username}'s account is on approved sites only"
                if username else "")
-    text = (f"KosherOS refused this download: {host} is not a source Nix "
+    text = (f"POM OS refused this download: {host} is not a source Nix "
             f"builds may fetch from{because}.\n"
             f"An administrator can add it with: kosherctl build-sources add {host}\n")
     if username:
@@ -202,7 +202,7 @@ def judge(host: str, url: str, developers, blocked_categories_of) -> tuple[str, 
     category database's question."""
     name = host or "this address"
     if not developers:
-        return (f"KosherOS refused this download from {name}: no account on "
+        return (f"POM OS refused this download from {name}: no account on "
                 f"this computer has developer tools on, so Nix builds may not "
                 f"download anything.\n", "build-source")
     for dev in developers:
@@ -211,14 +211,14 @@ def judge(host: str, url: str, developers, blocked_categories_of) -> tuple[str, 
             return refusal(name, who), "build-source"
         action, pattern = urlrules.decide(dev["rules"], url)
         if action == urlrules.BLOCK:
-            return (f"KosherOS refused this download: {name} is blocked by a "
+            return (f"POM OS refused this download: {name} is blocked by a "
                     f"rule on {who}'s account ({pattern}).\n", f"rule:{pattern}")
         if pattern is not None:
             continue  # an allow rule beats that account's categories
         hit = blocked_categories_of(host or "", dev["blocked_categories"])
         if hit:
             names = ", ".join(sorted(hit))
-            return (f"KosherOS refused this download: {name} is in a category "
+            return (f"POM OS refused this download: {name} is in a category "
                     f"{who}'s account blocks ({names}).\n",
                     "category:" + ",".join(sorted(hit)))
     return None

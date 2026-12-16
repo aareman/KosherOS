@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS portal sync (pull signed policy)
+Description=POM OS portal sync (pull signed policy)
 After=kosherd.service network-online.target
 Wants=network-online.target
 Requires=kosherd.service

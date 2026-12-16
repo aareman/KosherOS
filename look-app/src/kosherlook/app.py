@@ -27,6 +27,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
+from kosherd import gtktheme  # noqa: E402
 from kosherd.client import DaemonClient  # noqa: E402
 from kosherd.policy import (  # noqa: E402
     COMPOSITORS,
@@ -34,6 +35,9 @@ from kosherd.policy import (  # noqa: E402
     DEFAULT_LAYOUT,
     LAYOUTS,
 )
+
+from .desktop import settings  # noqa: E402
+from .appearance import Appearance  # noqa: E402
 
 APP_ID = "org.kosherlinux.Look"
 
@@ -94,9 +98,9 @@ TEXT = {
     "how_much_hint": "How soft the wallpaper looks behind them.",
     "transparency": "Transparency",
     "transparency_hint": "How much of the wallpaper shows through a window.",
-    "reset": "Back to the KosherOS look",
+    "reset": "Reset glass settings",
     "rest": "Everything else",
-    "rest_row": "Wallpaper, dark mode and text size",
+    "rest_row": "Personal photos, dark mode and text size",
     "rest_hint": "Settings does these well.",
     "open_settings": "Open Settings",
     "chosen": "{title} desktop",
@@ -159,22 +163,6 @@ def open_appearance_settings() -> None:
 
 BLUR_SCHEMA_DIR = "/usr/share/gnome-shell/extensions/blur-my-shell@aunetx/schemas"
 BLUR_PARTS = ("panel", "applications")
-
-
-def _settings(schema_id: str, directory: str | None = None):
-    """A Gio.Settings for a schema, or None when the machine has no such
-    schema (a development box without the extension, say): the window
-    then leaves the control out rather than crashing on it."""
-    source = Gio.SettingsSchemaSource.get_default()
-    if directory is not None and os.path.isdir(directory):
-        try:
-            source = Gio.SettingsSchemaSource.new_from_directory(directory, source, False)
-        except GLib.Error:
-            return None
-    schema = source.lookup(schema_id, True) if source is not None else None
-    if schema is None:
-        return None
-    return Gio.Settings.new_full(schema, None, None)
 
 
 BLUR_EFFECTS = ("native_static_gaussian_blur", "gaussian_blur")
@@ -250,9 +238,9 @@ class Glass:
 
     def __init__(self, root=None, parts=None):
         if parts is None:
-            parts = {p: _settings(f"org.gnome.shell.extensions.blur-my-shell.{p}", BLUR_SCHEMA_DIR)
+            parts = {p: settings(f"shell.extensions.blur-my-shell.{p}", BLUR_SCHEMA_DIR)
                      for p in BLUR_PARTS}
-            root = _settings("org.gnome.shell.extensions.blur-my-shell", BLUR_SCHEMA_DIR)
+            root = settings("shell.extensions.blur-my-shell", BLUR_SCHEMA_DIR)
         self.root = root
         self.parts = {k: v for k, v in parts.items() if v is not None}
 
@@ -327,6 +315,7 @@ class Window(Adw.ApplicationWindow):
                  compositors: tuple[str, ...] | None = None, quit=sign_out):
         super().__init__(application=app, title="Look",
                          default_width=560, default_height=700)
+        gtktheme.install()
         self.client = client
         self.glass = glass if glass is not None else Glass()
         self._quiet = False
@@ -382,6 +371,8 @@ class Window(Adw.ApplicationWindow):
         self.compositor_group = self._compositor_group()
         if self.compositor_group is not None:
             page.add(self.compositor_group)
+        self.appearance = Appearance(self.running is not None, _run_async, self.toasts.add_toast)
+        page.add(self.appearance)
         self.glass_group = self._glass_group()
         if self.glass_group is not None:
             page.add(self.glass_group)

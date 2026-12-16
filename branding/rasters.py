@@ -1,51 +1,12 @@
 #!/usr/bin/env python3
-"""Every raster the image needs, from the two pieces of artwork.
-
-Run at image build (the Containerfile copies branding/ to
-/usr/share/kosher/branding and runs this); run locally with --out to see
-what it makes. Pillow only — it is already in the image for the picture
-filter.
-
-From branding/logo.png:
-  - the boot splash logo (256 px, fitted in a square, transparent
-    padding; the start button is the Bais Hamikdosh's facade, drawn here);
-  - the login-screen lockup: the logo with the word "KosherOS" beside it.
-    GDM's logo key takes one image and draws it at native size, and a
-    faint ellipse on its own said nothing — the name has to be in the
-    picture.
-
-From branding/wallpaper.png (3:2, wordmark in the top-left corner):
-  - crops for the screen shapes people actually have, each anchored at the
-    TOP-LEFT so the wordmark survives. GNOME's default "zoom" crops from the
-    centre to fill the screen, which on a 16:9 or 4:3 screen cut the word
-    off; a background XML lists the variants and gnome-bg picks the one
-    whose shape matches the screen, which is how Fedora ships its own
-    wallpapers.
-"""
+"""Build the desktop, sign-in and boot artwork. Run with --out to preview."""
 
 from __future__ import annotations
 
 import argparse
-import glob
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
-
-# Italic serif, to match the wordmark painted into the wallpaper. First one
-# found wins; the image has Noto Serif and Liberation Serif.
-FONT_CANDIDATES = (
-    "/usr/share/fonts/google-noto-vf/NotoSerif-Italic[wght].ttf",
-    "/usr/share/fonts/google-noto/NotoSerif-Italic.ttf",
-    "/usr/share/fonts/liberation-serif-fonts/LiberationSerif-Italic.ttf",
-    "/usr/share/fonts/**/DejaVuSerif-Italic.ttf",
-    "/usr/share/fonts/**/PTF56F.ttf",  # PT Serif Italic
-    "/usr/share/fonts/**/*Serif*Italic*.ttf",
-    "/usr/share/fonts/**/*.ttf",
-)
-WORDMARK = "KosherOS"
-# The warm dark grey of the wordmark on the wallpaper; legible on GDM's
-# light greeter.
-WORDMARK_COLOUR = (72, 66, 58, 255)
+from PIL import Image, ImageDraw
 
 # (width, height) aspect pairs, and the resolution to advertise each as in
 # the XML. gnome-bg picks the entry whose aspect is nearest the screen's.
@@ -59,16 +20,6 @@ ASPECTS = (
 )
 
 
-def find_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    for pattern in FONT_CANDIDATES:
-        for path in sorted(glob.glob(pattern, recursive=True)):
-            try:
-                return ImageFont.truetype(path, size)
-            except OSError:
-                continue
-    return ImageFont.load_default(size)
-
-
 def fitted(src: Image.Image, size: int) -> Image.Image:
     """The logo inside a size×size transparent square, aspect kept."""
     im = src.copy()
@@ -78,110 +29,58 @@ def fitted(src: Image.Image, size: int) -> Image.Image:
     return canvas
 
 
-# The brand blue, from the logo's shield: light at the top, deep below.
-BRAND_BLUE_TOP = (59, 130, 246, 255)
-BRAND_BLUE_BOTTOM = (29, 78, 216, 255)
-# Deeper still, for the beams and the Heichal doorway on the facade.
-BRAND_BLUE_DEEP = (30, 58, 138, 255)
-
-
 def home_icon(size: int = 256) -> Image.Image:
-    """The front of the Bais Hamikdosh in the brand blue: the Apps button.
-
-    A house on the taskbar was any house. This is the Ulam's face, drawn
-    from the measurements in Mishnah Middos at two pixels to the amah:
-    the facade a square of 100 by 100 (4:6, 4:7), which from the front
-    hides everything behind it; the entrance 20 wide and 40 high with no
-    doors (3:7), so it is cut out; above it the five oak beams, each an
-    amah wider than the one below with a row of stones between (3:7);
-    through it the Heichal's doorway, 10 by 20 (4:1); the kalya orev, the
-    spikes an amah high along the roof (4:6); and the twelve steps up to
-    the Ulam (3:6), drawn as four and taller than a half-amah so they
-    show at all. Drawn here rather than shipped as a bitmap so every size
-    comes from one description, filled with the logo's own gradient.
-    """
-    s = size / 256
-    amah = 2 * s
-    left, top = 28 * s, 20 * s
-    right, floor = left + 100 * amah, top + 100 * amah
-
-    def box(draw, x0, y0, x1, y1, fill):
-        # Inclusive corners; at small sizes a beam is under a pixel.
-        draw.rectangle([x0, y0, max(x1 - 1, x0), max(y1 - 1, y0)], fill=fill)
-
-    mask = Image.new("L", (size, size), 0)
-    draw = ImageDraw.Draw(mask)
-    box(draw, left, top, right, floor, 255)
-    for i in range(4):                       # the steps, out and down
-        out, y = 6 * s * (i + 1), floor + 6 * s * i
-        box(draw, left - out, y, right + out, y + 6 * s, 255)
-    x = left + 4 * s                         # the kalya orev
-    while x + 6 * s <= right - 2 * s:
-        draw.polygon([(x, top), (x + 3 * s, top - 5 * s), (x + 6 * s, top)], fill=255)
-        x += 10 * s
-    mid = (left + right) / 2
-    entrance_top = floor - 40 * amah
-    box(draw, mid - 10 * amah, entrance_top, mid + 10 * amah, floor, 0)
-
-    fill = Image.new("RGBA", (size, size), BRAND_BLUE_BOTTOM)
-    top_c, bottom_c = BRAND_BLUE_TOP, BRAND_BLUE_BOTTOM
-    for y in range(size):
-        t = y / max(1, size - 1)
-        colour = tuple(int(top_c[i] + (bottom_c[i] - top_c[i]) * t) for i in range(4))
-        ImageDraw.Draw(fill).line([(0, y), (size, y)], fill=colour)
-    icon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    icon.paste(fill, (0, 0), mask)
-
-    # The beams and the Heichal doorway, in the deep blue so they read
-    # against the facade.
-    deep = ImageDraw.Draw(icon)
-    beam = 3 * s
-    y = entrance_top - beam
-    for i in range(5):
-        half = (11 + i) * amah
-        box(deep, mid - half, y - beam, mid + half, y, BRAND_BLUE_DEEP)
-        y -= 2 * beam
-    box(deep, mid - 5 * amah, floor - 20 * amah, mid + 5 * amah, floor, BRAND_BLUE_DEEP)
-    return icon
+    """Four seeds form an app grid, distinct from the Admin fruit."""
+    icon = Image.new("RGBA", (256, 256))
+    draw = ImageDraw.Draw(icon)
+    for x in (16, 138):
+        for y in (16, 138):
+            draw.rounded_rectangle((x, y, x + 102, y + 102), radius=36, fill="#ae1944")
+    return icon.resize((size, size), Image.LANCZOS)
 
 
 def lockup(src: Image.Image, height: int = 72, gap: int = 14,
-           colour: tuple = WORDMARK_COLOUR) -> Image.Image:
-    """Logo, then the name, on one transparent strip `height` tall."""
+           colour: tuple | None = None) -> Image.Image:
+    """Align the wordmark with the middle of the fruit, below its crown."""
     logo = fitted(src, height)
-    font = find_font(int(height * 0.62))
-    probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    left, top, right, bottom = probe.textbbox((0, 0), WORDMARK, font=font)
-    text_w, text_h = right - left, bottom - top
-    canvas = Image.new("RGBA", (height + gap + text_w + 4, height), (0, 0, 0, 0))
-    canvas.paste(logo, (0, 0), logo)
-    draw = ImageDraw.Draw(canvas)
-    draw.text((height + gap - left, (height - text_h) // 2 - top), WORDMARK,
-              font=font, fill=colour)
+    with Image.open(Path(__file__).with_name("wordmark.png")) as image:
+        text = image.convert("RGBA")
+    h = round(height * .39)
+    text = text.resize((round(h * text.width / text.height), h), Image.Resampling.LANCZOS)
+    if colour:
+        tinted = Image.new("RGBA", text.size, colour)
+        tinted.putalpha(text.getchannel("A"))
+        text = tinted
+    canvas = Image.new("RGBA", (height + gap + text.width, height))
+    canvas.paste(logo, (0, 0))
+    canvas.paste(text, (height + gap, round(height * .56 - h / 2)))
     return canvas
 
 
-def top_left_crop(src: Image.Image, aspect: tuple[int, int]) -> Image.Image:
-    """The largest `aspect` crop of `src` that keeps its top-left corner."""
+def wallpaper_crop(src: Image.Image, aspect: tuple[int, int]) -> Image.Image:
+    """Keep the fruit on the right and centre vertically on wide screens."""
     aw, ah = aspect
     w, h = src.size
-    if w * ah > h * aw:          # source is wider than the target: trim the right
-        return src.crop((0, 0, h * aw // ah, h))
-    return src.crop((0, 0, w, w * ah // aw))  # taller: trim the bottom
+    if w * ah > h * aw:
+        width = h * aw // ah
+        return src.crop((w - width, 0, w, h))
+    height = w * ah // aw
+    y = (h - height) // 2
+    return src.crop((0, y, w, y + height))
 
 
 # --- the GRUB menu ------------------------------------------------------------
-# The deep navy of the boot splash, so the menu, the splash and the installer
+# The deep plum of the boot splash, so the menu, the splash and the installer
 # read as one product. GRUB draws the menu itself, from a theme.txt and a
 # background it can reach at boot; see 09_kosheros_theme.cfg in
 # os-image/files/usr/lib/bootupd/grub2-static/configs.d for how it finds them.
-GRUB_NAVY = (13, 23, 41, 255)
-GRUB_NAVY_HEX = "#0d1729"
-GRUB_TEXT = (201, 209, 224, 255)
+GRUB_PLUM = (41, 17, 32, 255)
+GRUB_PLUM_HEX = "#291120"
+GRUB_TEXT = (255, 228, 223, 255)
 GRUB_SIZE = (1920, 1080)
 # grub2-install copies exactly one theme directory from /usr/share/grub/themes
 # onto the boot partition, and by default that directory is named
-# "starfield". Fedora ships no theme of that name, so the KosherOS theme
+# "starfield". Fedora ships no theme of that name, so the POM OS theme
 # takes the name and the BIOS boot path gets it for free.
 GRUB_THEME_DIR = "usr/share/grub/themes/starfield"
 # bootupd copies every /usr/lib/efi/<component>/<version>/EFI tree onto the
@@ -189,11 +88,11 @@ GRUB_THEME_DIR = "usr/share/grub/themes/starfield"
 GRUB_EFI_COMPONENT = "usr/lib/efi/kosheros-grub-theme/{version}/EFI/fedora/kosheros"
 GRUB_FONT_SOURCES = ("/usr/share/grub/unicode.pf2",)
 
-GRUB_THEME = f"""# KosherOS GRUB theme. Drawn by GRUB itself, so only what GRUB's theme
+GRUB_THEME = f"""# POM OS GRUB theme. Drawn by GRUB itself, so only what GRUB's theme
 # language offers: a background, the menu, a label, the countdown.
 desktop-image: "background.png"
 desktop-image-scale-method: "crop"
-desktop-color: "{GRUB_NAVY_HEX}"
+desktop-color: "{GRUB_PLUM_HEX}"
 title-text: ""
 terminal-font: "Unicode Regular 16"
 
@@ -203,7 +102,7 @@ terminal-font: "Unicode Regular 16"
     width = 60%
     height = 34%
     item_font = "Unicode Regular 16"
-    item_color = "#c9d1e0"
+    item_color = "#ffe4df"
     selected_item_font = "Unicode Regular 16"
     selected_item_color = "#ffffff"
     item_height = 40
@@ -218,9 +117,9 @@ terminal-font: "Unicode Regular 16"
     top = 84%
     width = 40%
     height = 6
-    fg_color = "#3584e4"
-    bg_color = "#1c2a45"
-    border_color = "#1c2a45"
+    fg_color = "#ff8097"
+    bg_color = "#59233d"
+    border_color = "#59233d"
     show_text = false
     text = ""
 }}
@@ -231,17 +130,17 @@ terminal-font: "Unicode Regular 16"
     width = 100%
     align = "center"
     font = "Unicode Regular 16"
-    color = "#8a94a6"
-    text = "Starting KosherOS. Press Enter to start now."
+    color = "#e7becb"
+    text = "Starting POM OS. Press Enter to start now."
 }}
 """
 
 
 def grub_background(src: Image.Image, size: tuple[int, int] = GRUB_SIZE) -> Image.Image:
-    """Navy, with the lockup (mark and name) in the upper third, where the
+    """Plum, with the lockup (mark and name) in the upper third, where the
     menu below it leaves room."""
     w, h = size
-    canvas = Image.new("RGBA", size, GRUB_NAVY)
+    canvas = Image.new("RGBA", size, GRUB_PLUM)
     mark = lockup(src, height=max(96, h // 8), gap=28, colour=GRUB_TEXT)
     if mark.width > w * 0.8:
         mark.thumbnail((int(w * 0.8), h), Image.LANCZOS)
@@ -300,21 +199,29 @@ def build(src_dir: Path, out: Path, version: str = "0") -> list[Path]:
     logo = Image.open(src_dir / "logo.png").convert("RGBA")
     save(fitted(logo, 256), "usr/share/plymouth/themes/kosheros/logo.png")
     save(fitted(logo, 256), "usr/share/pixmaps/kosheros-logo.png")
-    # The taskbar's Apps button: the Bais Hamikdosh, not the mark (see home_icon).
+    save(fitted(logo, 256), "usr/share/pixmaps/kosheros.png")
     save(home_icon(256), "usr/share/pixmaps/kosheros-home.png")
     save(lockup(logo), "usr/share/pixmaps/kosheros-logo-login.png")
-    # The admin app's icon is the KosherOS mark: it is the one app that IS
+    # The admin app's icon is the POM OS mark: it is the one app that IS
     # the product. Named by app id, which is how GNOME finds an app's icon.
     for size in (48, 128, 256, 512):
         save(fitted(logo, size),
              f"usr/share/icons/hicolor/{size}x{size}/apps/org.kosherlinux.Admin.png")
 
-    wall = Image.open(src_dir / "wallpaper.png").convert("RGB")
+    wall = Image.open(src_dir / "wallpapers/pair.jpg").convert("RGB")
     save(wall, "usr/share/backgrounds/kosheros/kosheros.png")
+    gallery = []
+    for photo in sorted((src_dir / "wallpapers").glob("*.jpg")):
+        rel = f"usr/share/backgrounds/kosheros/{photo.name}"
+        write(rel, photo.read_bytes())
+        gallery.append(f"<wallpaper><name>POM OS · {photo.stem.title()}</name>"
+                       f"<filename>/{rel}</filename><options>zoom</options></wallpaper>")
+    write("usr/share/gnome-background-properties/pom-os.xml",
+          ("<wallpapers>" + "".join(gallery) + "</wallpapers>").encode())
     entries = []
     for aspect, advertised in ASPECTS:
         rel = f"usr/share/backgrounds/kosheros/sizes/kosheros-{aspect[0]}x{aspect[1]}.png"
-        save(top_left_crop(wall, aspect), rel)
+        save(wallpaper_crop(wall, aspect), rel)
         entries.append((advertised, Path("/") / rel))
     xml = out / "usr/share/backgrounds/kosheros/kosheros.xml"
     xml.write_text(background_xml(entries))

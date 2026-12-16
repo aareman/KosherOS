@@ -1,7 +1,7 @@
 """Letting a supervised account choose a new password at its next sign-in.
 
 A child who forgets their password is otherwise locked out of that account
-for good: nobody on a KosherOS machine is root, and the stock
+for good: nobody on a POM OS machine is root, and the stock
 accountsservice actions that would reset one are granted to nobody.
 """
 

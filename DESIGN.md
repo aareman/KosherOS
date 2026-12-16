@@ -1,12 +1,10 @@
 # Documentation homepage
 
-Audience: frum families first. Version 1 is a useful family computer; professional daily use is a direction, not a universal compatibility claim.
+Show how one shared computer serves different people and tasks. Keep the family protections concrete and professional claims specific to the workflows tested.
 
 ## Visual system
 
-Reuse `docs/stylesheets/brand.css` and the existing homepage primitives: warm paper (#faf7f0), ink (#48423a), brass (#8f6a3f), with their existing dark-theme equivalents. Assistant is the body face; Frank Ruhl Libre is the display face. Body is 17px, section headings 32–48px, hero 40–72px. Spacing follows 8px steps, with 24px page gutters and a 1060px content width.
-
-Keep the real Jewish artwork (`docs/images/hero.jpg`) visible beside the hero copy. Use the existing Admin and Store screenshots as product evidence, labelled as sample screens. Keep buttons, groups and screenshot frames consistent with the existing component system. One filled exploration action and one outlined testing action lead the page.
+Use the cut and whole fruit from `branding/pom.svg`. Keep the light and dark palettes in `docs/stylesheets/brand.css` and `home.css` in sync. The light palette pairs ivory (#fff8f2), plum (#34192a) and ruby (#a61743). Use the two-fruit still life in the hero. Keep sample screens current with the apps and label them as examples. Leave space around the crowns and keep the call to action clear of the fruit at every screen width.
 
 ## Content and interaction
 

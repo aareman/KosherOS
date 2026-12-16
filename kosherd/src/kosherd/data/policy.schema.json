@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kosherlinux.org/schema/policy.schema.json",
-  "title": "Kosher Linux device policy",
+  "title": "POM OS device policy",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -375,7 +375,7 @@
             "monthly"
           ],
           "default": "weekly",
-          "description": "How often this computer looks for a new KosherOS version on its own and downloads it, ready for the next restart. It never restarts by itself. off = only when an administrator checks. Absent means weekly."
+          "description": "How often this computer looks for a new POM OS version on its own and downloads it, ready for the next restart. It never restarts by itself. off = only when an administrator checks. Absent means weekly."
         },
         "notify": {
           "type": "boolean",
@@ -516,7 +516,7 @@
         "can_install_apps": {
           "type": "boolean",
           "default": true,
-          "description": "May this user install apps through the KosherOS Store? What the Store offers is decided by app_access and the blocks below, so this is on by default, including for supervised users."
+          "description": "May this user install apps through the POM OS Store? What the Store offers is decided by app_access and the blocks below, so this is on by default, including for supervised users."
         },
         "app_access": {
           "type": "string",
@@ -708,7 +708,7 @@
         },
         "test_vms": {
           "type": "boolean",
-          "description": "May run KosherOS test machines whose traffic leaves as their own identity (family DNS, only to addresses it resolved, no home network, no inspection) rather than as this account, so the machine's own filter can be tested. Only takes effect with developer_tools on. Default false."
+          "description": "May run POM OS test machines whose traffic leaves as their own identity (family DNS, only to addresses it resolved, no home network, no inspection) rather than as this account, so the machine's own filter can be tested. Only takes effect with developer_tools on. Default false."
         },
         "approved_apps": {
           "type": "array",

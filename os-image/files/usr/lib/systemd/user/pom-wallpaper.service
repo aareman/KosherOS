@@ -1,0 +1,12 @@
+[Unit]
+Description=POM OS wallpaper colors for this account
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+ConditionUser=!@system
+
+[Service]
+ExecStart=/usr/bin/pom-wallpaper
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

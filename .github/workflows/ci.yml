@@ -253,13 +253,13 @@ jobs:
           retry podman push "$IMAGE:${SHA::12}"
           retry podman push "$IMAGE:edge"
 
-      - name: "Sign (cosign: the KosherOS key, and keyless)"
+      - name: "Sign (cosign: the POM OS key, and keyless)"
         uses: sigstore/cosign-installer@v3
       - env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
         run: |
-          # Two signatures on every image. The KosherOS key's is the one
+          # Two signatures on every image. The POM OS key's is the one
           # every installed machine checks: /etc/containers/policy.json
           # accepts an image from this repository only with it, and bootc
           # verifies it on every update (#70). The keyless one records the

@@ -1,6 +1,6 @@
 # Content filtering
 
-A kosher filter has to do more than block known bad sites. It has to read
+A family filter has to do more than block known bad sites. It has to read
 the page, because the immodest picture is on an allowed news site and the
 bad language is on a page that is otherwise fine. This page describes what
 the filter looks at, in the order it looks, and what a parent can change.
@@ -104,7 +104,7 @@ Developer tools is enabled for the account, and the image points each tool at th
 
 ### Developer tools
 
-Nix, devbox and devenv are on every KosherOS machine, but an account may use
+Nix, devbox and devenv are on every POM OS machine, but an account may use
 them itself only when an administrator switches **Developer tools** on for it
 (the account's Network tab; guardian-gated). Off — the default — the Store is the
 only way to install: kosherd runs catalogue installs as root into the account's
@@ -146,8 +146,8 @@ not checked, which is why the switch is guardian-gated. Turning developer
 tools off turns this off too. From a terminal it's
 `kosherctl ssh-in UID on`.
 
-The third switch, **Test KosherOS in virtual machines**, is for someone
-working on KosherOS itself. A test machine started with QEMU in the ordinary
+The third switch, **Test POM OS in virtual machines**, is for someone
+working on POM OS itself. A test machine started with QEMU in the ordinary
 way sends everything through its developer's own filter, so the proxy reads
 the guest's HTTPS on top of the guest's own filter, and the guest's filter
 cannot be tested. With the switch on, the account's test machines can have a
@@ -156,7 +156,7 @@ separate system user, `kosher-testvm`, and hands QEMU the socket. That
 user's traffic is not inspected, but it is not open either. Its DNS is the
 family resolver, it can connect only to addresses that resolver handed out
 (the web, mail, and SSH to the four git hosts), and it never reaches the
-home network, the tailnet, or KosherOS's own services on this computer. On
+home network, the tailnet, or POM OS's own services on this computer. On
 this computer it reaches only the ports the developer named when starting
 the machine, which is how a test machine pulls from a local registry.
 
@@ -164,7 +164,7 @@ The person running a test machine is root in it, and anything they run can
 use its network, so for that account this is a way around the proxy. Family
 DNS and the rule against typed addresses still apply. That is why the switch
 is guardian-gated, and why it is separate from developer tools: someone who
-writes software but does not work on KosherOS does not need it. Turning it
+writes software but does not work on POM OS does not need it. Turning it
 off, or turning developer tools off, ends the account's running test
 machines' networks. From a terminal it's `kosherctl test-vms UID on`.
 
@@ -173,7 +173,7 @@ nix-portable, for one, is a single file on GitHub that brings its own Nix
 and needs no user namespaces, and the binary cache it fetches from
 (cache.nixos.org and its mirrors) is an ordinary site to the filter. That is
 the same as any other program downloaded and run from the home folder, which
-KosherOS does not prevent today. Everything such a program fetches still goes
+POM OS does not prevent today. Everything such a program fetches still goes
 through the account's own filter.
 
 A build's own downloads — `fetchurl`, `fetchFromGitHub` — run as the Nix build
@@ -348,8 +348,7 @@ The setting is per account, and the strict default has it on.
 
 ## Other languages
 
-The word lists ship in sixteen languages, chosen for where Jewish families
-live: English, Hebrew, Yiddish, Russian, Ukrainian, French, Spanish,
+The word lists cover sixteen languages, including English, Hebrew, Yiddish, Russian, Ukrainian, French, Spanish,
 Portuguese, German, Italian, Dutch, Hungarian, Polish, Arabic, Persian and
 Turkish. Each is one file under `os-image/lists/`, and the three shipped
 files are built from them with `just lists`. A test fails if they drift.
@@ -405,10 +404,10 @@ and a blocked video is answered in YouTube's own "cannot be played" shape
 rather than with a block page, because the player consumes the answer and
 a page where it expected JSON is a broken app.
 
-A video opened by its address is a page and gets the KosherOS block page
+A video opened by its address is a page and gets the POM OS block page
 with its "ask for this page" form. A video clicked inside the app gets
 YouTube's error frame. The words are the same in both: "Blocked by
-KosherOS", the reason, and that the administrator of this computer can be
+POM OS", the reason, and that the administrator of this computer can be
 asked for it. A third message is YouTube's own, when Restricted Mode blocks
 a video by itself.
 
@@ -504,7 +503,7 @@ one is what happens next.
 So the block page has a button. It records who asked, for what, and the
 filter's own reason, so the admin sees "blocked by Video and streaming"
 beside the request instead of guessing which of five settings was
-responsible. The admin app shows waiting requests as a blue banner under
+responsible. The admin app shows waiting requests as a colored banner under
 the header of whichever page is open, and each request is answered with
 one button: just this page, the whole site, or no. A request carries no
 authority of its own. Nothing changes until an admin says so.

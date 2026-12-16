@@ -1,12 +1,4 @@
-"""The build-time rasters: the wordmark must survive every screen shape.
-
-The wallpaper is 3:2 with "KosherOS" painted into its top-left corner.
-GNOME's zoom cropped it from the centre, and on the 16:9 and 4:3 screens
-people actually have the word was cut off. The fix is a crop per shape,
-anchored top-left, offered through a background XML. And the login screen
-needs the name beside the logo, because GDM's logo key is one image drawn
-at native size and a small faint ellipse says nothing on its own.
-"""
+"""Screen crops keep the fruit visible and GDM shows the product name."""
 
 import configparser
 import importlib.util
@@ -37,20 +29,23 @@ def _marked(w=300, h=200):
 
 
 @pytest.mark.parametrize("aspect,_adv", rasters.ASPECTS)
-def test_every_crop_keeps_the_top_left_corner(aspect, _adv):
-    out = rasters.top_left_crop(_marked(), aspect)
+def test_crops_keep_the_right_edge_or_centre(aspect, _adv):
+    out = rasters.wallpaper_crop(_marked(), aspect)
     aw, ah = aspect
-    # Integer pixel rounding on a small test picture; the real one is 4978 wide.
+    # Integer pixel rounding on a small test picture; the real one is much wider.
     assert abs(out.width / out.height - aw / ah) < 0.02
-    assert out.getpixel((0, 0)) == (255, 0, 0), "the wordmark corner must survive"
+    if aw * 2 <= ah * 3:
+        assert out.getpixel((out.width - 1, out.height - 1)) == (0, 0, 255)
+    else:
+        assert out.getpixel((0, 0)) == (200, 200, 200)
     assert out.width <= 300 and out.height <= 200
 
 
-def test_a_wider_target_trims_the_bottom_and_a_narrower_one_the_right():
+def test_crops_trim_only_one_axis():
     src = _marked(300, 200)  # 3:2
-    wide = rasters.top_left_crop(src, (16, 9))
+    wide = rasters.wallpaper_crop(src, (16, 9))
     assert wide.width == 300 and wide.height < 200
-    narrow = rasters.top_left_crop(src, (4, 3))
+    narrow = rasters.wallpaper_crop(src, (4, 3))
     assert narrow.height == 200 and narrow.width < 300
 
 
@@ -76,7 +71,7 @@ def test_the_desktop_points_at_the_xml_not_the_single_picture():
         assert cp[section]["picture-uri"] == \
             "'file:///usr/share/backgrounds/kosheros/kosheros.xml'"
     assert cp["org/gnome/desktop/background"]["picture-uri-dark"] == \
-        "'file:///usr/share/backgrounds/kosheros/kosheros.xml'"
+        "'file:///usr/share/backgrounds/kosheros/noir.jpg'"
 
 
 def test_the_login_lockup_has_the_name_beside_the_logo():
@@ -110,3 +105,31 @@ def test_the_build_runs_the_script_on_real_artwork(tmp_path):
     assert "usr/share/backgrounds/kosheros/sizes/kosheros-16x9.png" in names
     xml = (tmp_path / "usr/share/backgrounds/kosheros/kosheros.xml").read_text()
     assert "/usr/share/backgrounds/kosheros/sizes/kosheros-4x3.png" in xml
+
+
+def test_boot_frames_and_gallery_are_complete(tmp_path):
+    import xml.etree.ElementTree as ET
+
+    folder = FILES / "usr/share/plymouth/themes/kosheros"
+    frames = [folder / f"pom-{i}.png" for i in range(24)]
+    for path in frames:
+        with Image.open(path) as frame:
+            assert frame.size == (256, 256)
+            assert frame.convert("RGBA").getpixel((0, 0))[3] == 0
+    assert frames[0].read_bytes() != frames[12].read_bytes()
+    assert sum(p.stat().st_size for p in frames) < 1024 * 1024
+    rasters.build(BRANDING, tmp_path)
+    root = ET.parse(tmp_path / "usr/share/gnome-background-properties/pom-os.xml")
+    files = root.findall("wallpaper/filename")
+    assert len(files) == 6
+    for file in files:
+        assert (tmp_path / file.text.lstrip("/")).is_file()
+
+
+@pytest.mark.parametrize("app", ["Store", "Setup", "Look", "MyFilter"])
+def test_each_launcher_points_to_its_shipped_icon(app):
+    ident = "org.kosherlinux." + app
+    share = FILES / "usr/share"
+    entry = (share / "applications" / f"{ident}.desktop").read_text()
+    assert f"Icon={ident}\n" in entry
+    assert (share / "icons/hicolor/scalable/apps" / f"{ident}.svg").is_file()

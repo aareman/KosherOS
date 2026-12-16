@@ -61,7 +61,7 @@ def test_the_buildstamp_names_the_product(img, tmp_path):
     _extract(img, tmp_path)
     stamp = configparser.ConfigParser()
     stamp.read(tmp_path / ".buildstamp")
-    assert stamp["Main"]["Product"] == "KosherOS"
+    assert stamp["Main"]["Product"] == "POM OS"
     assert stamp["Main"]["Version"] == brand.VERSION
     assert stamp["Main"]["IsFinal"] == "false"
     assert stamp["Main"]["BugURL"].startswith("https://github.com/aareman/KosherOS")
@@ -169,15 +169,15 @@ def test_the_command_line_builds_only_the_image_when_asked(tmp_path):
 def test_the_release_name_is_version_and_arch_only():
     # No date: the version is distinct per commit, and a date would make
     # one release look like two files.
-    assert brand.release_name("0.1.0-pre.37", arch="x86_64") == "KosherOS-0.1.0-pre.37-x86_64.iso"
+    assert brand.release_name("0.1.0-pre.37", arch="x86_64") == "POM-OS-0.1.0-pre.37-x86_64.iso"
 
 
 def test_renaming_leaves_install_iso_pointing_at_the_release(tmp_path):
     iso = tmp_path / "install.iso"
     iso.write_bytes(b"iso")
     named = brand.rename(iso, "0.1")
-    assert named.name.startswith("KosherOS-0.1-") and named.name.endswith(".iso")
-    assert named.name.count("-") == 2, "version and arch only, no date"
+    assert named.name.startswith("POM-OS-0.1-") and named.name.endswith(".iso")
+    assert named.name.removeprefix("POM-OS-").count("-") == 1, "version and arch only, no date"
     assert iso.is_symlink() and iso.resolve() == named.resolve()
     assert iso.read_bytes() == b"iso"
     # A second build of the same version replaces the release file cleanly.
@@ -197,7 +197,7 @@ def test_one_version_number_for_the_whole_product():
     containerfile = (ROOT / "os-image/Containerfile").read_text()
     assert '"$KOSHER_VERSION" > /usr/share/kosher/VERSION' in containerfile
     assert "COPY VERSION" not in containerfile, "there is no VERSION file to copy"
-    assert "KosherOS 0.1" not in containerfile, "the version must not be hard-coded"
+    assert "POM OS 0.1" not in containerfile, "the version must not be hard-coded"
 
 
 def test_without_xorriso_or_nix_the_message_says_what_to_do(monkeypatch):
@@ -253,7 +253,7 @@ def test_the_boot_splash_speaks_in_sentences_not_unit_names():
     containerfile = (ROOT / "os-image/Containerfile").read_text()
     assert "systemd.show_status" not in containerfile.split("kargs = [")[1].split("]")[0]
     script = (ROOT / "os-image/files/usr/share/plymouth/themes/kosheros/kosheros.script").read_text()
-    assert 'show_status("Starting KosherOS...");' in script
+    assert 'show_status("Starting POM OS...");' in script
     # ...but only when starting: the splash also shows at shutdown/restart.
     assert 'mode = Plymouth.GetMode();' in script
     for mode, line in (("shutdown", "Shutting down..."), ("reboot", "Restarting...")):

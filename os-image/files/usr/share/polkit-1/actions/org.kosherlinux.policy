@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <policyconfig>
-  <vendor>Kosher Linux</vendor>
+  <vendor>POM OS</vendor>
 
   <!-- All actions default to auth_admin. The image ships a rule making
        auth_admin unsatisfiable for every stock action (kosher-admin are
@@ -31,11 +31,11 @@
     </defaults>
   </action>
 
-  <!-- A KosherOS test machine's network (#307). Every active local user,
+  <!-- A POM OS test machine's network (#307). Every active local user,
        no prompt: kosherd refuses an account whose administrator has not
-       turned "Test KosherOS in virtual machines" on for it. -->
+       turned "Test POM OS in virtual machines" on for it. -->
   <action id="org.kosherlinux.use-test-vms">
-    <description>Give a KosherOS test machine its own network</description>
+    <description>Give a POM OS test machine its own network</description>
     <message>Authentication is required to start a test machine's network</message>
     <defaults>
       <allow_any>no</allow_any>

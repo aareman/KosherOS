@@ -1,4 +1,4 @@
-# KosherOS: the advanced desktop on Umbriel, with the Noctalia shell.
+# POM OS: the advanced desktop on Umbriel, with the Noctalia shell.
 #
 # Umbriel reads ~/.config/umbriel/config.toml if it exists and this file
 # otherwise, so this is what every account gets until it writes its own.

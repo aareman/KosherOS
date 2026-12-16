@@ -64,10 +64,10 @@ def test_the_theme_only_names_files_that_exist_beside_it(built):
     assert 'title-text: ""' in text, "no GNU GRUB version banner"
 
 
-def test_the_background_is_navy_with_the_lockup(built):
+def test_the_background_is_plum_with_the_lockup(built):
     im = Image.open(built / "usr/share/grub/themes/starfield/background.png").convert("RGB")
     assert im.size == (1920, 1080)
-    assert im.getpixel((10, 1070)) == (13, 23, 41)          # the corner is navy
+    assert im.getpixel((10, 1070)) == (41, 17, 32)          # the corner is plum
     upper = im.crop((0, 0, 1920, 540))
     assert len(set(upper.getdata())) > 500, "the mark and name are drawn in the upper half"
     lower = im.crop((0, 700, 1920, 1080))

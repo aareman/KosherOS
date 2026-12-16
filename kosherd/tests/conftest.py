@@ -2,7 +2,7 @@
 
 The policy schema under test is the one in this tree. kosherd prefers the
 schema the OS installed at /usr/share/kosher/policy.schema.json, which on a
-KosherOS developer machine is the RELEASED schema — so a change that adds a
+POM OS developer machine is the RELEASED schema — so a change that adds a
 field passed in CI and failed on the developer's own computer with
 "Additional properties are not allowed", until the image caught up (#265).
 Every test validates against the bundled copy instead.

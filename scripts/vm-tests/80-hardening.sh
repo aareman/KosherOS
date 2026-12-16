@@ -23,7 +23,7 @@ blocked_as() {
     code=${out##*__CODE__}
     [ -n "$out" ] || code=000
     [ "$code" = "000" ] && return 0
-    printf '%s' "$out" | grep -qi "KosherOS blocked"
+    printf '%s' "$out" | grep -qi "POM OS blocked"
 }
 
 # Did the real SSH server answer? GitHub's SSH layer says "Permission denied
@@ -141,7 +141,7 @@ PY
 on_image() { [ "${VARIANT_ID:-}" = "kosheros" ]; }
 image_only() {
     on_image && return 0
-    skip "$1 (needs the KosherOS image VM — just vm — not the stage-1 dev VM)"
+    skip "$1 (needs the POM OS image VM — just vm — not the stage-1 dev VM)"
     return 1
 }
 
@@ -226,7 +226,7 @@ check_contains "[F1] UDP below 1024 is rejected for filtered accounts (config)" 
 section "[F2] [F3] Browsing by address instead of name"
 # Judged like F3, by the block page or a refused connection: curl exits 0
 # on any answer, and the far end here (a CDN) answers a bare address with
-# its own 403, which is not KosherOS letting it through or stopping it.
+# its own 403, which is not POM OS letting it through or stopping it.
 if [ -z "$dns_addr" ]; then
     bad "[F2] dns-filtered account cannot browse by address: no probe target answers root"
 else
@@ -321,11 +321,11 @@ check_contains "[F9] GNOME user switching is disabled for that account" "true" \
 # -- F10: image trust ------------------------------------------------------------------
 
 section "[F10] Pulled images are verified"
-# The policy is per registry (#70): KosherOS's own repository needs the
-# KosherOS key's signature, the public registries developers pull from
+# The policy is per registry (#70): POM OS's own repository needs the
+# POM OS key's signature, the public registries developers pull from
 # are taken as they are (rootless podman reads the same policy), and an
 # unknown registry is refused. So "insecureAcceptAnything" legitimately
-# stays in the file; what matters is the default and the KosherOS entry.
+# stays in the file; what matters is the default and the POM OS entry.
 policy_default() {
     python3 -c 'import json; print(json.load(open("/etc/containers/policy.json"))["default"][0]["type"])'
 }
@@ -339,9 +339,9 @@ booted_signature() {
 # installs the stack and nothing of that, so these say so rather than fail.
 if image_only "[F10] the image-trust policy (stage-1 VM has none)"; then
     check_contains "[F10] an image from an unknown registry is refused" "reject" policy_default
-    check_contains "[F10] a KosherOS image needs the KosherOS key's signature" \
+    check_contains "[F10] a POM OS image needs the POM OS key's signature" \
         "sigstoreSigned /etc/pki/containers/kosheros-images.pub" policy_kosheros
-    check "[F10] the KosherOS public key is on the machine" 0 test -s /etc/pki/containers/kosheros-images.pub
+    check "[F10] the POM OS public key is on the machine" 0 test -s /etc/pki/containers/kosheros-images.pub
     check "[F10] the signatures are looked for where cosign puts them" 0 \
         grep -q 'use-sigstore-attachments: true' /etc/containers/registries.d/kosheros.yaml
 fi
@@ -366,7 +366,7 @@ wait_for_dns >/dev/null 2>&1 || true
 case "$(booted_signature)" in
     ghcr.io/aareman/kosher-linux:*|ghcr.io/aareman/kosher-linux@*|"ghcr.io/aareman/kosher-linux ")
         check_contains "[F10] bootc enforces the policy on this deployment" "containerPolicy" booted_signature ;;
-    *) skip "[F10] bootc enforcement: this machine does not run a KosherOS release image" ;;
+    *) skip "[F10] bootc enforcement: this machine does not run a POM OS release image" ;;
 esac
 
 # -- F11: rollback ---------------------------------------------------------------------

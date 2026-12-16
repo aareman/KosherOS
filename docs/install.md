@@ -1,10 +1,10 @@
-# Try KosherOS on a spare computer
+# Try POM OS on a spare computer
 
-Use a Windows PC or a Mac to prepare an installer USB, then install KosherOS on a separate Intel or AMD PC. You do not need to know Linux commands to follow these steps once you have the installer file.
+Use a Windows PC or a Mac to prepare an installer USB, then install POM OS on a separate Intel or AMD PC. You do not need to know Linux commands to follow these steps once you have the installer file.
 
 !!! warning "Early testing only"
 
-    KosherOS is pre-alpha. Use a spare computer and back up anything you want to keep. Installation replaces the operating system and erases the selected destination disk. Preparing the USB also erases everything on that USB.
+    POM OS is pre-alpha. Use a spare computer and back up anything you want to keep. Installation replaces the operating system and erases the selected destination disk. Preparing the USB also erases everything on that USB.
 
 !!! info "Installer availability"
 
@@ -18,7 +18,7 @@ These are **provisional requirements for early testing**, not a tested minimum. 
 |---|---|---|
 | Computer | Intel or AMD PC with a 64-bit x86_64 processor and at least 2 cores | A recent Intel or AMD x86_64 PC with at least 4 cores |
 | Memory (RAM) | 4 GB | 8 GB or more; consider 16 GB for heavier multitasking |
-| Internal storage | A disk with at least 40 GB capacity dedicated to KosherOS | A 128 GB or larger SSD |
+| Internal storage | A disk with at least 40 GB capacity dedicated to POM OS | A 128 GB or larger SSD |
 | Graphics | Graphics supported by Fedora's GNOME desktop | Supported integrated graphics are a reasonable starting point; the advanced desktop needs working GPU acceleration |
 | Startup firmware | USB boot with UEFI or legacy BIOS | UEFI |
 | Network | Internet access for obtaining the installer, updates and online apps | Ethernet for initial setup if Wi-Fi support is uncertain |
@@ -30,23 +30,24 @@ Picture checking is slow on two cores; when the filter cannot keep up it hides p
 ## What you need
 
 - A spare Intel/AMD computer that meets the provisional requirements above, with its power supply.
-- A Windows PC or Mac with internet access to prepare the USB. This can be a different computer from the one receiving KosherOS.
+- A Windows PC or Mac with internet access to prepare the USB. This can be a different computer from the one receiving POM OS.
 - An empty USB drive. Plan on 16 GB or larger, **but check the installer file size and the release's requirements before buying or using one**. No final minimum USB capacity has been verified for a published installer yet; the image must fit on the drive. A 32 GB USB 3 drive gives more headroom.
-- The official KosherOS `.iso` installer file. An ISO is the file the USB-writing app turns into an installer.
+- The official POM OS `.iso` installer file. An ISO is the file the USB-writing app turns into an installer.
 - A backup of every file you want to keep from the spare computer and the USB drive.
 
 This is an installation guide, not a way to try a live desktop without changing the spare computer. It also does not cover installing alongside Windows.
 
 ## 1. Get the installer
 
-Open [KosherOS releases](https://github.com/aareman/KosherOS/releases) and read the notes for the build you intend to test. If an installer is supplied, download its **x86_64 ISO** and follow any verification instructions supplied with that release. Keep it in Downloads so you can find it easily.
+<!-- stable-download -->
 
-If the release has no ISO, stop here and request one from the project. Do not substitute the standard Fedora installer: it installs Fedora, not KosherOS.
+Open [POM OS releases](https://github.com/aareman/KosherOS/releases) and read the notes for the build you intend to test. If an installer is supplied, download its **x86_64 ISO** and follow any verification instructions supplied with that release. Keep it in Downloads so you can find it easily.
+
+If the release has no ISO, stop here and request one from the project. Do not substitute the standard Fedora installer: it installs Fedora, not POM OS.
 
 ### Verify the download
 
-After the first stable installer ships, the [latest installer page](https://downloads.pom-os.com/latest.html) links to the ISO and its release. For a specific version, look for **Download the x86_64 installer** in the release notes. The link
-goes to `downloads.pom-os.com`. Check the file size and minimum USB capacity
+For a specific version, look for **Download the x86_64 installer** in the release notes. The link goes to `downloads.pom-os.com`. Check the file size and minimum USB capacity
 listed beside it. Download `SHA256SUMS` and `SHA256SUMS.bundle` from the
 same release's GitHub assets. Keep all three files together.
 
@@ -75,13 +76,13 @@ Download the Windows installer for Fedora Media Writer, open it, and follow its 
 
 Download the macOS disk image for your Mac's processor: Apple Silicon/ARM64 or Intel/x64. Open the `.dmg`, copy Fedora Media Writer into Applications, and open it there. Check the app's [current macOS requirements](https://github.com/FedoraQt/MediaWriter/blob/main/MAC.md) if it does not run on your Mac.
 
-The USB-writing app must match the Mac you are using; the KosherOS ISO is the same x86_64 file either way.
+The USB-writing app must match the Mac you are using; the POM OS ISO is the same x86_64 file either way.
 
 ## 3. Write the USB
 
 1. Disconnect other removable drives so they cannot be selected by mistake. Insert the empty USB you intend to erase.
 2. In Fedora Media Writer, choose the option to use a **custom image** or a file already on your computer. Wording can vary between versions.
-3. Select the KosherOS `.iso` from Downloads. Do not select a Fedora edition from the catalogue.
+3. Select the POM OS `.iso` from Downloads. Do not select a Fedora edition from the catalogue.
 4. Choose your USB by its name and capacity. Check this carefully: the selected USB will be erased.
 5. Start writing and wait for the app to finish writing and checking the drive. Do not unplug it during this process.
 6. Eject the USB safely. If Windows or macOS offers to format or initialize it afterwards, cancel: the installer has already been written.
@@ -99,7 +100,7 @@ If Windows starts, the computer booted from its internal disk. Restart and try t
 
 ## 5. Install on the spare computer
 
-The KosherOS installer uses Fedora's Anaconda installer with a simplified setup screen.
+The POM OS installer uses Fedora's Anaconda installer with a simplified setup screen.
 
 **Check the installation destination before choosing “Begin Installation.”** When there is one eligible internal disk, the installer shows that disk as the destination and waits: open **Installation Destination**, confirm it, and choose **Done**. If the disk already holds something, Anaconda shows what it will erase and asks you to confirm. Nothing is written until you choose Begin Installation. Beginning installation erases that disk, including Windows and personal files.
 
@@ -107,7 +108,7 @@ If the computer has more than one eligible disk, open **Installation Destination
 
 After you confirm the destination and start installation, keep the computer plugged in and wait for completion. On restart, remove the USB when prompted or once installation has finished, so the computer boots from its internal disk.
 
-KosherOS uses the whole of the disk it was installed on. The installer itself sets aside 70 GB; the first start after installation extends that to the rest of the disk, so a larger drive is not left half empty.
+POM OS uses the whole of the disk it was installed on. The installer itself sets aside 70 GB; the first start after installation extends that to the rest of the disk, so a larger drive is not left half empty.
 
 ## 6. Set up your family and test
 
@@ -118,7 +119,7 @@ choose the disk, and pick a disk password. Keep that password: the
 computer asks for it at every start until automatic unlock is set up, and
 it still works afterwards.
 
-The first start runs the KosherOS setup wizard. Check the time zone it shows (it guesses from your internet connection; search for your city if it is wrong), then create the administrator account and review the optional guardian and device-security steps. A guardian is a second person who approves changes to accounts and filtering, with a password or with an administrator account of their own. Connect to your network when requested.
+The first start runs the POM OS setup wizard. Check the time zone it shows (it guesses from your internet connection; search for your city if it is wrong), then create the administrator account and review the optional guardian and device-security steps. A guardian is a second person who approves changes to accounts and filtering, with a password or with an administrator account of their own. Connect to your network when requested.
 
 For an encrypted disk, setup asks for the installer passphrase and makes
 a separate recovery key. Write all eight groups somewhere outside this
@@ -132,7 +133,7 @@ After verifying the recovery key, a supported computer offers **Use this
 computer’s TPM to unlock the disk**. This is optional. Select it, enter the
 disk password or recovery key, and choose **Save unlock choice**. Finish
 setup, then restart and enter the disk password once more. This lets
-KosherOS enroll the final boot configuration, including its new boot-menu
+POM OS enroll the final boot configuration, including its new boot-menu
 password. Subsequent unchanged boots unlock automatically. Without a
 supported TPM and measured Secure Boot, the disk stays encrypted and asks
 for its passphrase at startup.
@@ -158,7 +159,7 @@ and protect the firmware and boot menu as described by the wizard.
 
 Start with a sample account and a few tasks: open the Store, try a site you normally use, review the account's settings in My Filter, and check Protection in the admin app. Add family accounts and choose their settings as you become comfortable with the system.
 
-If something goes wrong, record the computer model, the KosherOS version shown in Updates or Settings → About, and what you did just before it happened. [Report your experience](https://github.com/aareman/KosherOS/issues/new); screenshots help, but remove passwords and personal information. See [reporting a problem](contributing.md#reporting-a-problem) for more detail.
+If something goes wrong, record the computer model, the POM OS version shown in Updates or Settings → About, and what you did just before it happened. [Report your experience](https://github.com/aareman/KosherOS/issues/new); screenshots help, but remove passwords and personal information. See [reporting a problem](contributing.md#reporting-a-problem) for more detail.
 
 ## For developers
 
@@ -166,4 +167,4 @@ If you want to build an installer, run the apps without installing, or test in a
 
 ## What has been verified
 
-This guide follows the repository's installer configuration and first-boot flow, plus Fedora Media Writer's published instructions. The USB-writing and installation sequence has **not yet been rehearsed end to end for a published KosherOS ISO**.
+This guide follows the repository's installer configuration and first-boot flow, plus Fedora Media Writer's published instructions. The USB-writing and installation sequence has **not yet been rehearsed end to end for a published POM OS ISO**.

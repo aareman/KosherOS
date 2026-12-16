@@ -1,4 +1,4 @@
-// Kosher Linux: the everyday system settings a kosher-admin may change,
+// POM OS: the everyday system settings a kosher-admin may change,
 // without a password, from an active local session. Being signed in as an
 // administrator is the proof; a prompt for each panel taught the person
 // who set the computer up that it did not trust them, and none of these

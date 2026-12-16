@@ -1547,12 +1547,12 @@ class UserDetailPage(Adw.NavigationPage):
         return group
 
     def _test_vms_row(self, user: dict) -> Adw.SwitchRow:
-        """KosherOS test machines with a network of their own (#307). Only
-        someone working on KosherOS itself needs it; the sentence says what
+        """POM OS test machines with a network of their own (#307). Only
+        someone working on POM OS itself needs it; the sentence says what
         the machine's traffic still goes through and what it skips."""
         row = Adw.SwitchRow(
-            title="Test KosherOS in virtual machines",
-            subtitle="For working on KosherOS itself. Test machines this account "
+            title="Test POM OS in virtual machines",
+            subtitle="For working on POM OS itself. Test machines this account "
                      "starts get a network of their own: family DNS still blocks "
                      "sites, but this computer's filter doesn't read their pages, "
                      "and whoever runs the machine controls it.",
@@ -1564,7 +1564,7 @@ class UserDetailPage(Adw.NavigationPage):
             if wanted == bool(user.get("test_vms", False)):
                 return
             self._gated(lambda pw: self.win.client.set_test_vms(user["uid"], wanted, pw),
-                        f"{user['username']}: test KosherOS in virtual machines "
+                        f"{user['username']}: test POM OS in virtual machines "
                         f"{'on' if wanted else 'off'}")
 
         row.connect("notify::active", on_toggle)
@@ -1670,7 +1670,7 @@ class UserDetailPage(Adw.NavigationPage):
                         "from their menus; this does not stop every program from running "
                         "another way. The account's network filter still applies.")
         installs = Adw.SwitchRow(title="Can install apps",
-                                 subtitle="From the KosherOS Store, within the limits below",
+                                 subtitle="From the POM OS Store, within the limits below",
                                  active=user.get("can_install_apps", True))
         installs.connect("notify::active", lambda s, _p: (
             s.get_active() != user.get("can_install_apps", True) and self._gated(

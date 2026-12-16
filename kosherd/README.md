@@ -1,6 +1,6 @@
 # kosherd
 
-The Kosher Linux privileged management daemon, policy engine, and CLI.
+The POM OS privileged management daemon, policy engine, and CLI.
 
 - `kosherd` — root daemon on the system bus (`org.kosherlinux.Daemon1`),
   polkit-gated. The only writer of enforcement state.

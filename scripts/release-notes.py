@@ -59,7 +59,7 @@ AREAS = (
     ("devenv", "Build"),
 )
 # Areas whose changes are housekeeping however they are worded: nobody
-# installs a KosherOS release for a docs edit or a CI fix.
+# installs a POM OS release for a docs edit or a CI fix.
 QUIET_AREAS = {"Docs", "CI", "Build"}
 # What a bullet says about itself, which beats guessing from files when a
 # commit touches several parts at once.
@@ -270,7 +270,7 @@ def notes(version: str, previous: str, sha: str, image: str, built: str,
     if total:
         lines.append(f"**{headline(grouped)}**")
     elif quiet:
-        lines.append("**Nothing on a KosherOS machine changes in this build.**")
+        lines.append("**Nothing on a POM OS machine changes in this build.**")
     else:
         lines.append("**Nothing but the version number changed.**")
     lines.append("")
@@ -319,7 +319,7 @@ def notes(version: str, previous: str, sha: str, image: str, built: str,
 #
 # A release is for reading. It leads with the news: the files under
 # kosherd/src/kosherd/data/news that came in since the last release, the same
-# ones KosherOS Admin shows under What's new. Each is a short title and a few
+# ones POM OS Admin shows under What's new. Each is a short title and a few
 # sentences. Everything smaller is one short line, folded away; a pull
 # request's "Release note" section words it, or else its commits' subjects.
 # A week with no news file gets no release (publish-releases.py --roundup).
@@ -512,7 +512,7 @@ def roundup_notes(version: str, previous: str, sha: str, image: str, built: str,
     for item in items:
         lines += [f"### {item.title}", "", item.text, ""]
         if item.where:
-            lines += [f"Find it in KosherOS Admin: {item.where}.", ""]
+            lines += [f"Find it in POM OS Admin: {item.where}.", ""]
     if not items:
         lines += ["Small fixes and improvements.", ""]
 
@@ -526,7 +526,7 @@ def roundup_notes(version: str, previous: str, sha: str, image: str, built: str,
 
     if built == "yes":
         lines += ["<details>", "<summary>Install exactly this version</summary>", "",
-                  "KosherOS updates on its own. To move a computer to this version by hand:", "",
+                  "POM OS updates on its own. To move a computer to this version by hand:", "",
                   "```sh", f"bootc switch {image}:{tag}", "```", "", "</details>", ""]
     if previous:
         lines.append(f"[Every change since {previous[1:]}]"

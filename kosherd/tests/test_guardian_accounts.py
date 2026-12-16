@@ -164,7 +164,7 @@ def test_an_approval_lasts_a_quarter_of_an_hour_from_the_last_change(home):
 
 
 def test_reading_does_not_keep_an_approval_alive(home):
-    # KosherOS Admin reads the activity feed every minute it is open.
+    # POM OS Admin reads the activity feed every minute it is open.
     one_way(home)
     home.call(AVI, "VerifyGuardian", PASSWORDS[DINA])
     for _ in range(16):

@@ -1,13 +1,13 @@
-"""A network of its own for a KosherOS test machine (#307).
+"""A network of its own for a POM OS test machine (#307).
 
-Developing KosherOS on KosherOS means booting the OS under test in QEMU,
+Developing POM OS on POM OS means booting the OS under test in QEMU,
 as the developer. With QEMU's own user-mode network every packet the guest
 sends leaves as the developer's account, so it passes through the
 developer's filter: the guest's TLS is inspected by the host's proxy as
 well as its own, and protocols the proxy does not speak (Tailscale's
 control connection) fail. The guest's filter cannot be tested that way.
 
-An administrator can turn "Test KosherOS in virtual machines" on for an
+An administrator can turn "Test POM OS in virtual machines" on for an
 account that has developer tools (UserPolicy.test_vms). That account may
 then ask kosherd for a test machine's network: kosherd starts passt, the
 user-mode network QEMU also uses through podman, as the kosher-testvm
@@ -19,7 +19,7 @@ leaves as kosher-testvm, which the firewall (nft.TEST_VM_TCP_PORTS) gives:
   that resolver handed out: the web, mail and the git hosts' SSH;
 - nothing on the home network or the tailnet, and on the host only DNS
   and the ports the developer named when starting the session (the
-  pr-test registry), never a KosherOS service;
+  pr-test registry), never a POM OS service;
 - no inspection: the guest's own filter is the one under test.
 
 What this does not do is stop the developer from using the guest's
@@ -73,7 +73,7 @@ GUEST_SSH_PORT = 22
 LOWEST_PORT = 1024
 STARTUP_SECONDS = 10.0
 
-# KosherOS's own services on loopback, never a host port a guest may
+# POM OS's own services on loopback, never a host port a guest may
 # reach: the proxies, the search engine, the resolvers.
 RESERVED_PORTS = frozenset({
     53, nft.MITM_PORT, nft.BUILDER_PORT, nft.SEARCH_PORT, nft.SEARCH_BACKEND_PORT,
@@ -198,7 +198,7 @@ def check_ports(uid: int, ssh_port: int, host_ports: list[int],
         raise TestVmError(f"port {ssh_port} is already in use")
     for port in host_ports:
         if _reserved(port):
-            raise TestVmError(f"port {port} is one of KosherOS's own services")
+            raise TestVmError(f"port {port} is one of POM OS's own services")
         if port in taken:
             raise TestVmError(f"port {port} is another test machine's SSH")
         others = listening.get(port, set()) - {uid}
@@ -231,7 +231,7 @@ def passt_argv(session: Session, fd: int) -> list[str]:
     return [
         "systemd-run", "--scope", "--quiet", "--collect",
         f"--unit={session.unit}",
-        f"--description=KosherOS test machine network for uid {session.uid}",
+        f"--description=POM OS test machine network for uid {session.uid}",
         f"--property=RuntimeMaxSec={MAX_SECONDS}",
         "--",
         PASST, "--foreground", "--one-off", "--quiet",
@@ -241,7 +241,7 @@ def passt_argv(session: Session, fd: int) -> list[str]:
         "--gateway", GATEWAY,
         "--map-host-loopback", GATEWAY,
         # passt skips a loopback resolver in resolv.conf, which is all
-        # KosherOS has; the firewall sends this one to the family DNS.
+        # POM OS has; the firewall sends this one to the family DNS.
         "--dns-forward", GUEST_DNS, "--dns", GUEST_DNS, "--dns-host", "127.0.0.1",
         "--tcp-ports", f"127.0.0.1/{session.ssh_port}:{GUEST_SSH_PORT}",
         "--udp-ports", "none",
@@ -259,7 +259,7 @@ def start(policy, uid: int, ssh_port: int, host_ports: list[int],
                           "an administrator can turn it on under Developer tools")
     svc_uid = service_uid()
     if svc_uid is None:
-        raise TestVmError(f"this KosherOS has no {SERVICE_USER} user")
+        raise TestVmError(f"this POM OS has no {SERVICE_USER} user")
     host_ports = sorted({int(p) for p in host_ports})
     with _lock:
         sessions = prune(run=run)

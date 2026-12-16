@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # (sourced by every login shell, so it has no shebang of its own.)
-# KosherOS: what is installed for an account from nixpkgs is on its PATH
+# POM OS: what is installed for an account from nixpkgs is on its PATH
 # in a shell, whoever installed it (#191).
 #
 # kosherd installs an app for an account into the account's own profile,

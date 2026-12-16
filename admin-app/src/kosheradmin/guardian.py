@@ -1,4 +1,4 @@
-"""The guardian in KosherOS Admin: asking for an approval, and choosing who
+"""The guardian in POM OS Admin: asking for an approval, and choosing who
 gives it (#80).
 
 A computer has no guardian, a guardian password, or a guardian account:
@@ -220,7 +220,7 @@ class GuardianDialog(Adw.Dialog):
         if not self.i_am_admin or not self.others:
             if not self.i_am_admin:
                 title, text = ("Sign in as an administrator",
-                               "Open KosherOS Admin from your own administrator account to set "
+                               "Open POM OS Admin from your own administrator account to set "
                                "up a guardian account.")
             else:
                 title, text = ("There is no other administrator yet",

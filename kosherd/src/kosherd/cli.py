@@ -181,7 +181,7 @@ def cmd_words(args) -> int:
 
     if args.action == "show":
         print(f"{args.list_name}: {what}")
-        print(f"  {edits['shipped']} entries ship with KosherOS")
+        print(f"  {edits['shipped']} entries ship with POM OS")
         added = edits["add"]
         if added:
             print(f"  added here: {json.dumps(added)}")
@@ -246,7 +246,7 @@ def cmd_developer_tools(args) -> int:
 def cmd_test_vms(args) -> int:
     """kosherctl test-vms UID on|off
 
-    May the account run KosherOS test machines with a network of their
+    May the account run POM OS test machines with a network of their
     own (#307)? Needs developer tools on.
     """
     on = args.state == "on"
@@ -288,10 +288,10 @@ def cmd_test_vm(args) -> int:
         if args.quiet:
             return 0 if usable else 1
         if not status.get("available"):
-            print("This KosherOS cannot give test machines their own network.")
+            print("This POM OS cannot give test machines their own network.")
         elif not status.get("allowed"):
             print("Not turned on for this account. An administrator can turn on "
-                  "\"Test KosherOS in virtual machines\" under Developer tools.")
+                  "\"Test POM OS in virtual machines\" under Developer tools.")
         else:
             print("Test machines can have their own network on this account.")
         for s in status.get("sessions", []):
@@ -1159,7 +1159,7 @@ def cmd_system(args) -> int:
                       "updates again")
             if (info.get("pending") or info.get("current")) != "stable":
                 print("\nstable is the one to be on unless you are helping "
-                      "test KosherOS")
+                      "test POM OS")
             return 0
         wanted = args.value.strip().lower()
         known = [e["name"] for e in info.get("channels", [])]
@@ -1353,7 +1353,7 @@ def cmd_setup(args) -> int:
         return 0
 
     console = _Console()
-    console.say("\nKosherOS setup\n")
+    console.say("\nPOM OS setup\n")
 
     # Resume: an earlier run may have created the administrator and then
     # failed at a later step. Do not demand a second one.
@@ -1856,7 +1856,7 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=cmd_ssh_in)
 
     s = sub.add_parser("test-vms",
-                       help="may an account with developer tools run KosherOS test machines "
+                       help="may an account with developer tools run POM OS test machines "
                             "with a network of their own")
     s.add_argument("uid", type=int)
     s.add_argument("state", choices=["on", "off"])
@@ -1864,7 +1864,7 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=cmd_test_vms)
 
     s = sub.add_parser("test-vm",
-                       help="a KosherOS test machine's own network: status, run QEMU with "
+                       help="a POM OS test machine's own network: status, run QEMU with "
                             "one, stop one")
     s.add_argument("action", choices=["status", "run", "stop"])
     s.add_argument("command", nargs="*",

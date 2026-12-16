@@ -1,6 +1,6 @@
 """Rootless containers, under the account's own filter (issue #34).
 
-Podman is the one container engine on KosherOS, rootless, and `docker`
+Podman is the one container engine on POM OS, rootless, and `docker`
 is Podman's own shim. A rootless container's network is a user-space
 process (pasta) owned by the account, so what leaves the container
 carries the account's uid and the firewall dispatches it like anything

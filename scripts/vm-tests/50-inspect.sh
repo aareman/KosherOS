@@ -53,7 +53,7 @@ check "the proxy cannot read the policy" 1 as kosher-mitm cat /var/lib/kosher/po
 section "Filtering in practice"
 code=$(http_code_as wlkid https://example.com/blocked/page /tmp/blocked.html)
 if [ "$code" = "403" ] && grep -qi "blocked" /tmp/blocked.html; then
-    ok "a blocked URL returns the KosherOS block page"
+    ok "a blocked URL returns the POM OS block page"
 else
     bad "blocked URL returned '$code' (expected 403)"
 fi
@@ -62,7 +62,7 @@ assert_that "an allowed URL loads with TLS trusted (got $code)" \
     test "$code" = "200"
 
 # Compare the TLS signer with this guest's CA, not branding in the body:
-# an outer inspection proxy may legitimately add its own KosherOS script.
+# an outer inspection proxy may legitimately add its own POM OS script.
 # First prove that the probe recognizes this guest's filtered connection.
 guest_ca=/etc/pki/ca-trust/source/anchors/kosheros-inspect-ca.crt
 probe_dir=$(mktemp -d)

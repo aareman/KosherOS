@@ -1,3 +1,3 @@
 # Blog
 
-News about KosherOS, about once a month.
+News about POM OS, about once a month.

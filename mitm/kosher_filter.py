@@ -1,4 +1,4 @@
-"""KosherOS mitmproxy addon: per-user URL filtering.
+"""POM OS mitmproxy addon: per-user URL filtering.
 
 Runs inside mitmproxy in transparent mode. nftables redirects the web
 traffic of users in "inspect" mode here (see kosherd/nft.py), so every
@@ -125,29 +125,29 @@ PAGE_SCRIPT = Path(__file__).with_name("kosher_page.js")
 MAX_JUDGED_BYTES = 200_000
 
 BLOCK_STYLE = """
- body { font-family: system-ui, sans-serif; background:#0b1a33; color:#e8eefc;
+ body { font-family: system-ui, sans-serif; background:#291120; color:#ffe4df;
         display:flex; min-height:100vh; align-items:center; justify-content:center;
         margin:0; }
- .card { max-width:32rem; padding:2.5rem; background:#111f3d; border-radius:1rem;
+ .card { max-width:32rem; padding:2.5rem; background:#381729; border-radius:1rem;
          box-shadow:0 20px 60px rgba(0,0,0,.45); }
  h1 { margin:0 0 .5rem; font-size:1.5rem; }
- p { line-height:1.6; color:#b8c6e4; }
- code { background:#0b1a33; padding:.15rem .4rem; border-radius:.3rem;
-        color:#93b4ff; word-break:break-all; }
+ p { line-height:1.6; color:#ebc9d4; }
+ code { background:#291120; padding:.15rem .4rem; border-radius:.3rem;
+        color:#ffafc5; word-break:break-all; }
  form { margin-top:1.5rem; display:flex; flex-direction:column; gap:.6rem; }
  input, button { font:inherit; padding:.6rem .8rem; border-radius:.5rem;
-        border:1px solid #22335c; }
- input { background:#0b1a33; color:#e8eefc; }
- button { background:#7ba2ff; color:#0b1a33; border:0; cursor:pointer;
+        border:1px solid #6a2b48; }
+ input { background:#291120; color:#ffe4df; }
+ button { background:#ff96af; color:#291120; border:0; cursor:pointer;
         font-weight:600; }
 """
 
 BLOCK_PAGE = """<!doctype html>
-<html><head><meta charset="utf-8"><title>Blocked — KosherOS</title>
+<html><head><meta charset="utf-8"><title>Blocked — POM OS</title>
 <style>{style}</style></head>
 <body><div class="card">
   <h1>This page is blocked</h1>
-  <p>KosherOS blocked <code>{url}</code>{because}.</p>
+  <p>POM OS blocked <code>{url}</code>{because}.</p>
   <p>If you need this page, you can ask the administrator of this
      computer for it. Nothing changes until they say yes.</p>
   <form method="post" action="{request_path}">
@@ -161,7 +161,7 @@ BLOCK_PAGE = """<!doctype html>
 """
 
 ASKED_PAGE = """<!doctype html>
-<html><head><meta charset="utf-8"><title>Asked — KosherOS</title>
+<html><head><meta charset="utf-8"><title>Asked — POM OS</title>
 <style>{style}</style></head>
 <body><div class="card">
   <h1>{heading}</h1>
@@ -487,7 +487,7 @@ SAFESEARCH_PARAMS = {
 # one. Sending a filtered user to Google and then blocking half of what
 # they click is the worst of both worlds: they see the explicit snippets
 # on the results page anyway, and they learn that the computer is broken.
-# KosherOS runs its own search, so use it.
+# POM OS runs its own search, so use it.
 SEARCH_HOSTS = (
     "google.", "bing.com", "duckduckgo.com", "search.yahoo.", "yandex.",
     "search.brave.com", "ecosia.org", "startpage.com", "ask.com",
@@ -1180,13 +1180,13 @@ class YouTube:
     # YouTube's own shape means the page renders a normal message instead
     # of spinning forever or showing a broken player.
     #
-    # The first line names KosherOS. A person who opens a video by its
+    # The first line names POM OS. A person who opens a video by its
     # address gets our block page and knows who stopped it; a person who
     # clicks one inside the app gets this, in YouTube's own frame, and
     # used to see only "turned off on this computer" — the same decision
     # wearing two faces, which reads as the filter being inconsistent. The
     # words below are the block page's words.
-    BLOCKED_TITLE = "Blocked by KosherOS"
+    BLOCKED_TITLE = "Blocked by POM OS"
     ASK_LINE = ("You can ask the administrator of this computer for it. "
                 "Nothing changes until they say yes.")
 
@@ -3067,11 +3067,11 @@ class KosherFilter:
         return False
 
     CALM_OVER_PAGE = """<!doctype html>
-<html><head><meta charset="utf-8"><title>Enough for today — KosherOS</title>
+<html><head><meta charset="utf-8"><title>Enough for today — POM OS</title>
 <style>{style}</style></head>
 <body><div class="card">
   <h1>Enough {site} for today</h1>
-  <p>KosherOS counted the time <code>{site}</code> was on screen today,
+  <p>POM OS counted the time <code>{site}</code> was on screen today,
      and it is spent. The site comes back tomorrow.</p>
 </div></body></html>
 """

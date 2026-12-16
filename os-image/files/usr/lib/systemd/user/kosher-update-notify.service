@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS: show that an update is waiting for a restart
+Description=POM OS: show that an update is waiting for a restart
 # Runs for the whole graphical session, as the person signed in. kosherd
 # says on the system bus when a downloaded update waits for a restart;
 # this shows a mark in the panel until then, and one notice when an

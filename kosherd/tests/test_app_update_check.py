@@ -1,7 +1,7 @@
 """Checking for app updates: ask the remote first, then say what is new.
 
 `available_updates` reads what flatpak already knows, and nothing on a
-KosherOS machine fetches that by itself — so the store's Updates shelf
+POM OS machine fetches that by itself — so the store's Updates shelf
 could sit empty forever and the feature looked missing.
 """
 

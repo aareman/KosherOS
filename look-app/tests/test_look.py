@@ -61,9 +61,9 @@ class FakeClient:
 PIPELINES = (
     "{'pipeline_default': {'name': <'Default'>, 'effects': <[<{'type': <'native_static_gaussian_blur'>, "
     "'id': <'d'>, 'params': <{'unscaled_radius': <20.0>, 'brightness': <0.8>}>}>]>}, "
-    "'kosher_panel': {'name': <'KosherOS taskbar'>, 'effects': <[<{'type': <'native_static_gaussian_blur'>, "
+    "'kosher_panel': {'name': <'POM OS taskbar'>, 'effects': <[<{'type': <'native_static_gaussian_blur'>, "
     "'id': <'p'>, 'params': <{'unscaled_radius': <20.0>, 'brightness': <0.8>}>}>]>}, "
-    "'kosher_windows': {'name': <'KosherOS windows'>, 'effects': <[<{'type': <'native_static_gaussian_blur'>, "
+    "'kosher_windows': {'name': <'POM OS windows'>, 'effects': <[<{'type': <'native_static_gaussian_blur'>, "
     "'id': <'w'>, 'params': <{'unscaled_radius': <20.0>, 'brightness': <0.8>}>}>, "
     "<{'type': <'corner'>, 'id': <'c'>, 'params': <{'radius': <15>}>}>]>}}"
 )
@@ -363,7 +363,7 @@ def test_the_image_installs_the_app_and_its_launcher():
     assert "/tmp/look-app/" in containerfile.split("pip install", 1)[1]
     entry = (ROOT / "os-image/files/usr/share/applications/org.kosherlinux.Look.desktop").read_text()
     assert "Exec=kosher-look" in entry
-    assert "Icon=preferences-desktop-appearance" in entry
+    assert "Icon=org.kosherlinux.Look" in entry
     pyproject = (ROOT / "look-app/pyproject.toml").read_text()
     assert re.search(r'kosher-look = "kosherlook\.app:main"', pyproject)
 
@@ -371,3 +371,28 @@ def test_the_image_installs_the_app_and_its_launcher():
 def test_the_test_suite_is_run_by_just_test():
     justfile = (ROOT / "Justfile").read_text()
     assert "look-app/tests" in justfile
+
+
+def test_live_wallpaper_preview_only_applies_when_requested(monkeypatch, tmp_path):
+    from kosherlook import desktop, palette
+
+    applied = []
+    monkeypatch.setattr(desktop, "refresh_watcher", lambda: None)
+    monkeypatch.setattr(desktop.GLib, "get_user_data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(desktop, "apply", lambda *args: applied.append(args))
+    win, _ = _window()
+    panel = win.appearance
+    panel.color.set_value(280)
+    assert panel.wall_hue == 280
+    panel.match.set_active(True)
+    assert panel.hue == panel.sample and panel.wall_hue == palette.POMEGRANATE
+    panel.match.set_active(False)
+    panel.tint.set_active(False)
+    assert panel.wall_hue == palette.POMEGRANATE and panel.hue == 280
+    assert not applied and not panel.state.exists()
+    panel._save()
+    _pump()
+    assert applied == [(palette.GALLERY / "pair.jpg", 280, False)]
+    assert panel.state.is_file()
+    panel._reset()
+    assert panel.color.get_value() == palette.POMEGRANATE

@@ -3,7 +3,7 @@
 Two channels exist — stable, which families run, and edge, which gets
 every build the day it is made — and until now a machine was stuck on
 whichever one its installer ISO was built from. Getting off it meant a
-root shell, which a KosherOS machine does not have.
+root shell, which a POM OS machine does not have.
 
 The switch is `bootc switch` onto the other tag of the same repository:
 the same pull as an update, staged for the next restart, with nothing on

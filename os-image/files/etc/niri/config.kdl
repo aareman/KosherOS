@@ -1,4 +1,4 @@
-// KosherOS: the advanced desktop — niri with the Noctalia shell.
+// POM OS: the advanced desktop — niri with the Noctalia shell.
 //
 // niri reads ~/.config/niri/config.kdl if it exists and this file
 // otherwise, so this is what every account gets until it writes its own.

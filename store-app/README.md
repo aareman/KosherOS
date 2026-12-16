@@ -1,4 +1,4 @@
-# KosherOS Store
+# POM OS Store
 
 Browse apps available to your account and ask kosherd to install, update,
 or remove them. Installation progress appears on app cards and details pages.

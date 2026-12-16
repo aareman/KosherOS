@@ -1,6 +1,6 @@
 # Architecture
 
-KosherOS is an immutable Fedora base, a GNOME desktop with three
+POM OS is an immutable Fedora base, a GNOME desktop with three
 per-account layouts, a content filter enforced per account at the network
 layer, and administration without root. This page is the map; the pages
 after it go into each part.
@@ -8,8 +8,8 @@ after it go into each part.
 ```mermaid
 flowchart LR
     subgraph desktop [GNOME desktop]
-        Admin[KosherOS Admin]
-        Store[KosherOS Store]
+        Admin[POM OS Admin]
+        Store[POM OS Store]
         MyFilter[My Filter]
         Look[Look]
         Setup[First-boot wizard]
@@ -24,7 +24,7 @@ flowchart LR
         NFT[nftables: per-user rules]
         DNS[dnsmasq: family DNS, ad blocking]
         Proxy[mitmproxy: pages, pictures, video]
-        Search[SearXNG + KosherOS front end]
+        Search[SearXNG + POM OS front end]
         MCT[malcontent: which apps each account may run]
     end
     Admin -->|unlock once, then every call| DBus
@@ -75,7 +75,7 @@ going back to the previous version; enrolling in or leaving a portal; making som
 changing the guardian or turning it off.
 
 There are two kinds, set in the setup wizard, under Protection and then
-Guardian in KosherOS Admin, or with `kosherctl guardian`:
+Guardian in POM OS Admin, or with `kosherctl guardian`:
 
 - **A guardian password** belongs to no account, for a guardian who does not
   use the computer. Every administrator needs it. It is stored as a yescrypt
@@ -87,7 +87,7 @@ Guardian in KosherOS Admin, or with `kosherctl guardian`:
 
 With a guardian account, a caller who is not one of the two needs every
 guardian's approval. That includes another administrator, root, and a family
-member's account where KosherOS Admin was unlocked with an administrator's
+member's account where POM OS Admin was unlocked with an administrator's
 password, because polkit does not say whose password was typed.
 
 An approval covers further changes for fifteen minutes after the last one.
@@ -213,10 +213,10 @@ video](media-filtering.md) describe what it does with what it sees.
 
 ## Apps
 
-KosherOS hosts no package repository. Upstream Flathub is the source, and
+POM OS hosts no package repository. Upstream Flathub is the source, and
 only the daemon installs: polkit denies the Flatpak system-helper actions
 to every non-root subject, and malcontent blocks user-scope installs. The
-KosherOS Store is open to every account, supervised ones included, because
+POM OS Store is open to every account, supervised ones included, because
 safety comes from the daemon's decision rather than from hiding the store.
 The Store asks the daemon what this account may have, asks it to install,
 and shows progress streamed back over D-Bus.
@@ -295,7 +295,7 @@ has no capabilities, cannot write the system or read homes, and has time,
 memory and output limits. Root receives only the bounded channel list.
 
 A Nix app that draws with OpenGL or Vulkan brings its own graphics loader,
-which looks for the drivers in `/run/opengl-driver`, as on NixOS. KosherOS
+which looks for the drivers in `/run/opengl-driver`, as on NixOS. POM OS
 puts Mesa there: `kosher-nix-opengl.service` fetches a pinned Mesa from
 NixOS's binary cache once, and a link in `/run` points at it. The pin is a
 NixOS stable release, because a driver loads into the app's own process
@@ -303,7 +303,7 @@ and must not need a newer C library than the app has. The Store's apps
 come from nixpkgs-unstable, which is always newer. Without this, Alacritty,
 Ghostty, Cool Retro Term and kitty from nixpkgs cannot open a window, even
 on a machine whose own drivers work. NVIDIA's proprietary driver is not
-covered; KosherOS does not ship it. `scripts/nix-opengl-pin.sh` moves the
+covered; POM OS does not ship it. `scripts/nix-opengl-pin.sh` moves the
 pin to a new NixOS release.
 
 A third source is the developer's own signed build, for an app whose Nix
@@ -432,7 +432,7 @@ The installer creates no users and asks no passwords. On first boot a
 kiosk session runs the setup wizard instead of the login screen, so the
 machine cannot be used before it is configured. The wizard sets the time
 zone, creates the administrator, optionally sets up a guardian and
-a boot-menu password, and shows the firmware checklist KosherOS cannot enforce itself:
+a boot-menu password, and shows the firmware checklist POM OS cannot enforce itself:
 a firmware password, USB and network boot off, Secure Boot kept on.
 Finishing writes a stamp, disables the unit and starts the login screen.
 
@@ -473,7 +473,7 @@ entry or opening GRUB's command line does. A machine installed before this
 was the default sets one from **Admin → Protection → Boot menu password**.
 
 Text consoles are for administrators. Ctrl+Alt+F3 and a serial line still
-show a login prompt, but only an account in KosherOS Admin's administrators
+show a login prompt, but only an account in POM OS Admin's administrators
 gets a shell there; anyone else is refused, so nobody steps outside the
 desktop's app list, lock screen and time warnings. An administrator can
 still sign in on one when the desktop will not start.
@@ -492,13 +492,13 @@ Fedora swaps to zram and the check counts that as unencrypted swap.
 
 So the panel is worth reading for the firmware settings a person can
 change, and is not a verdict on the filter. Nothing on that screen affects
-whether KosherOS is filtering.
+whether POM OS is filtering.
 
 ## Updates
 
 The OS is a container image built on Fedora bootc. CI builds it, signs it
 and publishes it. The machine downloads a new version in the background
-on the schedule set on the Updates page in KosherOS Admin (weekly unless
+on the schedule set on the Updates page in POM OS Admin (weekly unless
 changed), or when a parent downloads it there, and starts it at the next
 restart, keeping the previous version to go back to. It never restarts on
 its own.
@@ -533,7 +533,7 @@ recovery unlock available and retries on a later boot.
 Enrollment is deliberately tied to one measured boot, rather than
 silently trusting updates. OS/firmware changes can require manual unlock
 and explicit administrator/guardian re-enrollment. A successful replacement
-removes only the old slot created and recorded by KosherOS whose salted metadata still
+removes only the old slot created and recorded by POM OS whose salted metadata still
 matches; other enrollments and recovery/password slots are retained.
 This protects offline data; it does not defend against an already authorized
 root process or an attacker with a saved recovery credential.

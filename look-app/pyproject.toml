@@ -9,10 +9,11 @@ description = "Look — choose your own desktop and tune how it looks"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"
-dependencies = ["kosherd"]
+dependencies = ["kosherd", "Pillow"]
 
 [project.scripts]
 kosher-look = "kosherlook.app:main"
+pom-wallpaper = "kosherlook.desktop:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kosherlook"]

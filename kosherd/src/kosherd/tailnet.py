@@ -30,7 +30,7 @@ How the filter survives a tailnet, in one place:
 - **Nothing comes in.** `--shields-up` refuses every connection a tailnet
   peer starts, on top of the firewall's input chain, which drops what is
   not asked for. Tailscale SSH stays off and serve and funnel are never
-  used. `--netfilter-mode=off` leaves the firewall to KosherOS's one
+  used. `--netfilter-mode=off` leaves the firewall to POM OS's one
   table: tailscaled would otherwise add rules of its own that accept
   anything arriving on tailscale0.
 - **Tailscale's own sites and the tailnet's names are allowed (#211)**

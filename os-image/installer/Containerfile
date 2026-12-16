@@ -3,7 +3,7 @@
 # ISO. `just iso-web` builds it. The GTK installer it replaces came out of
 # bootc-image-builder's anaconda-iso, which is retired.
 #
-# KosherOS itself travels inside, as an OCI layout at /usr/share/kosher/os-image,
+# POM OS itself travels inside, as an OCI layout at /usr/share/kosher/os-image,
 # so an install needs no network, as before. The installed machine records
 # TARGET as where its updates come from: a channel on the public registry.
 #
@@ -39,9 +39,9 @@ RUN sed -i "s|@TARGET@|${TARGET}|" /usr/share/anaconda/interactive-defaults.ks \
 # Its name. The web UI titles every page with os-release's PRETTY_NAME and
 # shows "Pre-release" unless the buildstamp says final; ID stays fedora, so
 # Anaconda's Fedora profile and Cockpit's branding folder still apply.
-RUN sed -i -e 's/^NAME=.*/NAME="KosherOS"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="KosherOS"/' \
+RUN sed -i -e 's/^NAME=.*/NAME="POM OS"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="POM OS"/' \
         /usr/lib/os-release \
-    && printf '[Main]\nProduct=KosherOS\nVersion=%s\nIsFinal=True\nBugURL=https://github.com/aareman/KosherOS/issues\n' \
+    && printf '[Main]\nProduct=POM OS\nVersion=%s\nIsFinal=True\nBugURL=https://github.com/aareman/KosherOS/issues\n' \
         "$(. /usr/lib/os-release && echo "$VERSION_ID")" > /.buildstamp
 # Its look: colours and logo, in Cockpit's branding for Fedora.
 # (logo.png there is a link into Fedora's pixmaps; replaced, not written through.)
@@ -73,5 +73,5 @@ RUN mkdir -p "$(realpath /root)" \
     && DRACUT_NO_XATTR=1 dracut --force --zstd --reproducible --no-hostonly --add anaconda \
         "/usr/lib/modules/${kernel}/initramfs.img" "${kernel}"
 
-# Last, so a rebuild of KosherOS reuses every layer above.
+# Last, so a rebuild of POM OS reuses every layer above.
 COPY --from=osimage . /usr/share/kosher/os-image

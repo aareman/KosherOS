@@ -1,4 +1,4 @@
-"""KosherOS Store."""
+"""POM OS Store."""
 
 __version__ = "0.1.0"
 

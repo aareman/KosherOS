@@ -258,10 +258,10 @@ what it chose and why.
 the change's own image on a fresh disk and runs every check, which is the
 most a run can do.
 
-### On a KosherOS computer
+### On a POM OS computer
 
-`just pr-test`, `just dev-vm` and `just boot-image` work on KosherOS too.
-With **Test KosherOS in virtual machines** on for the account (see
+`just pr-test`, `just dev-vm` and `just boot-image` work on POM OS too.
+With **Test POM OS in virtual machines** on for the account (see
 [developer tools](content-filtering.md#developer-tools)), each machine gets a
 network of its own from kosherd instead of QEMU's user network, so the
 guest's traffic is filtered by the guest and by family DNS, not by this

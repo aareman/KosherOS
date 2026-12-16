@@ -86,7 +86,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git config user.name "KosherOS merge train"
+          git config user.name "POM OS merge train"
           git config user.email "merge-train@users.noreply.github.com"
           same_repo='[.[] | select(.isCrossRepository | not) | .number] | sort | .[]'
           # A pull request that failed in a batch goes alone, the oldest first.

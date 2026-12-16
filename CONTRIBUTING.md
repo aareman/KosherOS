@@ -1,4 +1,4 @@
-# Contributing to KosherOS
+# Contributing to POM OS
 
 The full guide is on the site: [How to contribute](https://aareman.github.io/KosherOS/contributing/).
 
@@ -17,17 +17,17 @@ The short version:
 3. **Add a test for what you changed.** Unit layer if you possibly can;
    UI work gets a widget test that builds the real screen.
 4. **Commit in small steps** with a conventional prefix and a subject
-   written for the person running KosherOS, for example
+   written for the person running POM OS, for example
    `fix(youtube): the rules cover its API hosts, not only its site`.
    A `feat` moves the minor version; anything else moves the patch.
 5. **Agree to the contributor licence agreement** in your first pull
-   request. KosherOS is released under AGPL-3.0-or-later, and
+   request. POM OS is released under AGPL-3.0-or-later, and
    [CLA.md](CLA.md) says what rights you give the project in what you
    contribute and the line to add to the pull request. You keep your
    copyright.
 6. **Open a pull request** against `master` that links its issue with
    `Closes #N` and is on the milestone.
-   Fill in its **Release note**: one sentence a person running KosherOS
+   Fill in its **Release note**: one sentence a person running POM OS
    would understand, marked **New**, **Fix** or **Changed**, and where to
    find it. The weekly release is written from these.
 7. **When it is ready, label it `queued`.** The merge train tests it with

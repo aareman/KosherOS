@@ -5,7 +5,7 @@ what it could honestly promise.*
 
 The filter and the operating system are separable, and the split is worth
 making explicit because it decides what each product can claim. A package
-is a filter. KosherOS is a locked device. Only one of those can say "this
+is a filter. POM OS is a locked device. Only one of those can say "this
 cannot be removed", and it is not the package.
 
 ## What is already portable
@@ -16,7 +16,7 @@ Measured against the tree rather than estimated:
 |---|---:|---|
 | Filtering core | about 3,100 | no OS-specific code |
 | Enforcement | about 700 | any systemd and nftables Linux, with per-distribution patches |
-| KosherOS-specific | about 1,800 | bootc updates, the Flatpak allowlist, malcontent |
+| POM-OS-specific | about 1,800 | bootc updates, the Flatpak allowlist, malcontent |
 
 The core is the content scorer, the bad-language matcher, the shop rules,
 autocomplete, element stripping, search, page scanning, the picture and
@@ -137,4 +137,4 @@ remove it. A filter that overclaims here loses exactly the trust it exists
 to earn, and the families most likely to test the claim are the ones it
 most needs to keep.
 
-Reserve real prevention for KosherOS, where the boot chain is ours.
+Reserve real prevention for POM OS, where the boot chain is ours.

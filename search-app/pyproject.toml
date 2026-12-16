@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kosher-search"
 version = "0.1.0"
-description = "KosherOS search front end: filtered results from a local SearXNG"
+description = "POM OS search front end: filtered results from a local SearXNG"
 requires-python = ">=3.11"
 dependencies = ["kosherd"]
 

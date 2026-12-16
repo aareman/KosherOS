@@ -137,7 +137,7 @@ def tag_image(image: str, source: str, tag: str) -> None:
     copied = sh("skopeo", "copy", "--all", f"docker://{image}:{source}", f"docker://{image}:{tag}")
     if copied.returncode != 0:
         raise SystemExit(f"{tag}: could not tag the image: {copied.stderr.strip()}")
-    # The KosherOS key's signature is what every installed machine checks
+    # The POM OS key's signature is what every installed machine checks
     # (policy.json, #70); the keyless one records the build publicly. The
     # version tag names the same digest CI already signed, and cosign
     # keys its signature by digest, so these are belt and braces.
@@ -146,7 +146,7 @@ def tag_image(image: str, source: str, tag: str) -> None:
     signed = sh("cosign", "sign", "--yes", "--key", "env://COSIGN_PRIVATE_KEY",
                 *legacy_signature_flags(), f"{image}:{tag}")
     if signed.returncode != 0:
-        raise SystemExit(f"{tag}: could not sign the image with the KosherOS key: {signed.stderr.strip()}")
+        raise SystemExit(f"{tag}: could not sign the image with the POM OS key: {signed.stderr.strip()}")
     signed = sh("cosign", "sign", "--yes", f"{image}:{tag}")
     if signed.returncode != 0:
         raise SystemExit(f"{tag}: could not sign the image: {signed.stderr.strip()}")
@@ -160,7 +160,7 @@ def tag_object(tag: str, commit: str, cwd: Path = ROOT) -> str:
     message under it, which read like a release for every merge."""
     body = (f"object {commit}\ntype commit\ntag {tag}\n"
             f"tagger KosherOS <releases@users.noreply.github.com> {int(time.time())} +0000\n\n"
-            f"KosherOS {tag[1:]}, a build between releases\n")
+            f"POM OS {tag[1:]}, a build between releases\n")
     made = subprocess.run(["git", "mktag"], input=body, check=True, capture_output=True,
                           text=True, cwd=cwd)
     return made.stdout.strip()
@@ -228,7 +228,7 @@ def create_release(tag: str, version: str, notes: Path, *, latest: bool,
                    sleep=time.sleep) -> None:
     """`gh release create` on a tag that exists, tried more than once. No
     target: the tag says where the release is."""
-    command = ["release", "create", tag, "--title", f"KosherOS {version}",
+    command = ["release", "create", tag, "--title", f"POM OS {version}",
                "--notes-file", str(notes)]
     if not latest:
         command.append("--latest=false")

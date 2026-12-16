@@ -1,5 +1,5 @@
 [Unit]
-Description=KosherOS: put the Nix store on /var
+Description=POM OS: put the Nix store on /var
 # The image is read-only, so /nix as the packages lay it out is only a
 # skeleton. The first boot copies that skeleton to /var/lib/nix (ownership
 # and modes included: the store directory belongs to the nixbld group);

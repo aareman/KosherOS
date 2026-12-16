@@ -99,7 +99,7 @@ def test_a_release_leads_with_the_news_and_folds_the_rest(monkeypatch):
     text = rn.roundup_notes("0.24.0", "v0.23.20", "abc", "ghcr.io/aareman/kosher-linux", "yes",
                             fetch=fetch, find=find, news=_news())
     assert text.startswith("### Feeds that end\n\nFeeds stop after a while.\n\n"
-                           "Find it in KosherOS Admin: Websites.\n")
+                           "Find it in POM OS Admin: Websites.\n")
     top, folded = text.split("<details>", 1)
     assert "bootc" not in top and "#232" not in top and "- " not in top
     assert "<summary>Two smaller changes</summary>" in folded
@@ -111,10 +111,10 @@ def test_a_release_leads_with_the_news_and_folds_the_rest(monkeypatch):
 
 
 def test_a_paragraph_on_the_notes_first_line_is_one_short_line():
-    long = ("The Usage page in KosherOS Admin now shows charts. For the week and the month you "
+    long = ("The Usage page in POM OS Admin now shows charts. For the week and the month you "
             "can see how much was loaded each day")
-    assert rn.short(long) == "The Usage page in KosherOS Admin now shows charts"
-    assert rn.short("**New for developers:** KosherOS tests itself.") == "KosherOS tests itself"
+    assert rn.short(long) == "The Usage page in POM OS Admin now shows charts"
+    assert rn.short("**New for developers:** POM OS tests itself.") == "POM OS tests itself"
     cut = rn.short("word " * 60)
     assert len(cut) <= 141 and cut.endswith("…")
 

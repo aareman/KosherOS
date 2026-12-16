@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# A KosherOS test machine's own network (#307).
+# A POM OS test machine's own network (#307).
 #
-# With "Test KosherOS in virtual machines" on, an account with developer
+# With "Test POM OS in virtual machines" on, an account with developer
 # tools may ask kosherd for a test machine's network: passt, as the
 # kosher-testvm system user, on a socket QEMU takes. There is no QEMU in
 # the image, so fake_guest.py stands in for the guest: it sends frames on
 # the socket the way QEMU would and asks for a name, a connection, and so
 # on. The checks are what the guest may reach (family DNS, the web at
 # resolved addresses, the registry's host port) and may not (typed
-# addresses, the home network, KosherOS's own services), that its traffic
+# addresses, the home network, POM OS's own services), that its traffic
 # is not read by this computer's proxy, and that the session belongs to
 # its account and ends when it should.
 set -uo pipefail
@@ -93,7 +93,7 @@ check "the owner reaches the machine's SSH port" 0 \
     runuser -u "$dev" -- timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$ssh_port"
 check "another account does not" 1 \
     runuser -u "$other" -- timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$ssh_port"
-check_contains "a KosherOS service is never a host port" "KosherOS's own" \
+check_contains "a POM OS service is never a host port" "POM OS's own" \
     timeout 20 kosherctl test-vm run --for-uid "$dev_uid" --ssh-port 2460 --host-port 8888 \
         -- python3 "$here/fake_guest.py" '{netfd}' sleep 0
 # kosherd restarting (an update, a deploy) leaves the session running,

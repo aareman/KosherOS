@@ -98,7 +98,7 @@ def test_categories_arrive_with_labels_a_person_can_read():
 
 
 def test_a_whitelist_account_can_see_the_whitelist():
-    # Already discoverable through KosherOS Search by design, so listing it
+    # Already discoverable through POM OS Search by design, so listing it
     # reveals nothing new — and it is the question the app exists to answer.
     settings = _settings([LISTED], uid=1002)
     assert settings["whitelist"] == ["aish.com", "chinuch.org"]

@@ -1,6 +1,6 @@
 # What works on a filtered machine
 
-KosherOS filters the whole computer, not one browser. This page says what
+POM OS filters the whole computer, not one browser. This page says what
 that covers. Where something is listed as supported, there is a test
 behind it in the repository; where a limit is stated, it is a real one.
 
@@ -10,7 +10,7 @@ behind it in the repository; where a limit is stated, it is a real one.
 |---|---|---|
 | Firefox | supported | The filter's certificate is trusted through the enterprise-roots policy the image ships. |
 | GNOME Web (Epiphany), Chromium and other browsers | supported | They read the system trust store, which holds the filter's certificate. |
-| Any Flatpak app that fetches from the web | supported | The app must be approved in the KosherOS Store first. Inside a Flatpak, `/etc` belongs to the app's runtime, so KosherOS keeps a copy of the system's certificate list in `/var/lib/kosher-ca` and shares it with every Flatpak app through a system-wide override, with `SSL_CERT_FILE` and the other certificate variables pointing at it. A person's own `flatpak override` for an app still takes precedence. |
+| Any Flatpak app that fetches from the web | supported | The app must be approved in the POM OS Store first. Inside a Flatpak, `/etc` belongs to the app's runtime, so POM OS keeps a copy of the system's certificate list in `/var/lib/kosher-ca` and shares it with every Flatpak app through a system-wide override, with `SSL_CERT_FILE` and the other certificate variables pointing at it. A person's own `flatpak override` for an app still takes precedence. |
 | Syncthing | with an administrator's permission | From the Store, once an administrator turns it on under Advanced. Files from paired devices are not filtered; see [content filtering](content-filtering.md#syncthing). |
 | Sites behind a captive portal (hotel, airport Wi‑Fi) | supported | The sign‑in page opens in a window of its own, for any account, and goes through that account's filter. It closes once the internet works. If a network's page does not open this way, an administrator can use "Allow Wi‑Fi sign‑in" on the person's page, which lets that account past the filter for ten minutes. |
 | Certificate pinning inside an app | not filtered, not broken | An app that pins its own certificate refuses the filter's; such traffic is blocked rather than passed through. |
@@ -54,11 +54,11 @@ implicit browsing permissions for an approved-sites account.
 | nix, nix-shell, nix build | `ssl-cert-file` in `/etc/nix/nix.conf`; `NIX_SSL_CERT_FILE` for what a Nix shell brings | cache.nixos.org, channels.nixos.org, GitHub (nixpkgs and flakes) |
 | devenv | ships as a launcher; the first run adds it to the account's own Nix profile from nixpkgs | devenv.cachix.org, and nix's |
 | devbox | ships in the image, pinned by hash; uses the nix above | search.devbox.sh, and nix's |
-| QEMU test machines of KosherOS | `kosherctl test-vm run` with **Test KosherOS in virtual machines** on; otherwise QEMU's user network, through the account's filter | the guest's own network: family DNS, addresses it resolved, not inspected ([details](content-filtering.md#developer-tools)) |
+| QEMU test machines of POM OS | `kosherctl test-vm run` with **Test POM OS in virtual machines** on; otherwise QEMU's user network, through the account's filter | the guest's own network: family DNS, addresses it resolved, not inspected ([details](content-filtering.md#developer-tools)) |
 | Java (Maven, Gradle) | not set automatically | Fedora extracts a Java keystore at `/etc/pki/ca-trust/extracted/java/cacerts`; `JAVA_TOOL_OPTIONS` was left out because it prints a line on every JVM start. |
 
 The environment points at the system bundle
-(`/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`), which contains the KosherOS
+(`/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`), which contains the POM OS
 authority once inspection is set up and is Fedora's ordinary bundle
 otherwise, so it is harmless on an account that is not inspected.
 
@@ -82,7 +82,7 @@ rustup; Go; PHP and Composer; Ruby with gem and bundler; and Zig are on
 the Store's Developer tools shelf, each from nixpkgs into the account's
 own profile. A project that wants its own versions pins them in a
 `devenv.nix` or a `devbox.json` and gets exactly those, on this machine
-and the next; both tools are on every KosherOS machine. The registries
+and the next; both tools are on every POM OS machine. The registries
 every toolchain fetches from are reachable from every account (the
 table above), and the filter's certificate is trusted by each.
 
@@ -112,7 +112,7 @@ VS Code). In the editor, point the extension at Podman
 ownership. Devcontainer images come from Microsoft's registry, which is
 reachable from every account like the other registries.
 
-**Nix.** Every KosherOS machine has Nix, with flakes on, the way Fedora
+**Nix.** Every POM OS machine has Nix, with flakes on, the way Fedora
 packages it. The store is on `/var` (the rest of the system is read-only).
 Builds run in the sandbox as the build users, and a build that fetches its
 source gets the strictest filter among the accounts with developer tools on:
@@ -143,7 +143,7 @@ usual.
 Install **1Password** and **1Password CLI** from the Store. They come from
 nixpkgs, not Flathub: 1Password's Flatpak cannot run its SSH agent or let
 `op` use the app. In a terminal opened after the install, `op` is
-`/run/wrappers/bin/op`, a copy KosherOS keeps with the group the app
+`/run/wrappers/bin/op`, a copy POM OS keeps with the group the app
 trusts, so turning on **Settings → Developer → Integrate with 1Password
 CLI** in the app lets `op` sign in through it. For the SSH agent, turn on
 **Settings → Developer → Use the SSH agent**, and tell ssh where it is, in
@@ -158,9 +158,9 @@ An SSH connection still goes only where the account's kind of internet lets
 it.
 
 The 1Password extension in Firefox talks to the app through the same kind
-of copy, `/run/wrappers/bin/1Password-BrowserSupport`, which KosherOS keeps
+of copy, `/run/wrappers/bin/1Password-BrowserSupport`, which POM OS keeps
 once the app is installed. Turn on **Settings → Browser → Connect with
-1Password in the browser** in the app. The Firefox that comes with KosherOS
+1Password in the browser** in the app. The Firefox that comes with POM OS
 works; a Flatpak browser from the Store cannot reach the app.
 
 ## Accounts and filtering

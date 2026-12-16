@@ -178,13 +178,13 @@ def enforcement(console: Console, results: "Results") -> None:
     so this also proves the 5-million-domain database is present and
     consulted, not just that a hard-coded name is refused.
     """
-    if not console.expect(r"kosheros login: ", 120):
+    if not console.expect(r"(?:pom-os|kosheros) login: ", 120):
         results.check("a console login is offered after setup", False, console.tail())
         return
     console.send(ADMIN_USER)
     console.expect(r"Password: ", 30)
     console.send(ADMIN_PASSWORD)
-    if not console.expect(rf"{ADMIN_USER}@kosheros", 60):
+    if not console.expect(rf"{ADMIN_USER}@(?:pom-os|kosheros)", 60):
         results.check("the administrator can log in", False, console.tail())
         return
     results.check("the administrator can log in", True)
@@ -276,7 +276,7 @@ def run(disk: Path, log: Path = Path("build/boot-test-console.log"),
         # The machine should introduce itself by name. /etc/hostname is
         # bind-mounted during a container build, so writing it in a RUN
         # silently produced an empty file and every prompt said "fedora".
-        results.check("the machine calls itself kosheros",
+        results.check("the machine calls itself pom-os",
                       not console.saw(r"fedora login:"),
                       console.tail())
 

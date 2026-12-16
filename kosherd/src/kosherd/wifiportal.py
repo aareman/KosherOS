@@ -1,7 +1,7 @@
 """Signing in to a hotel's or an airport's Wi-Fi, through the filter (#352).
 
 Such a network answers every web request with its own sign-in page until
-somebody signs in. On KosherOS that page did not open: names are looked up at
+somebody signs in. On POM OS that page did not open: names are looked up at
 a family-safe resolver on the internet, which the network has not let the
 computer reach yet, and the page itself usually lives at a private address,
 which the proxy refuses.
@@ -460,7 +460,7 @@ def put_in_force(hosts, servers, ports, *, write_file, run=subprocess.run,
 
 def refused_for_everybody(host: str) -> bool:
     """A name no network gets to look up, whoever is signed in."""
-    # The search engines and YouTube: KosherOS answers those names itself,
+    # The search engines and YouTube: POM OS answers those names itself,
     # with their safe-search addresses, and a hotel does not need them.
     if any(host in names for names in dns.SAFESEARCH_CNAMES.values()):
         return True

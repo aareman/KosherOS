@@ -29,7 +29,7 @@ def main() -> int:
 
         def do_activate(self):
             win = self.get_active_window() or app_mod.Window(application=self)
-            win.set_title("KosherOS Admin (demo: nothing here is real)")
+            win.set_title("POM OS Admin (demo: nothing here is real)")
             win.present()
 
     return DemoApp().run(None)

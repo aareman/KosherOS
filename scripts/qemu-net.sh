@@ -3,7 +3,7 @@
 #
 #   scripts/qemu-net.sh PORT [--host-port P]... -- qemu-system-x86_64 ARGS...
 #
-# On a KosherOS computer whose administrator turned on "Test KosherOS in
+# On a POM OS computer whose administrator turned on "Test POM OS in
 # virtual machines" for this account (#307), the machine gets a network
 # of its own from kosherd: family DNS, but this computer's filter does not
 # read its traffic, so the guest's own filter is the one being tested.

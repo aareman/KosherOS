@@ -1,4 +1,4 @@
-"""App installs: upstream Flathub as the source, KosherOS as the gatekeeper.
+"""App installs: upstream Flathub as the source, POM OS as the gatekeeper.
 
 Nobody on the system can install a flatpak directly — malcontent blocks
 users, and polkit denies the stock Flatpak system-helper actions to
@@ -17,7 +17,7 @@ What actually enforces this (verified in the VM):
 The remote also carries a flatpak *filter* that denies the few apps whose
 purpose is to get around the filter, so they are not even enumerable.
 Note none of this is a boundary against root — root can install anything,
-which is fine because nobody can become root on KosherOS.
+which is fine because nobody can become root on POM OS.
 
 The app index (Flathub's appstream: name, summary, categories, icon and
 OARS content rating per app) is parsed once per download and kept in
@@ -361,7 +361,7 @@ def _cached_icon(component) -> str:
     return best
 
 
-# Where an app's icon can be on a KosherOS machine, in the order they are
+# Where an app's icon can be on a POM OS machine, in the order they are
 # worth trying. The appstream cache is what flatpak downloads beside the
 # remote's catalogue; the exports tree is what an installed app writes.
 ICON_SIZES = ("128x128", "64x64", "48x48", "scalable")
@@ -727,7 +727,7 @@ def available_refs() -> set[str]:
 # -- leftovers (#115) ---------------------------------------------------------
 #
 # A removed app leaves its runtime behind when no other app needs it, and
-# every Flatpak action on KosherOS belongs to the daemon (polkit refuses
+# every Flatpak action on POM OS belongs to the daemon (polkit refuses
 # `flatpak uninstall --unused` to everyone), so nobody could clear them.
 # The daemon does it: after each removal, and on request from the Store
 # or `kosher clean`. The cleanup is a queue job like an install, so the

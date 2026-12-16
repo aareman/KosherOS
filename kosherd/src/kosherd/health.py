@@ -1,6 +1,6 @@
 """Which system services have failed, and what they said (#337).
 
-There is no sudo on a KosherOS machine and an administrator's account cannot
+There is no sudo on a POM OS machine and an administrator's account cannot
 read the system journal, so "bootloader-update.service failed" on a family
 laptop could be seen but never explained. kosherd runs as root and reads it
 for an administrator: the failed system units, each with how and when it

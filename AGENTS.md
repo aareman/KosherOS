@@ -1,4 +1,4 @@
-# Working on KosherOS
+# Working on POM OS
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and
 [docs/contributing.md](docs/contributing.md) for the full guide.

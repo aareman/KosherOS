@@ -1,4 +1,4 @@
-"""KosherOS test machines with a network of their own (#307).
+"""POM OS test machines with a network of their own (#307).
 
 A developer account an administrator allowed may ask kosherd for a test
 machine's network: passt as kosher-testvm, family DNS, only to addresses
@@ -233,10 +233,10 @@ def test_listeners_are_read_with_their_owners(tmp_path):
     (80, [], {}, "from 1024"),
     (2222, [2222], {}, "both"),
     (2222, [], {2222: {1002}}, "already in use"),
-    (2222, [nft.DNSFILTER_DNS_PORT], {}, "KosherOS's own"),
-    (2222, [nft.MITM_PORT_BASE + 3], {}, "KosherOS's own"),
-    (2222, [7101], {}, "KosherOS's own"),          # a devenv proxy port
-    (2222, [8385], {}, "KosherOS's own"),          # an account's Syncthing page
+    (2222, [nft.DNSFILTER_DNS_PORT], {}, "POM OS's own"),
+    (2222, [nft.MITM_PORT_BASE + 3], {}, "POM OS's own"),
+    (2222, [7101], {}, "POM OS's own"),          # a devenv proxy port
+    (2222, [8385], {}, "POM OS's own"),          # an account's Syncthing page
     (2222, [5078], {5078: {1001}}, "another account"),
     (2222, [5078], {5078: {0}}, "another account"),
 ])

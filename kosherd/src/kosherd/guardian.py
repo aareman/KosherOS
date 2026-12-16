@@ -61,7 +61,7 @@ def approvers(policy, uid: int) -> tuple[int, ...]:
     With guardian accounts, a guarded administrator needs their guardian, and
     a guardian nobody guards needs no one. Any other caller needs EVERY
     guardian. That covers another administrator, root, and above all a family
-    member's account where KosherOS Admin was unlocked with an administrator's
+    member's account where POM OS Admin was unlocked with an administrator's
     password: polkit does not say whose password it was, so asking for "either
     one" would let an administrator approve their own change from there.
     """

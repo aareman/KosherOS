@@ -5,7 +5,7 @@ the ones a filter most needs to judge are exactly the ones nobody has
 catalogued yet — a domain registered last week, a free-hosting subdomain,
 a search result from a site with no reputation either way.
 
-For those, KosherOS reads the page itself. The scan runs on the device
+For those, POM OS reads the page itself. The scan runs on the device
 (no query leaves the house beyond the fetch that a click would have made
 anyway) and reads only the first 128 KB — the title, the description and
 the opening of the body carry the character of a page.
@@ -67,7 +67,7 @@ RETRY_SECONDS = 3600
 # The level stored for such a host. Never returned as a verdict.
 UNREADABLE = "unreadable"
 
-USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) KosherOS-scan/1.0"
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) POM-OS-scan/1.0"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS verdicts (

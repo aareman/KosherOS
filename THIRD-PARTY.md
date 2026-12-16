@@ -1,6 +1,6 @@
 # Third-party lists and components
 
-Every external list KosherOS imports and every notable component it
+Every external list POM OS imports and every notable component it
 bundles, with the licence each is used under. Several of these licences
 require attribution, so this file is a condition of use rather than a
 courtesy.
@@ -20,7 +20,7 @@ Built by `scripts/fetch-categories.py` into `categories.sqlite`.
 
 Because the database is an adaptation of BY-SA 4.0 material,
 **`categories.sqlite` is itself distributed under CC BY-SA 4.0**, and the
-KosherOS curated supplement in `scripts/curated-sites.json` is merged
+POM OS curated supplement in `scripts/curated-sites.json` is merged
 into it and travels under the same terms.
 
 ### Advertising and tracker lists
@@ -48,7 +48,7 @@ NXDOMAIN for every account.
 ### Deliberately not used
 
 These are in StevenBlack's merged unified-hosts file, which is why
-KosherOS fetches the fourteen above individually instead of taking that
+POM OS fetches the fourteen above individually instead of taking that
 file whole.
 
 | source | licence | why not |
@@ -69,7 +69,7 @@ licence — but obligations that travel with the binaries still apply.
 |---|---|---|
 | [Fedora bootc](https://quay.io/fedora/fedora-bootc) | many (GPL, LGPL, MIT, …) | the base image. Fedora publishes the corresponding sources |
 | [mitmproxy](https://mitmproxy.org/) | MIT | confirmed |
-| [SearXNG](https://github.com/searxng/searxng) | AGPLv3 | run as a separate process behind the KosherOS search front end. **Any modification to SearXNG itself must be published** |
+| [SearXNG](https://github.com/searxng/searxng) | AGPLv3 | run as a separate process behind the POM OS search front end. **Any modification to SearXNG itself must be published** |
 | [PaperWM](https://github.com/paperwm/PaperWM) | GPL-family | GNOME extension, tiling layout |
 | [ArcMenu](https://gitlab.com/arcmenu/ArcMenu) | GPL-family | GNOME extension, classic layout |
 | [niri](https://github.com/niri-wm/niri) | GPL-3.0-or-later | Fedora's package; one of the advanced desktop's three compositors |
@@ -79,7 +79,7 @@ licence — but obligations that travel with the binaries still apply.
 | [xdg-desktop-portal-umbriel](https://github.com/noctalia-dev/xdg-desktop-portal-umbriel) | MIT | Umbriel's screen-capture portal, built from commit `1cc6eb18ba0d6c82dd66999646d7e554f76a85b6` |
 | [Nix](https://nixos.org/) | LGPL-2.1-or-later | Fedora's packages; the daemon and the store on every machine (issue #34) |
 | [devbox](https://github.com/jetify-com/devbox) | Apache-2.0 | the release binary, fetched at image build and pinned by SHA-256 |
-| [keyd](https://github.com/rvaiya/keyd) | MIT (read from its LICENSE at v2.6.0) | the key remapper; release v2.6.0 compiled at image build from the tag's tarball, pinned by SHA-256. Its licence ships at /usr/share/licenses/keyd. Its keyd-application-mapper ships unchanged in /usr/libexec/kosher; the GNOME extension `keyd-focus@kosherlinux.org` is KosherOS's, based on keyd's own |
+| [keyd](https://github.com/rvaiya/keyd) | MIT (read from its LICENSE at v2.6.0) | the key remapper; release v2.6.0 compiled at image build from the tag's tarball, pinned by SHA-256. Its licence ships at /usr/share/licenses/keyd. Its keyd-application-mapper ships unchanged in /usr/libexec/kosher; the GNOME extension `keyd-focus@kosherlinux.org` is POM OS's, based on keyd's own |
 | [devenv](https://devenv.sh/) | Apache-2.0 | not bundled: `/usr/bin/devenv` installs it from nixpkgs into the account's own profile on first use |
 
 Marked "see upstream" or "GPL-family" where the exact version has not yet
@@ -97,7 +97,7 @@ been read at the source. Those are the remaining gaps in this audit.
 
 ## Trademarks
 
-"Fedora" is a trademark of Red Hat. KosherOS is a remix, not a Fedora
+"Fedora" is a trademark of Red Hat. POM OS is a remix, not a Fedora
 product, and its use of the name is governed by Fedora's trademark
 guidelines — which bear directly on the "powered by Fedora" branding.
 

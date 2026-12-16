@@ -22,6 +22,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
+from kosherd import gtktheme  # noqa: E402
 from kosherd.client import DaemonClient  # noqa: E402
 from kosherd import calm as calm_mod  # noqa: E402
 from kosherd.language import OFF  # noqa: E402
@@ -41,7 +42,7 @@ MODES = {
     ),
     "whitelist": (
         "Approved sites only",
-        ("You can visit the approved sites listed below. Use KosherOS Search to find "
+        ("You can visit the approved sites listed below. Use POM OS Search to find "
             "pages on those sites."),
         "view-list-bullet-symbolic",
     ),
@@ -138,6 +139,7 @@ class Window(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application):
         super().__init__(application=app, title="My Filter",
                          default_width=560, default_height=680)
+        gtktheme.install()
 
         self.view = Adw.ToolbarView()
         self.set_content(self.view)
@@ -175,7 +177,7 @@ class Window(Adw.ApplicationWindow):
             icon_name="dialog-warning-symbolic",
             title="Could not load your settings",
             description=(f"{_error_text(e)}\n\nTry again. If this continues, "
-                         "ask an administrator to check the filter status in KosherOS Admin."),
+                         "ask an administrator to check the filter status in POM OS Admin."),
             child=retry)
         self.view.set_content(page)
 
@@ -282,7 +284,7 @@ class Window(Adw.ApplicationWindow):
 
         group.add(Adw.ActionRow(
             title="Installing apps",
-            subtitle=("You can install apps from KosherOS Store"
+            subtitle=("You can install apps from POM OS Store"
                       if s.get("can_install_apps") else
                       "Only an administrator can install apps")))
         if "app_access" in s:
@@ -347,11 +349,11 @@ class Window(Adw.ApplicationWindow):
         if s.get("admin"):
             group.add(Adw.ActionRow(
                 title="This is an administrator account",
-                subtitle="You can change settings in KosherOS Admin."))
+                subtitle="You can change settings in POM OS Admin."))
         note = Gtk.Label(
-            label=("Change these settings in KosherOS Admin."
+            label=("Change these settings in POM OS Admin."
                    if s.get("admin") else
-                   "To change these settings, ask an administrator to open KosherOS Admin."),
+                   "To change these settings, ask an administrator to open POM OS Admin."),
             wrap=True, justify=Gtk.Justification.CENTER,
             margin_top=18, css_classes=["dim-label", "caption"])
         group.add(note)

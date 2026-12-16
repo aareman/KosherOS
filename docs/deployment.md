@@ -1,8 +1,8 @@
 # Updates and channels
 
-KosherOS is a container image. The machine downloads the newest version
+POM OS is a container image. The machine downloads the newest version
 of the image it follows, in the background on a schedule or when a parent
-presses Check and Download on the Updates page in KosherOS Admin, and
+presses Check and Download on the Updates page in POM OS Admin, and
 starts using it at the next restart, with the previous version kept to go
 back to. It never restarts on its own. This page describes how a build gets
 from a merge to a family's machine, what a machine does when an update goes
@@ -53,7 +53,7 @@ called.
 
 `edge` is published by CI: every merge becomes `:edge`, alongside the
 commit's own tag and the version's tag, signed twice with cosign: with the
-KosherOS key, which is the signature every machine checks, and keyless,
+POM OS key, which is the signature every machine checks, and keyless,
 which records the build in the public transparency log. `stable` is
 never built by a push. The "Promote to stable" workflow, run by hand with a
 version tag, verifies the signature on that version's image came from this
@@ -197,12 +197,12 @@ before enabling regular publication.
 Pull requests are not built into images on their own; the tests run, and
 the image is built from the merge. For a change that should be seen on a
 real machine before it merges, put the `try-image` label on the pull
-request. CI builds the image from the branch, signs it with the KosherOS
+request. CI builds the image from the branch, signs it with the POM OS
 key, publishes it as `ghcr.io/aareman/kosher-linux:pr-<number>` and leaves
 a comment on the pull request saying so. Every later push to the branch
 builds it again while the label is there, replacing the earlier build.
 
-On a KosherOS machine, an admin with the update right runs it with the
+On a POM OS machine, an admin with the update right runs it with the
 guardian password:
 
 ```sh
@@ -258,12 +258,12 @@ a VM boot.
 ## Settled decisions
 
 **Distribution is public and the OS is free.** Anyone may download and
-install KosherOS. There is no per-device authentication on the registry
+install POM OS. There is no per-device authentication on the registry
 and no licence gate on the OS. Besides being the point of the project, it
 keeps the free tier of a public registry available, which is the largest
 hosting subsidy the project gets.
 
-**No cost per device.** KosherOS is free to install and free to keep
+**No cost per device.** POM OS is free to install and free to keep
 updated, and the filter lists refresh without an account. Any design that
 puts a per-family cost in the update path, metered egress, hosting that
 scales with installs, a subscription in the way of lists, contradicts
@@ -283,7 +283,7 @@ before a single machine is fielded. Losing it is the one unrecoverable
 failure in this design.
 
 **The machine verifies.** `/etc/containers/policy.json` on every machine
-accepts an image from KosherOS's own repository only with the KosherOS
+accepts an image from POM OS's own repository only with the POM OS
 key's signature, refuses an unknown registry, and takes the public
 registries a developer pulls from as they are, because rootless podman
 reads the same policy. bootc checks that policy for a deployment marked
@@ -295,7 +295,7 @@ is a workflow address.
 
 ## What is still to do
 
-In the order it blocks a family installing KosherOS.
+In the order it blocks a family installing POM OS.
 
 1. **List updates without enrolment.** Today the only path to fresh lists
    is a family enrolling in a portal. A shipped product has to refresh the
@@ -328,4 +328,4 @@ on the VPS: its manifest is signed, so the download itself can come from
 anywhere free and CDN-backed. That leaves the VPS serving only the signed
 manifest and the policy endpoints, kilobytes per device per day, so the
 recurring bill is one small VPS whether ten families or ten thousand are
-running KosherOS.
+running POM OS.

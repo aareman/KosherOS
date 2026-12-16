@@ -6,7 +6,7 @@ guess which ones will work. In whitelist mode it is worse than miserable —
 the whitelist is invisible, so there is no way to find out what the
 computer will let you read.
 
-So KosherOS runs its own metasearch engine (SearXNG) on loopback and
+So POM OS runs its own metasearch engine (SearXNG) on loopback and
 filters the RESULTS with the same policy that filters the traffic. A
 whitelist user searching for "kosher recipes" gets back only whitelisted
 sites: the whitelist becomes browsable. A filtered user never sees a link

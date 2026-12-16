@@ -2,7 +2,7 @@
 // Directions from Astra63 land here first; compositions read only from this file.
 export const brand = {
   name: 'POM OS',
-  tagline: 'The tools you need to make your computer do what’s best for you.',
+  tagline: 'Make your computer work for you.',
   secondary: 'Powered by Fedora',
   url: 'aareman.github.io/KosherOS',
 } as const;

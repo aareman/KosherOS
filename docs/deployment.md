@@ -65,8 +65,10 @@ At the time of writing nothing has been promoted yet, so there is no stable
 image; the first promotion makes one.
 
 **A machine can move between channels.** The admin app's Updates page
-shows both channels, says what each one means, and marks the one in use.
-Switching downloads the other channel's current version straight away and
+shows the selected channel under **Update channel**. Choose **Stable** or
+**Edge** from the dropdown and confirm with **Switch**. Cancel keeps the
+previous choice. If a switch is pending, the picker shows the channel that
+will take effect at the next restart. Switching downloads the other channel's current version straight away and
 starts using it at the next restart, with accounts, settings and files
 untouched. It takes the guardian password and is written to the activity
 log, because putting the family computer on edge means builds nobody has

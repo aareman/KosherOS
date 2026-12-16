@@ -2263,31 +2263,31 @@ def _plain_window(client=None):
     return win
 
 
-def _channel_rows(page):
-    return {row.get_title(): row for row in _rows(page.channel_box)}
-
-
-def test_both_channels_are_offered_with_the_one_in_use_marked():
-    page = computer.UpdatesPage(_plain_window())
-    drain()
-    rows = _channel_rows(page)
-    assert set(rows) == {"Stable", "Edge"}
-    # Each one says what it means; a parent chooses between sentences, not
-    # between the words "stable" and "edge".
-    assert all(row.get_subtitle() for row in rows.values())
-    assert "In use" in _texts(rows["Stable"])
-    assert "Use this" in _texts(rows["Edge"])
-    assert "Use this" not in _texts(rows["Stable"])
-
-
-def test_choosing_the_other_channel_asks_before_it_pulls_anything():
+def test_channel_picker_confirms_changes_and_keeps_the_previous_choice_on_cancel(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(computer, "confirm", lambda *args, **kw: prompts.append(args))
     win = _plain_window()
     page = computer.UpdatesPage(win)
     drain()
-    page._ask_switch({"name": "edge", "title": "Edge", "description": "…"})
+    picker = page.channel_picker
+    assert [picker.get_model().get_string(i) for i in range(2)] == ["Stable", "Edge"]
+    assert picker.get_selected() == 0 and picker.get_subtitle()
+    assert not prompts
+    picker.set_selected(1)
     drain()
-    # Presenting the question must not switch anything on its own.
-    assert [c for c in win.client.calls if c[0] == "set_channel"] == []
+    assert len(prompts) == 1 and "Edge" in prompts[0][1]
+    assert "not been tested" in prompts[0][2]
+    assert picker.get_selected() == 0
+    assert not [c for c in win.client.calls if c[0] == "set_channel"]
+    # A second attempt after cancelling should ask again.
+    picker.set_selected(1)
+    assert len(prompts) == 2
+    prompts[-1][4]()
+    drain()
+    assert ("set_channel", "edge", "") in win.client.calls
+    assert not picker.get_sensitive()
+    page.on_finished(False, "Download failed")
+    assert picker.get_sensitive() and picker.get_selected() == 0
 
 
 def test_switching_calls_the_daemon_and_shows_the_same_progress_bar():
@@ -2310,9 +2310,8 @@ def test_a_switch_waiting_for_the_next_restart_says_so_instead_of_offering_it_ag
         "staged": {"image": "ghcr.io/x/kosher-linux:edge", "version": "2"}}))
     page = computer.UpdatesPage(win)
     drain()
-    rows = _channel_rows(page)
-    assert "At the next restart" in _texts(rows["Edge"])
-    assert "Use this" in _texts(rows["Stable"])
+    assert page.channel_picker.get_selected_item().get_string() == "Edge"
+    assert page.channel_picker.get_model().get_string(0) == "Stable"
     assert "next restart" in page.channel_group.get_description()
 
 
@@ -2324,8 +2323,8 @@ def test_a_computer_on_no_channel_is_told_it_will_not_update_itself():
     page = computer.UpdatesPage(win)
     drain()
     assert "will not update on its own" in page.channel_group.get_description()
-    assert all("Use this" in _texts(row)
-               for row in _channel_rows(page).values())
+    assert page.channel_picker.get_selected_item().get_string() == "No channel"
+    assert [page.channel_picker.get_model().get_string(i) for i in range(2)] == ["Stable", "Edge"]
 
 
 def test_a_daemon_too_old_to_know_about_channels_does_not_break_the_page():
@@ -4266,3 +4265,17 @@ def test_whats_new_marks_the_new_items_and_reading_clears_the_count(tmp_path, mo
     assert [row.is_new for row in page.rows] == [True, False]
     assert not badge.get_visible()
     assert not any(row.is_new for row in whatsnew.WhatsNewPage(win).rows)
+
+
+def test_channel_guardian_can_cancel_after_confirmation(monkeypatch):
+    prompts = []
+    win = _plain_window()
+    win.with_guardian = lambda then: prompts.append("guardian")
+    monkeypatch.setattr(computer, "confirm", lambda parent, heading, body, verb, yes, **kw: yes())
+    page = computer.UpdatesPage(win)
+    drain()
+    page.channel_picker.set_selected(1)
+    drain()
+    assert prompts == ["guardian"]
+    assert page.channel_picker.get_selected_item().get_string() == "Stable"
+    assert not any(call[0] == "set_channel" for call in win.client.calls)

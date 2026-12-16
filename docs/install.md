@@ -8,7 +8,7 @@ Use a Windows PC or a Mac to prepare an installer USB, then install KosherOS on 
 
 !!! info "Installer availability"
 
-    The latest release checked for this guide, v0.9.1, has no downloadable installer attached. You will need a KosherOS installer supplied by the project before continuing. Check the [official releases](https://github.com/aareman/KosherOS/releases) for a file ending in `.iso`. GitHub's “Source code” downloads are not installers. If there is no ISO, [ask about testing](https://github.com/aareman/KosherOS/issues/new). Developers can use the [build instructions](contributing.md#the-loops).
+    Only use a release that includes a verified installer link. GitHub's source archives cannot start a computer. If no installer is available, [ask about testing](https://github.com/aareman/KosherOS/issues/new). Developers can use the [build instructions](contributing.md#the-loops).
 
 ## System requirements
 
@@ -42,6 +42,26 @@ This is an installation guide, not a way to try a live desktop without changing 
 Open [KosherOS releases](https://github.com/aareman/KosherOS/releases) and read the notes for the build you intend to test. If an installer is supplied, download its **x86_64 ISO** and follow any verification instructions supplied with that release. Keep it in Downloads so you can find it easily.
 
 If the release has no ISO, stop here and request one from the project. Do not substitute the standard Fedora installer: it installs Fedora, not KosherOS.
+
+### Verify the download
+
+Look for **Download the x86_64 installer** in the release notes. The link
+goes to `downloads.pom-os.com`. Check the file size and minimum USB capacity
+listed beside it. Download `SHA256SUMS` and `SHA256SUMS.bundle` from the
+same release's GitHub assets. Keep all three files together.
+
+With [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
+installed, run this command in that folder to authenticate the checksum file.
+
+```sh
+cosign verify-blob --bundle SHA256SUMS.bundle --certificate-identity https://github.com/aareman/KosherOS/.github/workflows/release-stable.yml@refs/heads/master --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+```
+
+After Cosign confirms the signature, check the ISO itself. On macOS run
+`shasum -a 256 -c SHA256SUMS`. On Linux run `sha256sum -c SHA256SUMS`.
+On Windows, open PowerShell and run `Get-FileHash .\*.iso -Algorithm SHA256`.
+Compare the hash for your file with the first value in `SHA256SUMS`, ignoring
+letter case. Stop if either check fails.
 
 ## 2. Install the USB-writing app
 

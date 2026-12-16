@@ -730,16 +730,12 @@ class UpdatesPage(_Page):
         self.connect("shown", lambda _p: self._listen())
         self.connect("hidden", lambda _p: self._stop_listening())
 
-        # Which stream of builds this computer follows. Two rows rather
-        # than a drop-down: each one can then carry the sentence that says
-        # what it means, and the choice is made by pressing the thing you
-        # want instead of by picking a word out of a list.
         self.channel_group = Adw.PreferencesGroup(
-            title="Update channel",
-            description=CHANNEL_INTRO)
-        self.channel_box = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        self.channel_box.add_css_class("boxed-list")
-        self.channel_group.add(self.channel_box)
+            title="Update channel", description=CHANNEL_INTRO)
+        self.channel_picker = Adw.ComboRow(title="Channel", sensitive=False)
+        self.channel_group.add(self.channel_picker)
+        self.channel_handler = self.channel_picker.connect(
+            "notify::selected", self._choose_channel)
         self.prefs.add(self.channel_group)
         self.channels: dict = {}
         self._load_channels()
@@ -770,50 +766,47 @@ class UpdatesPage(_Page):
                       f"Could not read the update channels: {error_text(e)}"))
 
     def show_channels(self, info: dict) -> None:
-        """Fill the channel rows from a ListChannels answer.
-
-        Every field can be missing — an older daemon has no channels at
-        all — so a shape this does not recognise leaves the group empty
-        with its explanation, rather than half a list.
-        """
+        """Select the staged channel, or the running one until a switch is staged."""
         self.channels = info or {}
-        clear(self.channel_box)
         entries = self.channels.get("channels") or []
         effective = self.channels.get("pending") or self.channels.get("current")
-        for entry in entries:
-            name = entry.get("name") or ""
-            row = Adw.ActionRow(title=entry.get("title") or name,
-                                subtitle=entry.get("description") or "",
-                                subtitle_lines=4)
-            on_it = bool(name) and name == effective
-            # Every row carries the tick, invisible on the ones that are
-            # not in use, so the two titles line up under each other
-            # instead of one sitting an icon's width to the right.
-            icon = Gtk.Image(icon_name="emblem-ok-symbolic",
-                             opacity=1.0 if on_it else 0.0)
-            icon.add_css_class("success")
-            row.add_prefix(icon)
-            if on_it:
-                mark = Gtk.Label(label="At the next restart"
-                                 if self.channels.get("pending") else "In use",
-                                 valign=Gtk.Align.CENTER)
-                mark.add_css_class("dim-label")
-                row.add_suffix(mark)
-            else:
-                button = Gtk.Button(label="Use this", valign=Gtk.Align.CENTER)
-                button.connect("clicked", lambda _b, e=entry: self._ask_switch(e))
-                row.add_suffix(button)
-            self.channel_box.append(row)
+        self.channel_index = next((i for i, item in enumerate(entries)
+                                   if item.get("name") and item["name"] == effective),
+                                  Gtk.INVALID_LIST_POSITION)
+        names = [item.get("title") or item.get("name", "") for item in entries]
+        # ComboRow autoselects the first entry even for INVALID_LIST_POSITION.
+        # A pinned installation must not look as if it already follows Stable.
+        if self.channel_index == Gtk.INVALID_LIST_POSITION and names:
+            self.channel_index = len(names)
+            names.append("No channel")
+        with self.channel_picker.handler_block(self.channel_handler):
+            self.channel_picker.set_model(Gtk.StringList.new(names))
+            self.channel_picker.set_selected(self.channel_index)
+        subtitle = "Choose a channel" if entries else "No channels available"
+        if self.channel_index < len(entries):
+            subtitle = entries[self.channel_index].get("summary") or ""
+            subtitle = subtitle[:1].upper() + subtitle[1:]
+        self.channel_picker.set_subtitle(subtitle)
+        self.channel_picker.set_sensitive(bool(entries) and not self.progress.get_visible())
         self.channel_group.set_description(CHANNEL_INTRO + channel_note(self.channels))
 
+    def _choose_channel(self, picker, _pspec) -> None:
+        selected = picker.get_selected()
+        if selected == self.channel_index:
+            return
+        # Keep the actual channel visible through both confirmation and
+        # guardian approval. Only a successful daemon refresh commits it.
+        with picker.handler_block(self.channel_handler):
+            picker.set_selected(self.channel_index)
+        entries = self.channels.get("channels") or []
+        if selected < len(entries) and picker.get_sensitive() and entries[selected].get("name"):
+            self._ask_switch(entries[selected])
+
     def _ask_switch(self, entry: dict) -> None:
-        title = entry.get("title") or entry.get("name") or "this channel"
-        # Not the row's own description again — you have just read it. What
-        # this adds is what pressing Switch does, and the warning on the
-        # one direction that carries a cost.
-        caution = entry.get("caution")
+        title = entry.get("title") or entry["name"]
+        detail = entry.get("caution") or entry.get("description")
         confirm(self.win, f"Switch this computer to {title}?",
-                (f"{caution}\n\n" if caution else "")
+                (f"{detail}\n\n" if detail else "")
                 + "The download starts now and the new version is used from "
                 "the next restart. Settings and files are kept.",
                 "Switch", lambda: self.win.with_guardian(
@@ -825,6 +818,7 @@ class UpdatesPage(_Page):
         the same signals, so the same progress bar shows it."""
         self._listen()
         self.apply_button.set_sensitive(False)
+        self.channel_picker.set_sensitive(False)
         self.status_row.set_subtitle(f"Downloading the {title} version…")
         self.progress.set_fraction(0)
         self.progress.set_text("Starting…")
@@ -832,6 +826,7 @@ class UpdatesPage(_Page):
 
         def on_error(e):
             self.apply_button.set_sensitive(True)
+            self.channel_picker.set_sensitive(bool(self.channels.get("channels")))
             self.progress.set_visible(False)
             self.status_row.set_subtitle(error_text(e))
             self.win.toast(error_text(e))
@@ -940,6 +935,7 @@ class UpdatesPage(_Page):
     def _apply(self, _b) -> None:
         self._listen()  # in case the page was built but never shown (tests)
         self.apply_button.set_sensitive(False)
+        self.channel_picker.set_sensitive(False)
         self.status_row.set_subtitle("Updating…")
         self.progress.set_fraction(0)
         self.progress.set_text("Starting…")
@@ -947,6 +943,7 @@ class UpdatesPage(_Page):
 
         def on_error(e):
             self.apply_button.set_sensitive(True)
+            self.channel_picker.set_sensitive(bool(self.channels.get("channels")))
             self.progress.set_visible(False)
             self.status_row.set_subtitle(error_text(e))
             self.win.toast(error_text(e))
@@ -955,6 +952,7 @@ class UpdatesPage(_Page):
 
     def on_progress(self, percent: int, status: str) -> None:
         self.apply_button.set_sensitive(False)
+        self.channel_picker.set_sensitive(False)
         self.progress.set_visible(True)
         if percent < 0:
             self.progress.pulse()
@@ -977,6 +975,7 @@ class UpdatesPage(_Page):
             self._load_deployment()
             self._load_channels()
         else:
+            self.channel_picker.set_sensitive(bool(self.channels.get("channels")))
             self.status_row.set_subtitle(error or "The update did not finish.")
             self.win.toast(error or "The update did not finish")
 
@@ -1160,13 +1159,11 @@ class AutoAppUpdatesGroup(Adw.PreferencesGroup):
         self.schedule_row.set_subtitle(text)
 
 
-CHANNEL_INTRO = "Stable is recommended for everyday use."
+CHANNEL_INTRO = "Choose Stable for everyday use or Edge to test new builds."
 
 
 def channel_note(info: dict) -> str:
-    """The sentence added to the group's explanation when the plain two-row
-    list would not tell the whole truth: a switch already waiting for the
-    next restart, or a computer that is on no channel at all."""
+    """Explain staged switches and computers fixed at a single version."""
     pending = (info or {}).get("pending")
     if pending:
         titles = {c.get("name"): c.get("title") or c.get("name")

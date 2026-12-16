@@ -5,10 +5,20 @@
  * 2. The group chooser, which draws the same card the admin app draws:
  *    every line is one of four groups a family might make (the sample
  *    family's), not a mock-up, and the
- *    blue/amber dot means what it means in the app.
+ *    ruby/amber dot means what it means in the app.
  */
 (function () {
   "use strict";
+
+  // A full-size image should match the currently visible screenshot.
+  var previews = document.querySelectorAll(".ko-zoom");
+  previews.forEach(function (link) { link.dataset.light = link.href; });
+  function syncPreviews() {
+    var dark = document.body.dataset.mdColorScheme === "slate";
+    previews.forEach(function (link) { link.href = dark ? link.dataset.dark : link.dataset.light; });
+  }
+  syncPreviews();
+  new MutationObserver(syncPreviews).observe(document.body, { attributeFilter: ["data-md-color-scheme"] });
 
   var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 

@@ -41,7 +41,7 @@ RUN sed -i "s|@TARGET@|${TARGET}|" /usr/share/anaconda/interactive-defaults.ks \
 # Anaconda's Fedora profile and Cockpit's branding folder still apply.
 RUN sed -i -e 's/^NAME=.*/NAME="POM OS"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="POM OS"/' \
         /usr/lib/os-release \
-    && printf '[Main]\nProduct=POM OS\nVersion=%s\nIsFinal=True\nBugURL=https://github.com/aareman/KosherOS/issues\n' \
+    && printf '[Main]\nProduct=POM OS\nVersion=%s\nIsFinal=True\nBugURL=https://github.com/aareman/pom-os/issues\n' \
         "$(. /usr/lib/os-release && echo "$VERSION_ID")" > /.buildstamp
 # Its look: colours and logo, in Cockpit's branding for Fedora.
 # (logo.png there is a link into Fedora's pixmaps; replaced, not written through.)

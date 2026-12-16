@@ -64,7 +64,7 @@ def test_the_buildstamp_names_the_product(img, tmp_path):
     assert stamp["Main"]["Product"] == "POM OS"
     assert stamp["Main"]["Version"] == brand.VERSION
     assert stamp["Main"]["IsFinal"] == "false"
-    assert stamp["Main"]["BugURL"].startswith("https://github.com/aareman/KosherOS")
+    assert stamp["Main"]["BugURL"].startswith("https://github.com/aareman/pom-os")
 
 
 def test_the_dropin_points_anaconda_at_our_stylesheet(img, tmp_path):

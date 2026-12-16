@@ -23,7 +23,7 @@ want other people to try independently. No professional setup is certified yet.
 POM OS is pre-alpha. Use a [spare computer](install.md) and a sample project.
 Installation erases the selected disk. Keep private files and client work off the test computer.
 
-[Share a workflow on GitHub](https://github.com/aareman/KosherOS/issues/new){ .md-button }
+[Share a workflow on GitHub](https://github.com/aareman/pom-os/issues/new){ .md-button }
 
 Reports are public. Leave out personal details, passwords and confidential material.
 

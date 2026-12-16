@@ -70,7 +70,7 @@ def _fake(monkeypatch, commits, prs):
     def fetch(number):
         title, body = prs[number]
         return {"title": title, "body": body,
-                "url": f"https://github.com/aareman/KosherOS/pull/{number}"}
+                "url": f"https://github.com/aareman/pom-os/pull/{number}"}
 
     return fetch, find
 

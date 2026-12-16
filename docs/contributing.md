@@ -27,7 +27,7 @@ done.
 
 ## Every change starts from an issue
 
-The [open issues](https://github.com/aareman/KosherOS/issues) are the plan
+The [open issues](https://github.com/aareman/pom-os/issues) are the plan
 of record. If there is no issue for what you want to do, open one. Issues
 and pull requests on the way to the first full release sit on the
 milestone *The Road to v1.0.0*, so a change that is not on the milestone is
@@ -41,8 +41,8 @@ All tooling comes from [devenv](https://devenv.sh). Nothing is installed on
 the host.
 
 ```sh
-git clone git@github.com:aareman/KosherOS.git
-cd KosherOS
+git clone git@github.com:aareman/pom-os.git
+cd pom-os
 devenv shell      # or let direnv do it when you cd in
 just test         # the unit suites: about fifteen seconds, no root, no VM
 ```
@@ -226,7 +226,7 @@ section. A week without a news file gets no release.
 3. Open the pull request against `master`, linking the issue and on the
    milestone. A draft is fine while work continues.
 4. In your first pull request, agree to the
-   [contributor licence agreement](https://github.com/aareman/KosherOS/blob/master/CLA.md) by adding the line it gives to
+   [contributor licence agreement](https://github.com/aareman/pom-os/blob/master/CLA.md) by adding the line it gives to
    the description. You keep the copyright in your work, and the agreement
    gives the project a licence to it that includes the right to change the
    project's licence later. [Licensing](licensing.md) says what the
@@ -250,7 +250,7 @@ After a merge, CI gives the commit its version, publishes the image on the
 
 The site is MkDocs with the Material theme. Pages are Markdown under
 `docs/`, the navigation is in `mkdocs.yml`, and `just docs serve` previews
-it at <http://127.0.0.1:8010/KosherOS/>. `devenv up -d docs` runs the same
+it at <http://127.0.0.1:8010/>. `devenv up -d docs` runs the same
 preview behind the shell, and `devenv processes down` stops it. Blog posts
 are files in `docs/blog/posts/`; one with `draft: true` in its front matter
 shows in the preview and is left out of the published site. The Releases and Third-party pages are generated at build time; do not

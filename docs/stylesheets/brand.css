@@ -9,15 +9,15 @@
   --md-default-bg-color--lightest: #ffffff;
   --md-default-fg-color: #34192a;
   --md-default-fg-color--light: #725060;
-  --md-default-fg-color--lighter: #9a8f82;
-  --md-default-fg-color--lightest: #d7d1c6;
+  --md-default-fg-color--lighter: #94677d;
+  --md-default-fg-color--lightest: #e6ccd8;
 
   /* The header and sidebar: the wordmark's warm ink, not a stock blue. */
   --md-primary-fg-color: #50142d;
   --md-primary-fg-color--light: #70213e;
   --md-primary-fg-color--dark: #290d1c;
   --md-primary-bg-color: #fff8f2;
-  --md-primary-bg-color--light: #e8e3d8;
+  --md-primary-bg-color--light: #ffe1e7;
 
   --md-accent-fg-color: #a61743;
   --md-accent-fg-color--transparent: rgba(166, 23, 67, 0.12);
@@ -36,27 +36,27 @@
   --md-hue: 340;
   --md-default-bg-color: #291120;
   --md-default-bg-color--light: #381729;
-  --md-default-bg-color--lighter: #2a251e;
-  --md-default-bg-color--lightest: #332c24;
-  --md-default-fg-color: #ede6db;
-  --md-default-fg-color--light: #c9c0b2;
-  --md-default-fg-color--lighter: #9a9082;
-  --md-default-fg-color--lightest: #554d43;
+  --md-default-bg-color--lighter: #341524;
+  --md-default-bg-color--lightest: #431e34;
+  --md-default-fg-color: #fff3f5;
+  --md-default-fg-color--light: #e4c5d3;
+  --md-default-fg-color--lighter: #c19bab;
+  --md-default-fg-color--lightest: #75455c;
 
   --md-primary-fg-color: #351428;
-  --md-primary-fg-color--light: #3a332b;
+  --md-primary-fg-color--light: #4e1e33;
   --md-primary-fg-color--dark: #1c0a16;
-  --md-primary-bg-color: #ede6db;
-  --md-primary-bg-color--light: #c9c0b2;
+  --md-primary-bg-color: #fff3f5;
+  --md-primary-bg-color--light: #e4c5d3;
 
   --md-accent-fg-color: #ff96af;
   --md-accent-fg-color--transparent: rgba(255, 150, 175, 0.16);
 
   --md-typeset-a-color: #ffa6c1;
   --md-code-bg-color: #381729;
-  --md-code-fg-color: #ede6db;
+  --md-code-fg-color: #fff3f5;
   --md-footer-bg-color: #1c0a16;
-  --md-footer-bg-color--dark: #0f0d0a;
+  --md-footer-bg-color--dark: #160712;
 }
 
 /* Headings across the site are set in the same book serif the front page

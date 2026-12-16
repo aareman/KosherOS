@@ -40,7 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
-REPO = "aareman/KosherOS"
+REPO = "aareman/pom-os"
 
 
 def releases_from_github() -> list[dict] | None:

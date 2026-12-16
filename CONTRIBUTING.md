@@ -1,6 +1,6 @@
 # Contributing to POM OS
 
-The full guide is on the site: [How to contribute](https://aareman.github.io/KosherOS/contributing/).
+The full guide is on the site: [How to contribute](https://pom-os.com/contributing/).
 
 When discussing filtered material, describe the category and behavior in
 neutral terms without quoting sensitive content. Be clear about the problem

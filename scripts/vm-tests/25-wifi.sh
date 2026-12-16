@@ -15,6 +15,8 @@ kctl set-mode "$(id -u dnskid)" dnsfilter >/dev/null
 wait_for_dns
 wait_for_proxy_as wifikid
 
+in_policy() { kosherctl get-policy | grep -q "\"$1\""; }
+
 section "Hotel Wi-Fi sign-in"
 # The probe prints its own PASS and FAIL lines; count them here.
 while IFS= read -r line; do
@@ -29,8 +31,11 @@ done < <(python3 "$(dirname "$0")/wifi_probe.py" wifikid dnskid wlkid wifiadult 
 wait_for_dns
 check "the ordinary internet works again afterwards" 0 fetch_as wifikid https://example.com
 for user in wifikid wifiadult; do
-    kosherctl remove "$(id -u "$user")" >/dev/null 2>&1
-    userdel -r "$user" >/dev/null 2>&1
+    # Through kosherd: an account deleted with userdel alone stays in the
+    # policy, and the next suite's new account gets its number and settings.
+    python3 -c 'import sys; from kosherd.client import DaemonClient; DaemonClient().remove_user(int(sys.argv[1]))' \
+        "$(id -u "$user")" >/dev/null
+    check "$user is gone from the policy" 1 in_policy "$user"
 done
 
 report

@@ -46,7 +46,7 @@ _spec = importlib.util.spec_from_file_location("kosher_version", ROOT / "scripts
 _version_tool = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_version_tool)
 VERSION = _version_tool.dev_version()
-BUG_URL = "https://github.com/aareman/KosherOS/issues"
+BUG_URL = "https://github.com/aareman/pom-os/issues"
 # The deep plum of the boot splash (plymouth kosheros.script), so the
 # installer, the splash and the login screen read as one product.
 PLUM = "#291120"

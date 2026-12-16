@@ -73,9 +73,11 @@ jobs:
           echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           digest=$(skopeo inspect "docker://$IMAGE:$VERSION_TAG" --format '{{.Digest}}')
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          # The repository was aareman/KosherOS until December 2026, and an
+          # image keeps the name it was signed under.
           cosign verify "$IMAGE@$digest" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/ci.yml@refs/heads/master" >/dev/null
+            --certificate-identity-regexp '^https://github\.com/aareman/(KosherOS|pom-os)/\.github/workflows/ci\.yml@refs/heads/master$' >/dev/null
           mkdir -p build media
           if [[ -n "$TESTED_SHA256" ]]; then
             IMAGE_DIGEST="$digest" bash scripts/installer-fetch.sh

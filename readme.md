@@ -12,7 +12,7 @@ that fit each person in the family. Everyone gets their own desktop.
 
 *Powered by Fedora.*
 
-**[Read the docs](https://aareman.github.io/KosherOS/overview/)** · [Website](https://aareman.github.io/KosherOS/) · [Releases](https://aareman.github.io/KosherOS/releases/) · [What works](https://aareman.github.io/KosherOS/supported/)
+**[Read the docs](https://pom-os.com/overview/)** · [Website](https://pom-os.com/) · [Releases](https://pom-os.com/releases/) · [What works](https://pom-os.com/supported/)
 
 [![CI][ci-shield]][ci-url]
 [![Status: pre-alpha][status-shield]](#status)
@@ -22,7 +22,7 @@ that fit each person in the family. Everyone gets their own desktop.
 ![POM OS desktop illustration with the Store open](docs/images/desktop.jpg)
 
 > **Pre-alpha.** Built and covered by tests, but not yet proven in a family's daily use.
-> See [status](#status) and [what works](https://aareman.github.io/KosherOS/supported/)
+> See [status](#status) and [what works](https://pom-os.com/supported/)
 > before trying it.
 
 ## Sharing a computer
@@ -113,9 +113,9 @@ the apps expose. The desktop offers classic GNOME, PaperWM tiling, and the Nocta
 ## Getting started
 
 To try POM OS on a spare Intel or AMD computer, start with the
-[USB installation guide](https://aareman.github.io/KosherOS/install/). It covers hardware
+[USB installation guide](https://pom-os.com/install/). It covers hardware
 requirements and preparing a USB stick from Windows or macOS. You will need a
-project-supplied installer; check [Releases](https://aareman.github.io/KosherOS/releases/)
+project-supplied installer; check [Releases](https://pom-os.com/releases/)
 for availability.
 
 For developer testing, build a VM or open the app demos:
@@ -123,8 +123,8 @@ For developer testing, build a VM or open the app demos:
 From a clone, enter the [devenv](https://devenv.sh) shell:
 
 ```sh
-git clone https://github.com/aareman/KosherOS.git
-cd KosherOS
+git clone https://github.com/aareman/pom-os.git
+cd pom-os
 devenv shell
 ```
 
@@ -147,12 +147,12 @@ builds a raw disk image to write to the stick.
 `just release-iso` builds an installer from the published stable image, so the installed
 machine follows that channel; `just release-iso edge` selects Edge. Read the
 [deployment guide](docs/deployment.md) for prerequisites and outstanding limitations.
-Release notes are on the [Releases page](https://aareman.github.io/KosherOS/releases/).
+Release notes are on the [Releases page](https://pom-os.com/releases/).
 
 ## Development
 
 All tooling comes from [devenv](https://devenv.sh); entering the shell also installs the
-git hooks. The [contributor guide](https://aareman.github.io/KosherOS/contributing/) covers
+git hooks. The [contributor guide](https://pom-os.com/contributing/) covers
 setup, the hooks, commit conventions and what CI does after a merge, and
 [updates and channels](docs/deployment.md#versions) explains how each merge gets its version.
 From the development shell, run the unit suites without root or a VM:
@@ -245,7 +245,7 @@ never need to understand any of this to be protected by it.
 
 Things that are always welcome without asking first: a site or word the shipped lists miss, a
 sentence in the apps that a parent would not understand, a claim in these docs that a booted
-machine proved wrong. [How to contribute](https://aareman.github.io/KosherOS/contributing/)
+machine proved wrong. [How to contribute](https://pom-os.com/contributing/)
 has the setup, the loops, the commit conventions and what CI does;
 [CONTRIBUTING.md](CONTRIBUTING.md) is the short version.
 
@@ -269,7 +269,7 @@ trademark of Red Hat; POM OS is a Fedora Remix and is not endorsed by the Fedora
 - [PaperWM](https://github.com/paperwm/PaperWM), [niri](https://github.com/YaLTeR/niri), [Hyprland](https://github.com/hyprwm/Hyprland), [Umbriel](https://github.com/noctalia-dev/umbriel) and [Noctalia](https://github.com/noctalia-dev/noctalia), for the tiling and advanced desktops
 - [Pi-hole](https://pi-hole.net), whose approach to ad blocking this follows
 
-[ci-shield]: https://img.shields.io/github/actions/workflow/status/aareman/KosherOS/ci.yml?branch=master&style=for-the-badge&label=CI
-[ci-url]: https://github.com/aareman/KosherOS/actions/workflows/ci.yml
+[ci-shield]: https://img.shields.io/github/actions/workflow/status/aareman/pom-os/ci.yml?branch=master&style=for-the-badge&label=CI
+[ci-url]: https://github.com/aareman/pom-os/actions/workflows/ci.yml
 [status-shield]: https://img.shields.io/badge/status-pre--alpha-orange?style=for-the-badge
-[issues-url]: https://github.com/aareman/KosherOS/issues
+[issues-url]: https://github.com/aareman/pom-os/issues

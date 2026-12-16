@@ -19,7 +19,7 @@ def installer(info):
     prefix = f"{PUBLIC}/releases/{version}/{sha}/"
     if not url.startswith(prefix) or not re.fullmatch(r"[A-Za-z0-9._-]+-x86_64\.iso", url[len(prefix):]):
         return None
-    assets = f"https://github.com/aareman/KosherOS/releases/download/{version}"
+    assets = f"https://github.com/aareman/pom-os/releases/download/{version}"
     return dict(version=version, url=url, sha=sha, size=f"{size:,}", assets=assets)
 
 

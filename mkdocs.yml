@@ -1,8 +1,8 @@
 site_name: POM OS
 site_description: One computer. Many ways to use it. A shared Linux desktop with individual workspaces, app choices and family protections.
 site_url: https://pom-os.com/
-repo_url: https://github.com/aareman/KosherOS
-repo_name: aareman/KosherOS
+repo_url: https://github.com/aareman/pom-os
+repo_name: aareman/pom-os
 edit_uri: edit/master/docs/
 docs_dir: docs
 site_dir: site

@@ -17,7 +17,7 @@ desktop that could support both everyday work and their own standards for filter
 The code is distributed under AGPL-3.0-or-later. The repository includes
 the licence text and records third-party notices separately.
 
-Contributions come in under the [contributor licence agreement](https://github.com/aareman/KosherOS/blob/master/CLA.md).
+Contributions come in under the [contributor licence agreement](https://github.com/aareman/pom-os/blob/master/CLA.md).
 The contributor keeps the copyright in their work and grants the project a
 licence to it, and that licence includes the right to publish the work
 under other terms. Without it, every contribution would be fixed under

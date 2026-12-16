@@ -97,3 +97,29 @@ def test_follow_personal_photo_until_manual_override(tmp_path, monkeypatch):
     desktop.save(path, dict(match=False, hue=280))
     assert not desktop.follow(Settings(), Settings(), path)
     assert seen == [240]
+
+
+def test_noctalia_color_only_does_not_send_a_wallpaper_command(monkeypatch):
+    colors = []
+    monkeypatch.setattr(desktop, "apply_colors", lambda *args: colors.append(args))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: pytest.fail("unexpected wallpaper command"))
+    desktop.apply(None, 280, True)
+    assert colors == [(280, True)]
+
+
+def test_noctalia_keeps_distinct_monitor_wallpapers(monkeypatch):
+    def query(args, **kwargs):
+        assert args[:3] == ["noctalia", "msg", "wallpaper-get"]
+        return subprocess.CompletedProcess(args, 0, stdout=f"/photos/{args[-1]} today.jpg\n")
+
+    monkeypatch.setattr(subprocess, "run", query)
+    assert desktop.noctalia_wallpaper(["DP-1", "DP-2"]) is None
+    assert str(desktop.noctalia_wallpaper(["DP-1"])) == "/photos/DP-1 today.jpg"
+
+
+def test_noctalia_only_recolors_a_known_scene(tmp_path):
+    saved = {"scene": "grove", "rendered": "first.png"}
+    assert desktop.built_in_scene(tmp_path / "first.png", tmp_path, saved) == "grove"
+    assert desktop.built_in_scene(tmp_path / "second.png", tmp_path, saved) is None
+    assert desktop.built_in_scene(tmp_path / "grove.jpg", tmp_path, saved) is None
+    assert desktop.built_in_scene(palette.GALLERY / "noir.jpg", tmp_path, saved) == "noir"

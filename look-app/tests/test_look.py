@@ -396,3 +396,37 @@ def test_live_wallpaper_preview_only_applies_when_requested(monkeypatch, tmp_pat
     assert panel.state.is_file()
     panel._reset()
     assert panel.color.get_value() == palette.POMEGRANATE
+
+
+@pytest.mark.parametrize("source", ["personal", "unknown", "changed"])
+def test_noctalia_hue_preserves_the_current_wallpaper(monkeypatch, tmp_path, source):
+    from PIL import Image
+    from kosherlook import desktop, palette
+
+    photo = tmp_path / "My photograph.png"
+    Image.new("RGB", (32, 18), "green").save(photo)
+    active = {"personal": photo, "unknown": None, "changed": palette.GALLERY / "grove.jpg"}[source]
+    monkeypatch.setattr(desktop.GLib, "get_user_data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(desktop, "noctalia_wallpaper", lambda outputs: active)
+    applied = []
+    monkeypatch.setattr(desktop, "apply", lambda *args: applied.append(args))
+    win, _ = _window(FakeClient("advanced"), running="niri")
+    panel = win.appearance
+    assert panel.key == ("grove" if source == "changed" else "current")
+    if source == "changed":
+        active = photo
+    else:
+        assert not panel.tint.get_sensitive()
+        assert not panel.tint.get_visible()
+        assert panel.match.get_visible() == (source == "personal")
+    panel.color.set_value(282)
+    panel._save()
+    _pump()
+    assert applied == [(None, 282, True)]
+    assert desktop.saved_selection(panel.state)["scene"] == "current"
+    assert panel.key == "current"
+    panel.scene.set_selected(panel.scenes.index("noir"))
+    panel.tint.set_active(False)
+    panel._save()
+    _pump()
+    assert applied[-1] == (palette.GALLERY / "noir.jpg", 282, True)

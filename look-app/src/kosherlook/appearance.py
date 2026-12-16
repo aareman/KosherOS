@@ -10,10 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from kosherd import gtktheme  # noqa: E402
-from . import palette  # noqa: E402
-
-
-from . import desktop  # noqa: E402
+from . import desktop, palette  # noqa: E402
 
 
 class Appearance(Adw.PreferencesGroup):
@@ -26,12 +23,12 @@ class Appearance(Adw.PreferencesGroup):
         self.scenes = list(palette.SCENES)
         names = list(palette.SCENES.values())
         self.personal = None if advanced else desktop.current_photo()
-        if self.personal:
+        if advanced or self.personal:
             names.append("Current wallpaper")
             self.scenes.append("current")
         self.picture = Gtk.Picture(can_shrink=True, height_request=170,
                                    alternative_text="Preview of the selected wallpaper")
-        frame = Gtk.Frame(margin_top=12, margin_bottom=10, overflow=Gtk.Overflow.HIDDEN)
+        self.frame = frame = Gtk.Frame(margin_top=12, margin_bottom=10, overflow=Gtk.Overflow.HIDDEN)
         frame.set_child(self.picture)
         frame.add_css_class("card")
         self.picture.set_content_fit(Gtk.ContentFit.COVER)
@@ -82,12 +79,39 @@ class Appearance(Adw.PreferencesGroup):
             self.match.set_active(bool(data["match"]))
         except (OSError, ValueError, KeyError, TypeError, OverflowError):
             pass
-        if self.personal:
+        self.active_wallpaper = None
+        self.explicit_scene = False
+        if advanced or self.personal:
             self.scene.set_selected(self.scenes.index("current"))
-        self.scene.connect("notify::selected", self._load)
+        self.scene.connect("notify::selected", self._choose_scene)
         self.color.connect("value-changed", self._preview)
         self.match.connect("notify::active", self._preview)
         self.tint.connect("notify::active", self._preview)
+        self._load()
+        if advanced:
+            self.set_sensitive(False)
+            self.scene.set_subtitle("Checking the current wallpaper…")
+            connectors = self._connectors()
+
+            def read_wallpaper():
+                path = desktop.noctalia_wallpaper(connectors)
+                scene = desktop.built_in_scene(path, self.folder, desktop.saved_selection(self.state))
+                return path, scene, None if scene else desktop.photo(path)
+
+            def ready(result):
+                self.active_wallpaper, scene, self.personal = result
+                self.scene.set_selected(self.scenes.index(scene or "current"))
+                self.explicit_scene = False
+                self._load()
+                self.set_sensitive(True)
+
+            run_async(read_wallpaper, ready, lambda _error: ready((None, None, None)))
+
+    def _connectors(self):
+        return tuple(m.get_connector() for m in self.get_display().get_monitors())
+
+    def _choose_scene(self, *_):
+        self.explicit_scene = True
         self._load()
 
     def _reset(self, *_):
@@ -101,11 +125,17 @@ class Appearance(Adw.PreferencesGroup):
             self.original = self.personal
         else:
             self.original = desktop.thumbnail(palette.GALLERY / f"{self.key}.jpg")
-        self.sample = palette.sample(self.original)
+        available = self.original is not None
+        self.frame.set_visible(available)
+        self.tint.set_visible(self.key != "current")
+        self.match.set_visible(available)
+        self.scene.set_subtitle("Keep the wallpaper on each display." if self.key == "current"
+                                else "Apply to all displays." if self.advanced else "")
+        self.sample = palette.sample(self.original) if available else None
         self._preview()
 
     def _preview(self, *_):
-        auto = self.match.get_active()
+        auto = self.match.get_active() and self.sample is not None
         self.color.set_sensitive(not auto)
         self.tint.set_sensitive(not auto and self.key != "current")
         self.hue = self.sample if auto else round(self.color.get_value())
@@ -114,6 +144,8 @@ class Appearance(Adw.PreferencesGroup):
         gtktheme.install().set_hue(self.hue)
         color = palette.accent(self.hue).capitalize()
         self.row.set_subtitle(f"{color} · {self.hue}°")
+        if self.original is None:
+            return
         image = palette.tint(self.original, self.wall_hue)
         texture = Gdk.MemoryTexture.new(image.width, image.height, Gdk.MemoryFormat.R8G8B8,
                                         GLib.Bytes.new(image.tobytes()), image.width * 3)
@@ -121,22 +153,38 @@ class Appearance(Adw.PreferencesGroup):
 
     def _save(self, *_):
         self.set_sensitive(False)
-        selection = dict(scene=self.key, hue=self.hue, match=self.match.get_active(),
+        selection = dict(scene=self.key, hue=self.hue, match=self.match.get_active() and self.sample is not None,
                          tint=self.tint.get_active())
         wall_hue = self.wall_hue
+        follow = self.advanced and not self.explicit_scene and self.key != "current"
+        connectors = self._connectors() if follow else ()
 
         def work():
             self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             path = None
+            # A wallpaper chosen in the shell while Look was open wins over
+            # a hue-only edit. Only an explicit scene choice replaces it.
+            if follow and desktop.noctalia_wallpaper(connectors) != self.active_wallpaper:
+                selection["scene"] = "current"
             if selection["scene"] != "current":
                 path = palette.render(selection["scene"], wall_hue, self.folder)
+                if path.parent == self.folder:
+                    selection["rendered"] = path.name
             desktop.apply(path, selection["hue"], self.advanced)
             desktop.save(self.state, selection)
             if not self.advanced:
                 desktop.refresh_watcher()
+            return path
+
+        def applied(path):
+            self.explicit_scene = False
+            self.active_wallpaper = path
+            if selection["scene"] != self.key:
+                self.scene.set_selected(self.scenes.index("current"))
+            finish(None)
 
         def finish(error):
             self.set_sensitive(True)
             self.toast(Adw.Toast(title=str(error) if error else "Your desktop has been updated."))
 
-        self.run_async(work, finish, finish)
+        self.run_async(work, applied, finish)

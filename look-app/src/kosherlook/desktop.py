@@ -35,8 +35,40 @@ def settings(name: str, directory: str | None = None):
     return Gio.Settings.new_full(schema, None, None)
 
 
+def noctalia_wallpaper(connectors):
+    """Return the shared wallpaper, or None if any output differs or is unknown."""
+    paths = set()
+    for connector in connectors or (None,):
+        args = ["noctalia", "msg", "wallpaper-get"]
+        if connector:
+            args.append(connector)
+        try:
+            result = subprocess.run(args, check=True, timeout=2, capture_output=True, text=True)
+        except (OSError, subprocess.SubprocessError, UnicodeError):
+            return None
+        path = Path(result.stdout.rstrip("\n"))
+        if not path.is_absolute():
+            return None
+        paths.add(path)
+        if len(paths) > 1:
+            return None
+    return paths.pop()
+
+
+def built_in_scene(path, folder, saved):
+    if path == palette.GALLERY / "kosheros.png":
+        return "pair"
+    if path and path.parent == palette.GALLERY and path.suffix == ".jpg" and path.stem in palette.SCENES:
+        return path.stem
+    if path in (folder / "first.png", folder / "second.png") and isinstance(saved, dict):
+        key = saved.get("scene")
+        if isinstance(key, str) and key in palette.SCENES and saved.get("rendered") == path.name:
+            return key
+    return None
+
+
 def apply(path, hue, advanced):
-    if advanced:
+    if advanced and path is not None:
         subprocess.run(["noctalia", "msg", "wallpaper-set", str(path)], check=True, timeout=10)
     elif path is not None:
         background = settings("desktop.background")

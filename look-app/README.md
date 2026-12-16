@@ -26,9 +26,9 @@ the taskbar is tuned in its own settings, a right-click on the bar away.
 
 **Wallpaper and color** previews six built-in scenes. Pick a hue to recolor
 the fruit and the desktop together, or match the accent to the original.
-Apply renders a local copy for this account. It updates GNOME or sends the
-new picture to Noctalia. Personal photos, dark mode and text size stay
-in the desktop settings. See the [desktop guide](../docs/desktop.md).
+Apply renders a local copy of a selected scene for this account. On Noctalia,
+choose Current wallpaper to change the app hue while keeping each display’s
+picture. Personal photos, dark mode and text size stay in the desktop settings. See the [desktop guide](../docs/desktop.md).
 
 ```sh
 kosher-look

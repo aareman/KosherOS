@@ -2,49 +2,18 @@
 from __future__ import annotations
 
 import json
-import subprocess
-from pathlib import Path
 
 import gi
-from PIL import Image
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
+from kosherd import gtktheme  # noqa: E402
 from . import palette  # noqa: E402
 
 
-def settings(name):
-    source = Gio.SettingsSchemaSource.get_default()
-    schema = source.lookup("org.gnome." + name, True) if source else None
-    return Gio.Settings.new_full(schema, None, None) if schema else None
-
-
-def apply(path, hue, advanced):
-    if advanced:
-        subprocess.run(["noctalia", "msg", "wallpaper-set", str(path)], check=True, timeout=10)
-    else:
-        background = settings("desktop.background")
-        if not background:
-            raise RuntimeError("Desktop background settings are unavailable.")
-        background.delay()
-        for key in ("picture-uri", "picture-uri-dark"):
-            if not background.set_string(key, path.as_uri()):
-                background.revert()
-                raise RuntimeError("The desktop background is locked.")
-        background.apply()
-        screen = settings("desktop.screensaver")
-        if screen:
-            screen.set_string("picture-uri", path.as_uri())
-    interface = settings("desktop.interface")
-    if interface and interface.props.settings_schema.has_key("accent-color"):
-        interface.set_string("accent-color", palette.accent(hue))
-    panel = settings("shell.extensions.dash-to-panel")
-    if panel:
-        for key in ("trans-bg-color", "focus-highlight-color", *(f"dot-color-{i}" for i in range(1, 5))):
-            if panel.props.settings_schema.has_key(key):
-                panel.set_string(key, palette.panel_color(hue, key != "trans-bg-color"))
+from . import desktop  # noqa: E402
 
 
 class Appearance(Adw.PreferencesGroup):
@@ -52,8 +21,14 @@ class Appearance(Adw.PreferencesGroup):
         super().__init__(title="Wallpaper and color",
                          description="Preview a new look for this account. Startup keeps its classic colors.")
         self.advanced, self.run_async, self.toast = advanced, run_async, toast
-        self.folder = Path(GLib.get_user_data_dir()) / "pom-os" / "appearance"
+        self.state = gtktheme.preferences()
+        self.folder = self.state.parent
         self.scenes = list(palette.SCENES)
+        names = list(palette.SCENES.values())
+        self.personal = None if advanced else desktop.current_photo()
+        if self.personal:
+            names.append("Current wallpaper")
+            self.scenes.append("current")
         self.picture = Gtk.Picture(can_shrink=True, height_request=170,
                                    alternative_text="Preview of the selected wallpaper")
         frame = Gtk.Frame(margin_top=12, margin_bottom=10, overflow=Gtk.Overflow.HIDDEN)
@@ -61,7 +36,7 @@ class Appearance(Adw.PreferencesGroup):
         frame.add_css_class("card")
         self.picture.set_content_fit(Gtk.ContentFit.COVER)
         self.add(frame)
-        self.scene = Adw.ComboRow(title="Wallpaper", model=Gtk.StringList.new(list(palette.SCENES.values())))
+        self.scene = Adw.ComboRow(title="Wallpaper", model=Gtk.StringList.new(names))
         self.add(self.scene)
         self.match = Adw.SwitchRow(title="Match the wallpaper",
                                    subtitle="Use the main color of the original picture.")
@@ -84,6 +59,7 @@ class Appearance(Adw.PreferencesGroup):
         self.color.set_value(palette.POMEGRANATE)
         self.color.update_property([Gtk.AccessibleProperty.LABEL], ["Hue"])
         self.row = Adw.ActionRow(title="Hue")
+        self.row.add_css_class("pom-hue-label")
         self.row.add_suffix(self.color)
         self.add(self.row)
         self.tint = Adw.SwitchRow(title="Recolor the fruit", active=True)
@@ -97,7 +73,6 @@ class Appearance(Adw.PreferencesGroup):
         button.connect("clicked", self._save)
         actions.append(button)
         self.add(actions)
-        self.state = self.folder / "selection.json"
         try:
             data = json.loads(self.state.read_text())
             index = self.scenes.index(data["scene"])
@@ -107,6 +82,8 @@ class Appearance(Adw.PreferencesGroup):
             self.match.set_active(bool(data["match"]))
         except (OSError, ValueError, KeyError, TypeError, OverflowError):
             pass
+        if self.personal:
+            self.scene.set_selected(self.scenes.index("current"))
         self.scene.connect("notify::selected", self._load)
         self.color.connect("value-changed", self._preview)
         self.match.connect("notify::active", self._preview)
@@ -120,18 +97,21 @@ class Appearance(Adw.PreferencesGroup):
 
     def _load(self, *_):
         self.key = self.scenes[self.scene.get_selected()]
-        with Image.open(palette.GALLERY / f"{self.key}.jpg") as src:
-            src.thumbnail((520, 235))
-            self.original = src.convert("RGB")
+        if self.key == "current":
+            self.original = self.personal
+        else:
+            self.original = desktop.thumbnail(palette.GALLERY / f"{self.key}.jpg")
         self.sample = palette.sample(self.original)
         self._preview()
 
     def _preview(self, *_):
         auto = self.match.get_active()
         self.color.set_sensitive(not auto)
-        self.tint.set_sensitive(not auto)
+        self.tint.set_sensitive(not auto and self.key != "current")
         self.hue = self.sample if auto else round(self.color.get_value())
-        self.wall_hue = self.hue if self.tint.get_active() and not auto else palette.POMEGRANATE
+        self.wall_hue = self.hue if self.tint.get_active() and self.tint.get_sensitive() else palette.POMEGRANATE
+        # Only this process previews a drag. Other apps follow the saved hue.
+        gtktheme.install().set_hue(self.hue)
         color = palette.accent(self.hue).capitalize()
         self.row.set_subtitle(f"{color} · {self.hue}°")
         image = palette.tint(self.original, self.wall_hue)
@@ -147,9 +127,13 @@ class Appearance(Adw.PreferencesGroup):
 
         def work():
             self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            path = palette.render(selection["scene"], wall_hue, self.folder)
-            apply(path, selection["hue"], self.advanced)
-            self.state.write_text(json.dumps(selection))
+            path = None
+            if selection["scene"] != "current":
+                path = palette.render(selection["scene"], wall_hue, self.folder)
+            desktop.apply(path, selection["hue"], self.advanced)
+            desktop.save(self.state, selection)
+            if not self.advanced:
+                desktop.refresh_watcher()
 
         def finish(error):
             self.set_sensitive(True)

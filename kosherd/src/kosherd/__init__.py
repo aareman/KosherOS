@@ -1,4 +1,4 @@
-"""Kosher Linux privileged management daemon and policy engine."""
+"""POM OS privileged management daemon and policy engine."""
 
 __version__ = "0.1.0"
 

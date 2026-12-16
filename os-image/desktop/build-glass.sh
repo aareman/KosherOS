@@ -28,6 +28,23 @@ for sheet in shell-10-quick-settings.css shell-20-popup-menus.css shell-30-notif
 done
 cat "$(dirname "$0")/kosher-glass.css" >> "$theme/gnome-shell.css"
 cp "$aura/LICENSE" "$theme/../LICENSE-Aura-Glass"
+# Install read-only variants for the native GNOME accents. Keep the old
+# theme directory available for existing accounts and the initial login.
+while read -r name rgb; do
+    variant="$out/usr/share/themes/POM-$name"
+    mkdir -p "$variant/gnome-shell"
+    sed "s/rgba(41, 17, 32,/rgba($rgb,/g" "$theme/gnome-shell.css" > "$variant/gnome-shell/gnome-shell.css"
+    cp "$aura/LICENSE" "$variant/LICENSE-Aura-Glass"
+done <<'COLORS'
+red 41, 17, 32
+orange 48, 30, 20
+yellow 46, 38, 18
+green 19, 40, 27
+teal 17, 42, 40
+blue 18, 30, 49
+purple 36, 22, 53
+pink 46, 21, 39
+COLORS
 # Keep the exact patch sources and provenance with the distributed extension.
 mkdir -p "$out/usr/share/doc/kosher-glass/patches"
 cp "$aura"/patches/blur-my-shell-*.patch "$out/usr/share/doc/kosher-glass/patches/"

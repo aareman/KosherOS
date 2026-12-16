@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <policyconfig>
-  <vendor>Kosher Linux</vendor>
+  <vendor>POM OS</vendor>
 
   <!-- All actions default to auth_admin. The image ships a rule making
        auth_admin unsatisfiable for every stock action (kosher-admin are

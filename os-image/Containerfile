@@ -1,4 +1,4 @@
-# Kosher Linux OS image — a thin, locked-down layer over Fedora bootc.
+# POM OS image — a thin, locked-down layer over Fedora bootc.
 # Build:  just build      Fresh VM disk:  just vm      Update a RUNNING VM:  just vm-upgrade
 
 # --- Builder: GNOME Shell extensions Fedora does not package -------------------
@@ -785,6 +785,7 @@ RUN python3 -m pip install --prefix=/usr --no-deps \
     && systemctl enable kosher-firstboot.service \
     # Every graphical sign-in applies that account's desktop layout.
     && systemctl --global enable kosher-layout.service \
+    && systemctl --global enable pom-wallpaper.service \
     # ...and listens for kosherd's time warnings, so "5 minutes left" is a
     # notification on the person's screen, not a line in a log.
     && systemctl --global enable kosher-time-notify.service \

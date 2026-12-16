@@ -77,7 +77,7 @@ A guest account can have its own kind of internet and is wiped at sign-out.
 ## What the parent sees
 
 The admin app opens on the family, with a page per person. Requests for blocked pages
-appear in a blue banner, with an answer one click away. Signed in as an administrator,
+appear in a colored banner, with an answer one click away. Signed in as an administrator,
 the admin app and system settings do not ask for a password; on another account, the
 admin app asks for an administrator's password once for the sitting.
 

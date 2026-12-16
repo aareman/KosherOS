@@ -7,13 +7,14 @@ from tempfile import NamedTemporaryFile
 
 from PIL import Image, ImageChops
 
+from kosherd.colors import POMEGRANATE
+
 GALLERY = Path("/usr/share/backgrounds/kosheros")
 if not (GALLERY / "pair.jpg").exists():
     GALLERY = Path(__file__).resolve().parents[3] / "branding/wallpapers"
 
 SCENES = {"pair": "Together", "noir": "Midnight", "branch": "On the branch",
           "grove": "Orchard", "jewels": "Jewels", "dusk": "Glass"}
-POMEGRANATE = 355
 ACCENTS = {"red": 355, "orange": 23, "yellow": 47, "green": 125, "teal": 170,
            "blue": 215, "purple": 277, "pink": 330}
 

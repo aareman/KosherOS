@@ -58,9 +58,11 @@ Choose **Apply** to save the picture for this account. **Original colors** resto
 the selected picture and the pomegranate accent in the preview. Choose **Apply** again
 to keep them. Startup belongs to the shared computer and keeps the classic colors.
 
-GNOME uses the closest built-in accent for compatible apps. The Classic panel also
-uses the selected hue for its indicators. On Advanced, Noctalia sets the picture
-on all displays and manages shell colors according to its own theme settings.
+On Classic and Tiling, turn on **Match the wallpaper** to update POM OS app colors
+when you change your picture in GNOME Settings. Applying a manual hue stops
+that automatic matching. GNOME uses the closest available accent for the shell
+and compatible third-party apps. On Advanced, Noctalia sets the picture on all
+displays and manages shell colors according to its own theme settings.
 Personal photos, dark mode and text size remain available in the desktop settings.
 
 On GNOME, **Glass** controls the blur and transparency of windows and the taskbar.

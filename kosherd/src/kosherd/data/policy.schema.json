@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kosherlinux.org/schema/policy.schema.json",
-  "title": "Kosher Linux device policy",
+  "title": "POM OS device policy",
   "type": "object",
   "additionalProperties": false,
   "required": [

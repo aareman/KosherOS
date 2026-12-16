@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "kosherd"
 version = "0.1.0"
-description = "Kosher Linux privileged management daemon, policy engine, and CLI"
+description = "POM OS privileged management daemon, policy engine, and CLI"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"

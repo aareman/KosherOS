@@ -13,6 +13,7 @@ dependencies = ["kosherd", "Pillow"]
 
 [project.scripts]
 kosher-look = "kosherlook.app:main"
+pom-wallpaper = "kosherlook.desktop:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kosherlook"]

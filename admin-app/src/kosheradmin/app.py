@@ -18,6 +18,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
+from kosherd import gtktheme  # noqa: E402
 from kosherd.client import DaemonClient  # noqa: E402
 
 from . import labels, seen  # noqa: E402
@@ -39,6 +40,7 @@ class Window(Adw.ApplicationWindow):
     def __init__(self, **kwargs):
         super().__init__(**kwargs, title="POM OS Admin", default_width=1280,
                          default_height=840)
+        gtktheme.install()
         load_css()
         self.client = DaemonClient()
         self.policy: dict = {"users": [], "guardian": {"enabled": False}}

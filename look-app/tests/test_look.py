@@ -374,11 +374,12 @@ def test_the_test_suite_is_run_by_just_test():
 
 
 def test_live_wallpaper_preview_only_applies_when_requested(monkeypatch, tmp_path):
-    from kosherlook import appearance, palette
+    from kosherlook import desktop, palette
 
     applied = []
-    monkeypatch.setattr(appearance.GLib, "get_user_data_dir", lambda: str(tmp_path))
-    monkeypatch.setattr(appearance, "apply", lambda *args: applied.append(args))
+    monkeypatch.setattr(desktop, "refresh_watcher", lambda: None)
+    monkeypatch.setattr(desktop.GLib, "get_user_data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(desktop, "apply", lambda *args: applied.append(args))
     win, _ = _window()
     panel = win.appearance
     panel.color.set_value(280)

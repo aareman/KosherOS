@@ -1,5 +1,5 @@
 [Unit]
-Description=Kosher Linux firewall (fail-closed, loads before network)
+Description=POM OS firewall (fail-closed, loads before network)
 DefaultDependencies=no
 Before=network-pre.target
 Wants=network-pre.target

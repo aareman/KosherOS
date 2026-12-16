@@ -481,7 +481,7 @@ one is what happens next.
 So the block page has a button. It records who asked, for what, and the
 filter's own reason, so the admin sees "blocked by Video and streaming"
 beside the request instead of guessing which of five settings was
-responsible. The admin app shows waiting requests as a blue banner under
+responsible. The admin app shows waiting requests as a colored banner under
 the header of whichever page is open, and each request is answered with
 one button: just this page, the whole site, or no. A request carries no
 authority of its own. Nothing changes until an admin says so.

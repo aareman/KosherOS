@@ -22,6 +22,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
+from kosherd import gtktheme  # noqa: E402
 from kosherd.client import DaemonClient  # noqa: E402
 from kosherd import calm as calm_mod  # noqa: E402
 from kosherd.language import OFF  # noqa: E402
@@ -138,6 +139,7 @@ class Window(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application):
         super().__init__(application=app, title="My Filter",
                          default_width=560, default_height=680)
+        gtktheme.install()
 
         self.view = Adw.ToolbarView()
         self.set_content(self.view)

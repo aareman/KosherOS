@@ -27,6 +27,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
+from kosherd import gtktheme  # noqa: E402
 from kosherd.client import DaemonClient  # noqa: E402
 
 APP_ID = "org.kosherlinux.Welcome"
@@ -163,6 +164,7 @@ class Window(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application | None, *, client=None, home: Path | None = None):
         super().__init__(application=app, title="Welcome to POM OS",
                          default_width=620, default_height=600)
+        gtktheme.install()
         self.client = client
         self.home = home
         self.pages: list = []

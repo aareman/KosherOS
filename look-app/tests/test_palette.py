@@ -4,7 +4,7 @@ import subprocess
 import pytest
 from PIL import Image
 
-from kosherlook import appearance, palette
+from kosherlook import desktop, palette
 
 
 @pytest.mark.parametrize("scene", palette.SCENES)
@@ -35,9 +35,9 @@ def test_cached_renders_are_bounded_and_advanced_uses_the_shell(tmp_path, monkey
     assert len(list(tmp_path.iterdir())) == 2
     assert palette.render("pair", palette.POMEGRANATE, tmp_path) == palette.GALLERY / "pair.jpg"
     calls = []
-    monkeypatch.setattr(appearance, "settings", lambda name: None)
+    monkeypatch.setattr(desktop, "settings", lambda name: None)
     monkeypatch.setattr(subprocess, "run", lambda args, **kw: calls.append(args))
-    appearance.apply(second, 190, True)
+    desktop.apply(second, 190, True)
     assert calls == [["noctalia", "msg", "wallpaper-set", str(second)]]
 
 
@@ -52,6 +52,13 @@ def test_gnome_sets_background_lock_and_accent_together(monkeypatch, tmp_path):
         def has_key(self, key):
             return True
 
+        def get_string(self, key):
+            return "KosherOS-Aura"
+
+        def set_value(self, key, value):
+            calls[self.name, key] = value.unpack()
+            return True
+
         def set_string(self, key, value):
             calls[self.name, key] = value
             return True
@@ -62,10 +69,31 @@ def test_gnome_sets_background_lock_and_accent_together(monkeypatch, tmp_path):
         def apply(self):
             pass
 
-    monkeypatch.setattr(appearance, "settings", FakeSettings)
+    monkeypatch.setattr(desktop, "settings", FakeSettings)
     path = tmp_path / "test picture.png"
-    appearance.apply(path, 280, False)
+    desktop.apply(path, 280, False)
     assert calls["desktop.background", "picture-uri"] == path.as_uri()
     assert calls["desktop.background", "picture-uri-dark"] == path.as_uri()
     assert calls["desktop.screensaver", "picture-uri"] == path.as_uri()
     assert calls["desktop.interface", "accent-color"] == "purple"
+    assert calls["shell.extensions.user-theme", "name"] == "POM-purple"
+    assert calls["shell.extensions.arcmenu", "menu-button-fg-color"][0]
+
+
+def test_follow_personal_photo_until_manual_override(tmp_path, monkeypatch):
+    image = tmp_path / "photo.png"
+    Image.new("RGB", (12, 12), "blue").save(image)
+
+    class Settings:
+        def get_string(self, key):
+            return "default" if key == "color-scheme" else image.as_uri()
+
+    seen = []
+    monkeypatch.setattr(desktop, "apply_colors", seen.append)
+    path = tmp_path / "selection.json"
+    desktop.save(path, dict(match=True, hue=355))
+    assert desktop.follow(Settings(), Settings(), path)
+    assert seen == [240]
+    desktop.save(path, dict(match=False, hue=280))
+    assert not desktop.follow(Settings(), Settings(), path)
+    assert seen == [240]

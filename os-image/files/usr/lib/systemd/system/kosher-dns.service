@@ -1,5 +1,5 @@
 [Unit]
-Description=Kosher Linux DNS (dnsmasq, Cloudflare family upstream, feeds nft whitelist sets)
+Description=POM OS DNS (dnsmasq, Cloudflare family upstream, feeds nft whitelist sets)
 After=kosher-firewall.service network.target
 Before=nss-lookup.target
 Wants=nss-lookup.target

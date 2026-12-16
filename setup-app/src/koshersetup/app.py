@@ -19,6 +19,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from kosherd import timezones, usernames  # noqa: E402
+from kosherd import gtktheme  # noqa: E402
 from kosherd.client import DaemonClient  # noqa: E402
 
 APP_ID = "org.kosherlinux.Setup"
@@ -194,6 +195,7 @@ class Window(Adw.ApplicationWindow):
     def __init__(self, **kwargs):
         super().__init__(**kwargs, title="Welcome to POM OS",
                          default_width=860, default_height=700)
+        gtktheme.install()
         _load_css()
         self.add_css_class("kosher-wizard")
         self.client = DaemonClient()

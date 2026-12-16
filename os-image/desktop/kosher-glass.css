@@ -1,5 +1,8 @@
 /* POM OS: plum glass against the fruit wallpaper, with readable surfaces
  * even if blur is disabled. All sizes are GNOME logical pixels. */
+#panel:not(.dashtopanelMainPanel) {
+    background-color: rgba(41, 17, 32, 0.88);
+}
 #panel.dashtopanelMainPanel {
     border-radius: 0;
     color: #f6f8fc;

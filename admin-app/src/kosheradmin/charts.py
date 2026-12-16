@@ -21,6 +21,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("PangoCairo", "1.0")
+from kosherd import gtktheme  # noqa: E402
 from gi.repository import Adw, Gdk, Gtk, Pango, PangoCairo  # noqa: E402
 
 FALLBACK_ACCENT = "#a61743"
@@ -39,6 +40,9 @@ def accent(red: bool = False) -> Gdk.RGBA:
         manager = Adw.StyleManager.get_default()
         if red:
             return Adw.AccentColor.to_rgba(Adw.AccentColor.RED)
+        theme = gtktheme.install()
+        if theme and not manager.get_high_contrast():
+            return _rgba(gtktheme.colors(theme.hue, manager.get_dark())["accent"])
         return manager.get_accent_color_rgba()
     except (AttributeError, TypeError):
         return _rgba(FALLBACK_RED if red else FALLBACK_ACCENT)

@@ -45,7 +45,7 @@ If the release has no ISO, stop here and request one from the project. Do not su
 
 ### Verify the download
 
-Look for **Download the x86_64 installer** in the release notes. The link
+After the first stable installer ships, the [latest installer page](https://downloads.pom-os.com/latest.html) links to the ISO and its release. For a specific version, look for **Download the x86_64 installer** in the release notes. The link
 goes to `downloads.pom-os.com`. Check the file size and minimum USB capacity
 listed beside it. Download `SHA256SUMS` and `SHA256SUMS.bundle` from the
 same release's GitHub assets. Keep all three files together.

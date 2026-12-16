@@ -4,7 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Leave blank to test R2 only. To publish and promote, enter a release tag like v0.4.0."
+        description: "Leave blank to test R2 only. To stage an installer, enter a release tag like v0.4.0."
+        required: false
+        type: string
+
+      tested_sha256:
+        description: "Only to promote after a successful hardware install, enter the tested ISO SHA-256. Otherwise leave blank."
         required: false
         type: string
 
@@ -16,6 +21,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/kosher-linux
+  TESTED_SHA256: ${{ inputs.tested_sha256 }}
   VERSION_TAG: ${{ inputs.version }}
 
 jobs:
@@ -70,21 +76,25 @@ jobs:
           cosign verify "$IMAGE@$digest" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/ci.yml@refs/heads/master" >/dev/null
-          echo "$GH_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          sudo podman pull "$IMAGE@$digest"
-          sudo podman tag "$IMAGE@$digest" "$IMAGE:stable"
-          sudo podman logout ghcr.io
-          version=$(sudo podman inspect --type image "$IMAGE:stable" --format '{{index .Labels "org.opencontainers.image.version"}}')
-          test "$version" = "${VERSION_TAG#v}"
           mkdir -p build media
-          sudo podman run --rm --privileged --security-opt label=type:unconfined_t \
-            -v "$PWD/build:/output" -v "$PWD/os-image/iso-config.toml:/config.toml:ro" \
-            -v /var/lib/containers/storage:/var/lib/containers/storage \
-            quay.io/centos-bootc/bootc-image-builder:latest \
-            --type anaconda-iso --rootfs ext4 "$IMAGE:stable"
-          sudo chown -R "$USER:" build/bootiso
-          /usr/bin/python3 scripts/brand-iso.py build/bootiso/install.iso --version "${VERSION_TAG#v}"
-          mv build/bootiso/*-x86_64.iso media/
+          if [[ -n "$TESTED_SHA256" ]]; then
+            IMAGE_DIGEST="$digest" bash scripts/installer-fetch.sh
+          else
+            echo "$GH_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            sudo podman pull "$IMAGE@$digest"
+            sudo podman tag "$IMAGE@$digest" "$IMAGE:stable"
+            sudo podman logout ghcr.io
+            version=$(sudo podman inspect --type image "$IMAGE:stable" --format '{{index .Labels "org.opencontainers.image.version"}}')
+            test "$version" = "${VERSION_TAG#v}"
+            sudo podman run --rm --privileged --security-opt label=type:unconfined_t \
+              -v "$PWD/build:/output" -v "$PWD/os-image/iso-config.toml:/config.toml:ro" \
+              -v /var/lib/containers/storage:/var/lib/containers/storage \
+              quay.io/centos-bootc/bootc-image-builder:latest \
+              --type anaconda-iso --rootfs ext4 "$IMAGE:stable"
+            sudo chown -R "$USER:" build/bootiso
+            /usr/bin/python3 scripts/brand-iso.py build/bootiso/install.iso --version "${VERSION_TAG#v}"
+            mv build/bootiso/*-x86_64.iso media/
+          fi
           {
             echo "digest=$digest"
             echo "sha=$(sha256sum media/*.iso | cut -d' ' -f1)"
@@ -129,7 +139,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/installer-assets.sh
+      - name: Record the download for hardware testing
+        if: inputs.tested_sha256 == ''
+        run: |
+          {
+            echo "### Staged for hardware testing. Stable has not changed."
+            echo "[Download the installer]($(jq -r .url installer.json))"
+            echo "Size in bytes: $(jq -r .bytes installer.json)"
+            echo "SHA-256: $ISO_SHA256"
+            echo "Verify the signed checksum from the release assets and install on a spare machine before promoting."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Promote only the exact image used for this installer
+        if: inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -140,5 +161,6 @@ jobs:
           skopeo copy --all --preserve-digests "docker://$IMAGE@$IMAGE_DIGEST" "docker://$IMAGE:latest"
           gh release edit "$VERSION_TAG" --latest --prerelease=false --notes-file notes.md
       - name: Advance the public installer pointer last
+        if: inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha
         env: *r2
         run: python3 scripts/installer_r2.py latest

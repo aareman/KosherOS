@@ -151,8 +151,16 @@ second drive is never wiped unseen.
 In Actions, choose **Promote to stable** on `master`. Leave the version
 blank for a storage test. It uploads 6 MiB of random data under `checks/`,
 checks both R2 and the public URL, tests a range request, then deletes the
-object. That run cannot promote a release. Use a version tag only when
-the release is ready for everyone on the stable channel.
+object. That run cannot promote a release. Enter a version tag alone to
+stage an installer. This uploads a public file and attaches verification
+assets to the release. The run summary gives its link, byte count and hash.
+Download it, verify the signature and hash, then complete a real installation
+on a spare machine. Record the test result and the version you tested.
+
+Only after that succeeds, run the workflow again with the same version and
+the tested ISO's SHA-256. This promotes the build to everyone on stable.
+The job verifies the signed version and image digest, retrieves the exact
+public ISO, and rejects any change to its bytes.
 
 The `releases` GitHub environment admits only `master`. It supplies
 `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` as secrets and `R2_BUCKET`,
@@ -160,7 +168,7 @@ The `releases` GitHub environment admits only `master`. It supplies
 reads and writes on the release bucket. Keep the public domain connected
 to R2. Builds run separately without bucket credentials.
 
-For a promotion, the same storage test runs first. The builder checks the CI
+Each run starts with the storage test. The builder checks the CI
 signature, tags the selected digest locally as stable, and uses the interactive
 installer configuration. The release job checks the SHA-256 of the transferred
 ISO, uploads it under its version and hash, then reads it back from both R2
@@ -171,7 +179,7 @@ See [how to verify a download](install.md#verify-the-download).
 After promotion, the URL field in
 [`latest.json`](https://downloads.pom-os.com/latest.json) points to the
 latest published installer. The manifest appears after the first successful
-promotion. Bypass edge caching for that path. A failed final update can
+promotion. Bypass edge caching for both `latest.json` and `latest.html`. A failed final update can
 leave this pointer one release behind. Re-run failed jobs with the original
 artifact within one day. If that expires, reconcile existing assets before
 rebuilding. Never replace a signed checksum to force a retry.

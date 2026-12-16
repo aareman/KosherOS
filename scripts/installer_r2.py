@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+USER_AGENT = "POM-OS-Release-Check/1.0 (+https://pom-os.com/)"
 PART = 64 * 1024**2
 PUBLIC = "https://downloads.pom-os.com"
 
@@ -40,10 +41,11 @@ def upload(client, bucket, key, source, sha, part_size=PART):
     with result["Body"] as stream:
         if digest(stream) != sha:
             raise ValueError("R2 checksum mismatch")
-    with urlopen(f"{PUBLIC}/{key}", timeout=120) as response:
+    request = Request(f"{PUBLIC}/{key}", headers={"User-Agent": USER_AGENT})
+    with urlopen(request, timeout=120) as response:
         if response.status != 200 or response.geturl() != f"{PUBLIC}/{key}" or digest(response) != sha:
             raise ValueError("Public checksum mismatch or unexpected redirect")
-    request = Request(f"{PUBLIC}/{key}", headers={"Range": "bytes=0-15"})
+    request.add_header("Range", "bytes=0-15")
     source.seek(0)
     with urlopen(request, timeout=60) as response:
         if response.status != 206 or response.read(17) != source.read(16):
@@ -80,6 +82,7 @@ def publish_latest(client, bucket, info, repo):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         raise ValueError("Invalid repository")
     release = f"https://github.com/{repo}/releases/tag/{info['version']}"
+    assets = f"https://github.com/{repo}/releases/download/{info['version']}"
     page = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stable installer {info['version']}</title>
@@ -87,7 +90,10 @@ def publish_latest(client, bucket, info, repo):
 color:#321323;font:1.2rem/1.6 system-ui}}a{{color:#a00d41}}</style>
 <h1>Stable installer {info['version']}</h1>
 <p><a href="{info['url']}">Download the x86_64 ISO</a> ({info['bytes']:,} bytes)</p>
-<p><a href="{release}">Release notes and signed checksums</a></p>
+<p>SHA-256<br><code style="overflow-wrap:anywhere">{info['sha256']}</code></p>
+<p><a href="{assets}/SHA256SUMS">Checksum file</a> ·
+<a href="{assets}/SHA256SUMS.bundle">Signature bundle</a> ·
+<a href="{release}">Release notes</a></p>
 <p>Verify the download and back up your files before installing.
 Installation erases the selected disk.</p></html>"""
     for key, data, mime in [("latest.json", json.dumps(info, indent=2) + "\n", "application/json"),

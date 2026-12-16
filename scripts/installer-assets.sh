@@ -40,6 +40,8 @@ if ! grep -Fq '<!-- stable-installer -->' notes.md; then
         echo "### [Download the x86_64 installer]($(jq -r .url installer.json))"
         echo
         echo "The ISO is $bytes bytes. Use a USB drive of at least $gb GB."
+        echo
+        printf 'SHA-256: %s\n\n' "$(jq -r .sha256 installer.json)"
         echo 'Verify SHA256SUMS and SHA256SUMS.bundle from the assets below before writing the USB.'
         echo
         echo "**Promoted to the stable channel on $(date -u +%Y-%m-%d).**"

@@ -45,6 +45,8 @@ def test_new_upload_is_conditional_and_resumable(client):
     publish(client)
     assert [call.kwargs["PartNumber"] for call in client.upload_part.call_args_list] == [1, 2, 3]
     assert client.complete_multipart_upload.call_args.kwargs["IfNoneMatch"] == "*"
+    for call in r2.urlopen.call_args_list:
+        assert call.args[0].get_header("User-agent") == r2.USER_AGENT
     assert r2.urlopen.call_args.args[0].headers["Range"] == "bytes=0-15"
 
 
@@ -136,4 +138,6 @@ def test_latest_page_and_manifest_link_the_same_bytes(client, tmp_path):
     for item in objects.values():
         assert info["url"].encode() in item["Body"]
         assert item["CacheControl"] == "no-store"
+    assert SHA.encode() in objects["latest.html"]["Body"]
+    assert b"/releases/download/v1.2.3/SHA256SUMS.bundle" in objects["latest.html"]["Body"]
     assert b"github.com/owner/repo/releases/tag/v1.2.3" in objects["latest.html"]["Body"]

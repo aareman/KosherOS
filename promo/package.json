@@ -1,0 +1,28 @@
+{
+  "name": "pom-os-promo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "POM OS promotional video pipeline (Remotion + Blender + ffmpeg)",
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "studio": "remotion studio",
+    "typecheck": "tsc --noEmit",
+    "render:sting": "remotion render BrandSting out/brand-sting.mp4",
+    "render:teaser": "remotion render Teaser-16x9 out/teaser-16x9.mp4",
+    "render:teaser-vertical": "remotion render Teaser-9x16 out/teaser-9x16.mp4",
+    "render:short": "remotion render Short-16x9 out/short-16x9.mp4",
+    "render:feature": "remotion render FeatureFilm-16x9 out/feature-film-16x9.mp4",
+    "render:drop": "remotion render UpdateDrop out/update-drop.mp4",
+    "still": "remotion still BrandSting out/sting-frame.png --frame=60"
+  }
+}

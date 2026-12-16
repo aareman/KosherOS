@@ -121,7 +121,7 @@ Signed with cosign. Machines on **edge** pick this up on their next update; **st
 
 - **Filter** — The menu is quieted through user.cfg
 
-Behind the scenes: five changes to the build tooling and the docs. Since **v0.1.0-pre.054**. [What works](https://aareman.github.io/KosherOS/supported/) · [All releases](https://aareman.github.io/KosherOS/releases/)
+Behind the scenes: five changes to the build tooling and the docs. Since **v0.1.0-pre.054**. [What works](https://pom-os.com/supported/) · [All releases](https://pom-os.com/releases/)
 """
 
 

@@ -72,7 +72,7 @@ def open_issues(repo: str) -> list[dict]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "aareman/KosherOS"))
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "aareman/pom-os"))
     parser.add_argument("--dry-run", action="store_true", help="say what would close")
     args = parser.parse_args()
 

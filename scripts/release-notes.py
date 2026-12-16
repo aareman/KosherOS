@@ -309,8 +309,8 @@ def notes(version: str, previous: str, sha: str, image: str, built: str,
         footer.append(housekeeping(quiet))
     if previous:
         footer.append(f"Since **{previous}**.")
-    footer.append("[What works](https://aareman.github.io/KosherOS/supported/) · "
-                  "[All releases](https://aareman.github.io/KosherOS/releases/)")
+    footer.append("[What works](https://pom-os.com/supported/) · "
+                  "[All releases](https://pom-os.com/releases/)")
     lines.append(" ".join(footer))
     return "\n".join(lines) + "\n"
 
@@ -324,7 +324,7 @@ def notes(version: str, previous: str, sha: str, image: str, built: str,
 # request's "Release note" section words it, or else its commits' subjects.
 # A week with no news file gets no release (publish-releases.py --roundup).
 
-REPO = "aareman/KosherOS"
+REPO = "aareman/pom-os"
 NEWS_PATH = "kosherd/src/kosherd/data/news/"
 _news_spec = importlib.util.spec_from_file_location("kosher_news", ROOT / "kosherd/src/kosherd/news.py")
 news_tool = importlib.util.module_from_spec(_news_spec)

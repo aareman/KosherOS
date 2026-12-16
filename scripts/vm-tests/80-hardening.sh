@@ -5,7 +5,7 @@
 # Most of these FAIL today. That is the point: the run shows the gaps on a
 # real machine, and the same suite is the acceptance test as each fix lands.
 # Every description carries its finding number from
-# https://github.com/aareman/KosherOS/issues/33 so a line maps straight back
+# https://github.com/aareman/pom-os/issues/33 so a line maps straight back
 # to the report. "(config)" marks a check that reads configuration because
 # a live probe would be ambiguous (a refused connection looks the same from
 # the firewall and from a closed port).

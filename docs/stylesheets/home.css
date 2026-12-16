@@ -463,6 +463,7 @@
 }
 .ko-status__half p { margin: 0; color: var(--ink-soft); font-size: 16px; }
 .ko-cta {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -536,7 +537,7 @@
 .ko-work__columns h3 { font-family: "Frank Ruhl Libre", Georgia, serif; font-size: 24px; }
 .ko-work__columns p { color: var(--ink-soft); }
 .ko-testing { background: var(--paper-2); }
-.ko-testing .ko-btn { margin-top: 24px; }
+.ko-status__half .ko-btn { margin-top: 24px; }
 .ko-testing .ko-cta { gap: 24px; }
 .ko a:not(.ko-btn) { text-decoration: underline; text-underline-offset: 4px; }
 .ko-chip, .ko-btn { min-height: 44px; }

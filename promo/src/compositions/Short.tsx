@@ -28,7 +28,7 @@ const features = [
   },
   {
     title: 'Store, search and look',
-    detail: 'Approved apps, filtered local search, and a desktop each person can make their own.',
+    detail: 'Approved apps, local search that follows your settings, and a desktop each person can make their own.',
   },
   {
     title: 'Updates with a way back',

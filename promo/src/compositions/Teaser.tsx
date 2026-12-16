@@ -39,7 +39,7 @@ export const Teaser: React.FC<{portrait?: boolean}> = ({portrait = false}) => {
           </Reveal>
           <Reveal delay={26}>
             <Body tone="dark" align="center">
-              Filtered, locked down, and built for the whole family.
+              The controls you need, built for the whole family.
             </Body>
           </Reveal>
         </Scene>

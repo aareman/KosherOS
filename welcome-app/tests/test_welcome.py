@@ -170,7 +170,7 @@ def test_main_leaves_at_once_when_the_account_has_seen_it(tmp_path, monkeypatch)
 def test_the_image_switches_gnomes_welcome_off():
     containerfile = (ROOT / "os-image/Containerfile").read_text()
     remove = containerfile.split("--setopt=protected_packages= remove", 1)[0]
-    assert "gnome-tour" in remove.rsplit("RUN for p in", 1)[1], "the tour is removed with the rest"
+    assert "gnome-tour" in remove.rsplit("for p in", 1)[1], "the tour is removed with the rest"
     cp = configparser.ConfigParser()
     cp.read_string((FILES / "etc/dconf/db/local.d/20-kosheros-desktop").read_text())
     assert cp["org/gnome/shell"]["welcome-dialog-last-shown-version"] == "'99'"

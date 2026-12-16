@@ -39,14 +39,15 @@ This is an installation guide, not a way to try a live desktop without changing 
 
 ## 1. Get the installer
 
+<!-- stable-download -->
+
 Open [POM OS releases](https://github.com/aareman/KosherOS/releases) and read the notes for the build you intend to test. If an installer is supplied, download its **x86_64 ISO** and follow any verification instructions supplied with that release. Keep it in Downloads so you can find it easily.
 
 If the release has no ISO, stop here and request one from the project. Do not substitute the standard Fedora installer: it installs Fedora, not POM OS.
 
 ### Verify the download
 
-After the first stable installer ships, the [latest installer page](https://downloads.pom-os.com/latest.html) links to the ISO and its release. For a specific version, look for **Download the x86_64 installer** in the release notes. The link
-goes to `downloads.pom-os.com`. Check the file size and minimum USB capacity
+For a specific version, look for **Download the x86_64 installer** in the release notes. The link goes to `downloads.pom-os.com`. Check the file size and minimum USB capacity
 listed beside it. Download `SHA256SUMS` and `SHA256SUMS.bundle` from the
 same release's GitHub assets. Keep all three files together.
 

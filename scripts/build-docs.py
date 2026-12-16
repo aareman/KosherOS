@@ -286,7 +286,7 @@ def main(argv=None) -> int:
         # traceback. The same goes for a second preview, so that one says
         # where the first is instead.
         port = int(os.environ.get("KOSHER_DOCS_PORT", "8010"))
-        url = f"http://127.0.0.1:{port}/KosherOS/"
+        url = f"http://127.0.0.1:{port}/"
         with socket.socket() as probe:
             if probe.connect_ex(("127.0.0.1", port)) == 0:
                 print(f"Port {port} is in use; if that is the docs preview, it is at {url}")

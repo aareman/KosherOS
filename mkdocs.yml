@@ -1,6 +1,6 @@
 site_name: POM OS
 site_description: One computer. Many ways to use it. A shared Linux desktop with individual workspaces, app choices and family protections.
-site_url: https://aareman.github.io/KosherOS/
+site_url: https://pom-os.com/
 repo_url: https://github.com/aareman/KosherOS
 repo_name: aareman/KosherOS
 edit_uri: edit/master/docs/
@@ -67,6 +67,9 @@ nav:
       - Testing: testing.md
   - Notes:
       - A standalone filter?: standalone.md
+
+hooks:
+  - scripts/site_installer.py
 
 plugins:
   - search

@@ -248,9 +248,17 @@
       <div class="ko-status__half ko-reveal">
         <h3>Try on a spare computer</h3>
         <p>Prepare an installer USB using Windows or macOS, then install on a separate
-          Intel or AMD PC. Our guide explains the hardware requirements and each step.
-          You&rsquo;ll need a project-supplied installer; there is no public ISO attached to the latest checked release yet.</p>
-        <a class="ko-btn ko-btn--solid" href="{{ 'install/' | url }}">Read the USB setup guide</a>
+          Intel or AMD PC. Our guide explains the hardware requirements and each step.</p>
+        {% set iso = config.extra.installer %}
+        {% if iso %}
+        <a class="ko-btn ko-btn--solid" href="{{ iso.url }}">Download {{ iso.version }} · x86_64 ISO</a>
+        <p>{{ iso.size }} bytes · SHA-256<br><code style="overflow-wrap:anywhere">{{ iso.sha }}</code></p>
+        <p><a href="{{ iso.assets }}/SHA256SUMS">Checksum file</a> ·
+           <a href="{{ iso.assets }}/SHA256SUMS.bundle">Signature bundle</a></p>
+        {% else %}
+        <p>Waiting for a verified stable installer. <a href="https://github.com/aareman/KosherOS/releases">Check releases</a></p>
+        {% endif %}
+        <a class="ko-btn" href="{{ 'install/' | url }}">Read the USB setup guide</a>
       </div>
       <div class="ko-status__half ko-status__half--warn ko-reveal" style="--d:.08s">
         <h3>Developer testing</h3>

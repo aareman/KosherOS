@@ -292,3 +292,25 @@ def test_a_release_with_news_lists_the_news_and_leaves_the_rest_folded():
         ("✨", "**Sign in to hotel Wi-Fi.** A small window opens. Find it in POM OS Admin: Protection."),
         ("✨", "**Charts.** See each day.")]
     assert parts["notes"] == []
+
+
+def test_installer_links_are_bound_to_the_stable_version_and_checksum():
+    from types import SimpleNamespace
+
+    spec = importlib.util.spec_from_file_location("site_installer", ROOT / "scripts/site_installer.py")
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    sha = "b" * 64
+    url = f"{hook.PUBLIC}/releases/v1.2.3/{sha}/POM-OS-1.2.3-x86_64.iso"
+    info = dict(version="v1.2.3", sha256=sha, url=url, bytes=123456)
+    for change in (dict(version="v1.2.4"), dict(sha256="a" * 64), dict(bytes=-1),
+                   dict(url=url + "?redirect"), dict(url=url.replace(hook.PUBLIC, "https://example.org"))):
+        assert hook.installer(info | change) is None
+    page = SimpleNamespace(file=SimpleNamespace(src_uri="install.md"))
+    config = SimpleNamespace(extra={"installer": hook.installer(info)})
+    source = (ROOT / "docs/install.md").read_text()
+    html = hook.on_page_markdown(source, page, config)
+    assert url in html and f"`{sha}`" in html
+    assert "/releases/download/v1.2.3/SHA256SUMS.bundle" in html
+    config.extra["installer"] = None
+    assert "No stable ISO" in hook.on_page_markdown(source, page, config)

@@ -8,7 +8,7 @@ Use a Windows PC or a Mac to prepare an installer USB, then install POM OS on a 
 
 !!! info "Installer availability"
 
-    The latest release checked for this guide, v0.29.3, has no downloadable installer attached. You will need a POM OS installer supplied by the project before continuing. Check the [official releases](https://github.com/aareman/KosherOS/releases) for a file ending in `.iso`. GitHub's “Source code” downloads are not installers. If there is no ISO, [ask about testing](https://github.com/aareman/KosherOS/issues/new). Developers can use the [build instructions](contributing.md#the-loops).
+    Only use a release that includes a verified installer link. GitHub's source archives cannot start a computer. If no installer is available, [ask about testing](https://github.com/aareman/KosherOS/issues/new). Developers can use the [build instructions](contributing.md#the-loops).
 
 ## System requirements
 

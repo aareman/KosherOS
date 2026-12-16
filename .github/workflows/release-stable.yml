@@ -1,70 +1,166 @@
 name: Promote to stable
 
-# The stable channel is never built by a push. Somebody looks at what has
-# been running on :edge, decides it is good, and runs this with the version
-# to promote. It does not rebuild: it copies the exact image CI built and
-# signed for that version to :stable (and :latest, which follows stable),
-# after checking the signature came from this repository's CI. Machines
-# installed from a release ISO follow :stable and pick it up on their next
-# update check.
-
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "The version to promote, as its tag (for example v0.4.0)"
-        required: true
+        description: "Leave blank to test R2 only. To stage an installer, enter a release tag like v0.4.0."
+        required: false
         type: string
 
+      tested_sha256:
+        description: "Only to promote after a successful hardware install, enter the tested ISO SHA-256. Otherwise leave blank."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: stable-installer
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/kosher-linux
+  TESTED_SHA256: ${{ inputs.tested_sha256 }}
+  VERSION_TAG: ${{ inputs.version }}
+
 jobs:
-  promote:
-    name: Promote ${{ inputs.version }} to stable
-    runs-on: ubuntu-latest
+  probe:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    environment: releases
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install boto3==1.40.60
+      - name: Upload disposable bytes, verify both downloads and clean up
+        run: python3 scripts/installer_r2.py probe
+        env: &r2
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+
+  build:
+    needs: probe
+    if: inputs.version != ''
+    runs-on: ubuntu-24.04
     permissions:
-      contents: write # the release is marked as the stable one
+      contents: read
+      packages: read
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      sha: ${{ steps.build.outputs.sha }}
+      artifact: ${{ steps.build.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@v3
+      - name: Build the interactive ISO from the verified digest in isolated runner storage
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$VERSION_TAG" --json isDraft --jq '.isDraft == false' | grep -qx true
+          sudo apt-get update
+          sudo apt-get install -y podman skopeo xorriso python3-pil
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          digest=$(skopeo inspect "docker://$IMAGE:$VERSION_TAG" --format '{{.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          cosign verify "$IMAGE@$digest" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/ci.yml@refs/heads/master" >/dev/null
+          mkdir -p build media
+          if [[ -n "$TESTED_SHA256" ]]; then
+            IMAGE_DIGEST="$digest" bash scripts/installer-fetch.sh
+          else
+            echo "$GH_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            sudo podman pull "$IMAGE@$digest"
+            sudo podman tag "$IMAGE@$digest" "$IMAGE:stable"
+            sudo podman logout ghcr.io
+            version=$(sudo podman inspect --type image "$IMAGE:stable" --format '{{index .Labels "org.opencontainers.image.version"}}')
+            test "$version" = "${VERSION_TAG#v}"
+            sudo podman run --rm --privileged --security-opt label=type:unconfined_t \
+              -v "$PWD/build:/output" -v "$PWD/os-image/iso-config.toml:/config.toml:ro" \
+              -v /var/lib/containers/storage:/var/lib/containers/storage \
+              quay.io/centos-bootc/bootc-image-builder:latest \
+              --type anaconda-iso --rootfs ext4 "$IMAGE:stable"
+            sudo chown -R "$USER:" build/bootiso
+            /usr/bin/python3 scripts/brand-iso.py build/bootiso/install.iso --version "${VERSION_TAG#v}"
+            mv build/bootiso/*-x86_64.iso media/
+          fi
+          {
+            echo "digest=$digest"
+            echo "sha=$(sha256sum media/*.iso | cut -d' ' -f1)"
+            echo "artifact=installer-$GITHUB_RUN_ATTEMPT"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: media/*.iso
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  promote:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: releases
+    permissions:
+      contents: write
       packages: write
       id-token: write
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/kosher-linux
-      VERSION_TAG: ${{ inputs.version }}
+      IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
+      ISO_SHA256: ${{ needs.build.outputs.sha }}
     steps:
       - uses: actions/checkout@v5
-
-      - name: The version must exist as a release and an image
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          case "$VERSION_TAG" in v[0-9]*) ;; *) echo "version must look like v0.4.0"; exit 1 ;; esac
-          if ! gh release view "$VERSION_TAG" >/dev/null 2>&1; then
-            echo "There is no release called $VERSION_TAG." >&2
-            echo "Only a version CI built AND released can be promoted; these can:" >&2
-            gh release list --limit 10 >&2
-            exit 1
-          fi
-          sudo apt-get update && sudo apt-get install -y skopeo
-          skopeo login ghcr.io -u "$GITHUB_ACTOR" -p "${{ secrets.GITHUB_TOKEN }}"
-          skopeo inspect "docker://$IMAGE:$VERSION_TAG" --format '{{.Digest}}' | tee digest.txt
-
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: media
       - uses: sigstore/cosign-installer@v3
-      - name: Only an image this repository's CI signed may become stable
-        run: |
-          cosign verify "$IMAGE:$VERSION_TAG" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity-regexp "^https://github.com/${{ github.repository }}/" \
-            >/dev/null
-
-      - name: Copy the same image to :stable and :latest
-        run: |
-          skopeo copy --all "docker://$IMAGE:$VERSION_TAG" "docker://$IMAGE:stable"
-          skopeo copy --all "docker://$IMAGE:$VERSION_TAG" "docker://$IMAGE:latest"
-          echo "stable is now $VERSION_TAG ($(cat digest.txt))"
-
-      - name: Mark the release as the stable one
+      - run: |
+          python3 -m pip install boto3==1.40.60
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+      - name: Check immutable R2 object and public bytes
+        env: *r2
+        run: python3 scripts/installer_r2.py upload
+      - name: Sign and verify checksums, then publish verification files
         env:
           GH_TOKEN: ${{ github.token }}
+        run: bash scripts/installer-assets.sh
+      - name: Record the download for hardware testing
+        if: inputs.tested_sha256 == ''
         run: |
           {
-            gh release view "$VERSION_TAG" --json body --jq .body
-            printf '\n\n**Promoted to the stable channel on %s.**\n' "$(date -u +%Y-%m-%d)"
-          } > notes.md
+            echo "### Staged for hardware testing. Stable has not changed."
+            echo "[Download the installer]($(jq -r .url installer.json))"
+            echo "Size in bytes: $(jq -r .bytes installer.json)"
+            echo "SHA-256: $ISO_SHA256"
+            echo "Verify the signed checksum from the release assets and install on a spare machine before promoting."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Promote only the exact image used for this installer
+        if: inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          test "$(skopeo inspect "docker://$IMAGE:$VERSION_TAG" --format '{{.Digest}}')" = "$IMAGE_DIGEST"
+          skopeo copy --all --preserve-digests "docker://$IMAGE@$IMAGE_DIGEST" "docker://$IMAGE:stable"
+          skopeo copy --all --preserve-digests "docker://$IMAGE@$IMAGE_DIGEST" "docker://$IMAGE:latest"
           gh release edit "$VERSION_TAG" --latest --prerelease=false --notes-file notes.md
+      - name: Advance the public installer pointer last
+        if: inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha
+        env: *r2
+        run: python3 scripts/installer_r2.py latest

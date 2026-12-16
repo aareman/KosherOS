@@ -43,6 +43,26 @@ Open [POM OS releases](https://github.com/aareman/KosherOS/releases) and read th
 
 If the release has no ISO, stop here and request one from the project. Do not substitute the standard Fedora installer: it installs Fedora, not POM OS.
 
+### Verify the download
+
+After the first stable installer ships, the [latest installer page](https://downloads.pom-os.com/latest.html) links to the ISO and its release. For a specific version, look for **Download the x86_64 installer** in the release notes. The link
+goes to `downloads.pom-os.com`. Check the file size and minimum USB capacity
+listed beside it. Download `SHA256SUMS` and `SHA256SUMS.bundle` from the
+same release's GitHub assets. Keep all three files together.
+
+With [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
+installed, run this command in that folder to authenticate the checksum file.
+
+```sh
+cosign verify-blob --bundle SHA256SUMS.bundle --certificate-identity https://github.com/aareman/KosherOS/.github/workflows/release-stable.yml@refs/heads/master --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+```
+
+After Cosign confirms the signature, check the ISO itself. On macOS run
+`shasum -a 256 -c SHA256SUMS`. On Linux run `sha256sum -c SHA256SUMS`.
+On Windows, open PowerShell and run `Get-FileHash .\*.iso -Algorithm SHA256`.
+Compare the hash for your file with the first value in `SHA256SUMS`, ignoring
+letter case. Stop if either check fails.
+
 ## 2. Install the USB-writing app
 
 Use [Fedora Media Writer from its official releases](https://github.com/FedoraQt/MediaWriter/releases). It can write a custom ISO, including one you already downloaded. See [Fedora's custom-image instructions](https://fedoraproject.org/wiki/User:Pfrields/FMW_instructions_for_other_ISO).

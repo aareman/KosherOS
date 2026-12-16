@@ -32,14 +32,14 @@ export const Teaser: React.FC<{portrait?: boolean}> = ({portrait = false}) => {
           </Reveal>
           <Reveal delay={10}>
             <Heading tone="dark" align="center" maxWidth={portrait ? '95%' : '78%'}>
-              A real computer.
+              A computer that follows
               <br />
-              On your terms.
+              your house rules.
             </Heading>
           </Reveal>
           <Reveal delay={26}>
             <Body tone="dark" align="center">
-              Make your computer work for you.
+              Filtering, time limits, apps, and a desktop for each person.
             </Body>
           </Reveal>
         </Scene>

@@ -47,7 +47,8 @@ def test_the_front_page_is_the_landing_template_and_everything_it_names_exists()
             assert page.is_file() or section.is_file(), target
         else:
             assert (ROOT / "docs" / target).is_file(), target
-    for asset in ("docs/stylesheets/home.css", "docs/javascripts/home.js", "docs/images/hero.jpg"):
+    for asset in ("docs/stylesheets/home.css", "docs/javascripts/home.js", "docs/images/desktop.jpg",
+                  "docs/images/desktop-dark.jpg"):
         assert (ROOT / asset).is_file(), asset
 
 

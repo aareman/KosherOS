@@ -1,4 +1,4 @@
-"""Bake a soft wave of light across the SVG seeds. Requires Inkscape and Pillow."""
+"""Bake a soft wave of light across both pomegranates. Requires Inkscape and Pillow."""
 import io
 import math
 import re
@@ -14,7 +14,19 @@ FOLDER = ROOT / "os-image/files/usr/share/plymouth/themes/kosheros"
 def frame(svg, index):
     # The icon stays still. The highlight eases to rest off either edge,
     # so the same frames can play in reverse without a jump at either end.
-    position = -123 * math.cos(index * math.pi / 23)
+    # Travel in the SVG's shared coordinate system, then project the
+    # highlight into each fruit's rotated local coordinates.
+    center = 174 - 226 * math.cos(index * math.pi / 23)
+    position = center - 119
+    offset = (center - 260) / .71
+    gradient = f"""<linearGradient id="glint" gradientUnits="userSpaceOnUse"
+        gradientTransform="rotate(-31)" x1="{offset - 66}" x2="{offset + 66}" y1="0" y2="0">
+        <stop stop-color="#ffdfb9" stop-opacity="0"/>
+        <stop offset=".5" stop-color="#ffdfb9" stop-opacity=".42"/>
+        <stop offset="1" stop-color="#ffdfb9" stop-opacity="0"/>
+    </linearGradient>"""
+    svg = svg.replace("</defs>", gradient + "</defs>").replace(
+        "</g>", '<use xlink:href="#fruit" fill="url(#glint)"/></g>', 1)
     angle = math.radians(-9)
 
     def shine(match):

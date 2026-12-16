@@ -108,3 +108,9 @@
     display: none;
   }
 }
+
+/* Show the same account in the selected reading mode. */
+[data-md-color-scheme="slate"] img[src$="/admin-person.png"] { content: url("../images/admin-person-dark.png"); }
+[data-md-color-scheme="slate"] img[src$="/admin-activity.png"] { content: url("../images/admin-activity-dark.png"); }
+[data-md-color-scheme="slate"] img[src$="/admin-protection.png"] { content: url("../images/admin-protection-dark.png"); }
+[data-md-color-scheme="slate"] img[src$="/store-home.png"] { content: url("../images/store-home-dark.png"); }

@@ -39,7 +39,7 @@ from .testvm import TestVmError
 # with at least one dot (a short name has nothing to resolve it here).
 SSH_NAME_RE = re.compile(r"(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
                          r"(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
-from . import timelimits
+from . import timelimits, wifiportal
 from .timekeeper import TICK_SECONDS, Session, Timekeeper
 
 log = logging.getLogger("kosherd")
@@ -513,6 +513,12 @@ INTROSPECTION_XML = """
     </signal>
   </interface>
   <interface name="org.kosherlinux.Daemon1.Network">
+    <method name="WifiSignIn">
+      <arg direction="out" type="s" name="url"/>
+    </method>
+    <signal name="WifiSignInChanged">
+      <arg type="s" name="url"/>
+    </signal>
     <method name="SetCaptiveMode">
       <arg direction="in" type="i" name="uid"/>
       <arg direction="in" type="i" name="minutes"/>
@@ -646,6 +652,8 @@ INTROSPECTION_XML = """
 ACTIONS = access.ACTIONS
 UID_AWARE = access.UID_AWARE
 # keyd's unit on systemd's bus (the name escaped as systemd does: "." is _2e).
+NM_NAME = "org.freedesktop.NetworkManager"
+NM_PATH = "/org/freedesktop/NetworkManager"
 KEYD_UNIT_PATH = "/org/freedesktop/systemd1/unit/keyd_2eservice"
 
 # Methods that run `bootc`, answered from a worker thread instead of the
@@ -889,6 +897,11 @@ class Daemon:
             lambda: self.policy, self._logind_sessions, timelimits.UsageStore(),
             warn=self._emit_time_warning, lock=self._lock_uid,
             terminate=self._terminate_uid)
+        # A hotel's or an airport's Wi-Fi that wants a sign-in (wifiportal.py).
+        self.wifi_sign_in = wifiportal.SignIn(
+            write=self._write_wifi_sign_in, tell=self._emit_wifi_sign_in,
+            refused=wifiportal.refused_for_everybody)
+        self._wifi_wanted = threading.Event()
         # Whose keyd config is in force: the active session's (keyboard.py).
         self.keyboards = keyboard.Keyboards()
         # A Syncthing install re-renders the ruleset before its service
@@ -960,6 +973,8 @@ class Daemon:
             log.exception("could not set the automatic app update timer")
         threading.Thread(target=self._sync_pending, name="pending-update",
                          daemon=True).start()
+        threading.Thread(target=self._watch_wifi_sign_in, name="wifi-sign-in",
+                         daemon=True).start()
         # The tailnet forward follows tailscaled, not the policy, so it is
         # checked once tailscaled has had time to come up after a boot.
         # So do the names every account may reach while it is set up
@@ -993,6 +1008,10 @@ class Daemon:
         # it also renders the sign-in schedule, so a reboot does not leave
         # /etc/security/time.conf a minute behind the policy.
         self._time_tick()
+        # A network joined, left, or found to be holding the computer back.
+        connection.signal_subscribe(
+            NM_NAME, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+            NM_PATH, NM_NAME, Gio.DBusSignalFlags.NONE, self._network_changed, None)
         # Keyboard remaps follow the session on the screen: a switch to
         # another person or to the login screen, and a sign-out, each put
         # the right keyd config in force (keyboard.py).
@@ -3932,6 +3951,67 @@ class Daemon:
         return None
 
     # ---- Network ---------------------------------------------------------
+
+    # -- Wi-Fi that wants a sign-in (wifiportal.py) --
+
+    def impl_WifiSignIn(self):
+        """The sign-in page that is open, and a fresh look at the network:
+        a session that just started asks this, and nothing is looked at
+        while nobody is signed in."""
+        self._wifi_wanted.set()
+        return GLib.Variant("(s)", (self.wifi_sign_in.url,))
+
+    def _network_changed(self, _conn, _sender, _path, _iface, _signal, params, _data) -> None:
+        changed = params.unpack()[1]
+        if "PrimaryConnection" in changed or "Connectivity" in changed:
+            self._wifi_wanted.set()
+
+    def _write_wifi_sign_in(self, hosts, servers, ports) -> None:
+        from .apply import _write_atomic
+        wifiportal.put_in_force(hosts, servers, ports, write_file=_write_atomic)
+
+    def _emit_wifi_sign_in(self, url: str) -> None:
+        if self.connection is not None:
+            self.connection.emit_signal(
+                None, OBJECT_PATH, "org.kosherlinux.Daemon1.Network", "WifiSignInChanged",
+                GLib.Variant("(s)", (url,)))
+
+    def _network_now(self) -> tuple[str, list[str]]:
+        """(the network this computer is on, the resolvers it named)."""
+        active = self._system_property(NM_NAME, NM_PATH, NM_NAME, "PrimaryConnection")
+        if not active or active == "/":
+            return "", []
+        ip4 = self._system_property(NM_NAME, active, NM_NAME + ".Connection.Active", "Ip4Config")
+        found = self._system_property(NM_NAME, ip4, NM_NAME + ".IP4Config", "NameserverData") \
+            if ip4 and ip4 != "/" else None
+        return str(active), [str(n.get("address", "")) for n in found or ()]
+
+    def _watch_wifi_sign_in(self) -> None:
+        """One thread for the life of kosherd: looks when the network
+        changes, a few times more for a network that is still coming up,
+        and every few seconds while a sign-in page is open."""
+        # Whatever a kosherd that was stopped mid-way left in force.
+        try:
+            self._write_wifi_sign_in([], [], [])
+        except Exception:  # noqa: BLE001 - the resolvers may not be up yet
+            log.exception("wifi sign-in: could not clear the last one")
+        again: list[float] = []
+        while True:
+            signalled = self._wifi_wanted.wait(again.pop(0) if again else None)
+            self._wifi_wanted.clear()
+            try:
+                if not self.wifi_sign_in.open and not self._logind_sessions():
+                    again = []
+                    continue
+                if self.wifi_sign_in.check(*self._network_now()):
+                    again = [wifiportal.POLL_SECONDS]
+                elif signalled and self.wifi_sign_in.state == "offline":
+                    again = [3, 10, 30]
+                elif self.wifi_sign_in.state != "offline":
+                    again = []
+            except Exception:  # noqa: BLE001 - the next change is looked at again
+                log.exception("wifi sign-in: the check failed")
+                again = [30] if self.wifi_sign_in.open else []
 
     def impl_SetCaptiveMode(self, uid: int, minutes: int):
         self._managed(uid)

@@ -638,6 +638,22 @@ class DaemonClient:
         )
 
     # Network
+    def wifi_sign_in(self) -> str:
+        """The address of the Wi-Fi's sign-in page, or "". Has kosherd look
+        again, so a page found a moment later arrives as the signal."""
+        return self._call("Network", "WifiSignIn")[0]
+
+    def connect_wifi_sign_in(self, on_change) -> int:
+        """Subscribe to WifiSignInChanged(url); "" means it is over."""
+
+        def handler(_conn, _sender, _path, _iface, _signal, params):
+            on_change(*params.unpack())
+
+        return self._conn.signal_subscribe(
+            BUS_NAME, "org.kosherlinux.Daemon1.Network", "WifiSignInChanged", OBJECT_PATH,
+            None, Gio.DBusSignalFlags.NONE, handler,
+        )
+
     def set_captive_mode(self, uid: int, minutes: int) -> None:
         self._call("Network", "SetCaptiveMode", "(ii)", uid, minutes)
 

@@ -140,8 +140,22 @@ The same browser policies disable Encrypted ClientHello, including its
 GREASE offer, because these modes must see the requested hostname.
 Rootless containers do not
 escape any of this: a user's network namespace reaches the host through an
-ordinary process owned by that user, so the uid rules still match. A
-captive-portal window, for hotel and airport Wi-Fi, permits only HTTP and
+ordinary process owned by that user, so the uid rules still match.
+
+Hotel and airport Wi-Fi answers every request with a sign-in page until
+somebody signs in. When the network changes, kosherd checks whether the
+internet answers (`wifiportal.py`). If it does not, kosherd asks the network's
+own resolver for one fixed address and follows the answer to the sign-in page.
+The names on that page are then looked up at the network's resolver, and the
+proxy lets them be at a private address. Nothing else changes: each account's
+filter still reads the page, categories blocked for everybody are refused, and
+an account limited to approved sites has the page read in full under the
+strictest settings, because the network chooses the page's name. The
+exception ends when the internet answers, when the computer leaves the
+network, or after twenty minutes in any hour.
+
+An administrator can also open a captive-portal window for one account, for
+a network where that does not work. It permits only HTTP and
 HTTPS for at most ten minutes; DNS continues through the local resolver.
 Connections admitted by that exception are marked so they cannot stay
 open beyond its expiry. Other protocols keep the account's usual limits.

@@ -1069,7 +1069,7 @@ def desktop_scripts(st: Stage, vm: Machine, tree: Path, gl: bool, sh) -> None:
 
 # How long each suite took on one machine (seconds, measured), so the groups
 # come out even. A suite not listed counts as a minute.
-SUITE_SECONDS = {"10-core": 12, "20-enforcement": 32, "30-apps": 61, "40-guest": 9,
+SUITE_SECONDS = {"10-core": 12, "20-enforcement": 32, "25-wifi": 70, "30-apps": 61, "40-guest": 9,
                  "50-inspect": 16, "60-persistence": 77, "70-categories": 22,
                  "80-hardening": 51, "85-services": 30, "90-developer": 93,
                  "91-test-vms": 32}

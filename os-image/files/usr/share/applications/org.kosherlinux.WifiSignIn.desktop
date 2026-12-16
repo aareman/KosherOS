@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sign in to Wi-Fi
+Comment=The sign-in page of a hotel's or an airport's Wi-Fi
+# Opened by kosher-wifi-sign-in.service when a network asks for a sign-in;
+# the entry gives the window its name and icon.
+Exec=/usr/bin/kosher-wifi-sign-in
+Icon=network-wireless
+NoDisplay=true

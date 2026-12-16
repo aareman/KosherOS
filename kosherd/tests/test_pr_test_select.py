@@ -64,3 +64,9 @@ def test_an_unknown_path_runs_everything_and_flags_override():
     assert select(["docs/x.md"], everything=True).suites == set(SUITES)
     full = select(["docs/x.md"], full=True)
     assert full.boot and full.suites == set(SUITES) and full.desktop == {"session", "filter"}
+
+
+def test_every_suite_in_the_tree_is_one_the_harness_runs():
+    """A suite left off the list is skipped without a word."""
+    found = {p.stem for p in (ROOT / "scripts/vm-tests").glob("[0-9][0-9]-*.sh")}
+    assert found == set(SUITES)

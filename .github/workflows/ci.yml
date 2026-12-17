@@ -15,6 +15,10 @@ on:
   # workflow's own and start no push run, so this releases them instead.
   workflow_dispatch:
     inputs:
+      docs_only:
+        description: "Refresh the website without rebuilding or tagging an image."
+        type: boolean
+        default: false
       version:
         description: "Optional next major, e.g. v1.0.0. Leave blank for automatic numbering."
         type: string
@@ -34,8 +38,8 @@ concurrency:
 # tag is the version, and scripts/version.py works out any commit's number
 # from the last tag reachable from it plus what the commits since it say
 # (a feat moves the minor, anything else the patch, never the major). The
-# image job computes the number and builds it in; the release job, last of
-# all, pushes the tag and makes the release. A number is spent only when
+# image job builds the number in. The release job tags and signs it before
+# the installer job publishes the Edge prerelease. A number is spent only when
 # its tag lands, so a run that fails anywhere before that spends nothing
 # and the next merge takes the same number.
 #
@@ -108,7 +112,7 @@ jobs:
   changes:
     name: What changed
     # The image job costs eleven minutes and republishes :edge. A commit
-    # that cannot change the image — docs, tests, CI, the Justfile — should
+    # that cannot change the image or installer — docs, tests, the Justfile — should
     # not trigger it. The version inside :edge is then the version of the
     # last merge that touched the image, and a skipped merge's version
     # simply has no build behind it (its release says so).
@@ -131,7 +135,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: number
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !inputs.docs_only
         env:
           OVERRIDE: ${{ inputs.version }}
         run: |
@@ -147,6 +151,7 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - id: filter
+        if: ${{ !inputs.docs_only }}
         env:
           BASE: ${{ github.event.before }}
           LANDED: ${{ inputs.landed }}
@@ -184,7 +189,7 @@ jobs:
           changed="$(git diff --name-only "$since" "$GITHUB_SHA")"
           echo "$changed"
           if echo "$changed" | grep -E -q \
-               '^(os-image/|(kosherd|admin-app|store-app|setup-app|myfilter-app|welcome-app|look-app)/(src/|pyproject)|search-app/(kosher_search/|pyproject)|mitm/|branding/|policy/|scripts/fetch-categories\.py|scripts/curated-sites\.json|scripts/check-searxng-settings\.py|scripts/version\.py)'; then
+               '^(os-image/|(kosherd|admin-app|store-app|setup-app|myfilter-app|welcome-app|look-app)/(src/|pyproject)|search-app/(kosher_search/|pyproject)|mitm/|branding/|policy/|scripts/fetch-categories\.py|scripts/curated-sites\.json|scripts/check-searxng-settings\.py|scripts/version\.py|scripts/installer-assets\.sh|scripts/installer_r2\.py|\.github/workflows/release-stable\.yml)'; then
             echo "image=true" >> "$GITHUB_OUTPUT"
             echo "the image changes: building"
           else
@@ -431,15 +436,13 @@ jobs:
 
   release:
     name: Release this version
-    # Every merge that passes the tests gets a version tag and a release —
-    # even one that changed no image file, whose release says there is no
-    # new image. A merge whose tests fail gets none, spends no number, and
-    # its changes appear in the next release's notes, which list everything
-    # since the previous tag.
+    # Reserve a version even for documentation-only merges. The installer
+    # below requires a successful image and its signed version tag.
     needs: [unit, compile, shell, changes, image]
     if: |
       always() && github.ref == 'refs/heads/master'
-      && (github.event_name == 'push' || inputs.landed || inputs.version != '')
+      && !inputs.docs_only
+      && (github.event_name == 'push' || inputs.landed || inputs.version != '' || needs.image.result == 'success')
       && needs.changes.result == 'success'
       && (inputs.version == '' || needs.image.result == 'success')
       && needs.unit.result == 'success'
@@ -468,16 +471,7 @@ jobs:
       - uses: sigstore/cosign-installer@v3
 
       - name: Tag, then release
-        # scripts/publish-releases.py, in this order: push the version tag
-        # to this commit (atomic — a number can never be spent twice), copy
-        # the sha-tagged image to the version's tag and sign it, create the
-        # release on the tag that now exists. Then finish any version tag
-        # that has no release yet. The tag is pushed with git and the
-        # release names no target commit, because releasing an explicit
-        # commit from Actions is refused whenever a workflow file changed
-        # after it — which is what left four numbers without a release.
-        # The notes come from scripts/release-notes.py; both scripts are
-        # read and tested like any other code.
+        # Reserve the Git tag and sign the matching image before packaging.
         env:
           BUILD_VERSION: ${{ needs.changes.outputs.version }}
           OVERRIDE: ${{ inputs.version }}
@@ -491,19 +485,29 @@ jobs:
           cosign login ghcr.io -u "$GITHUB_ACTOR" -p "$GITHUB_TOKEN"
           failed=""
           [ "${{ needs.image.result }}" = "failure" ] && failed=--image-failed
-          # Tag and sign only: the GitHub release, with notes worth reading,
-          # is cut once a week for the newest version (roundup.yml).
+          # Weekly notes use vX.Y.Z. The installer has its own edge-vX.Y.Z prerelease.
           python3 scripts/publish-releases.py --sha "$GITHUB_SHA" --image "$IMAGE" $failed --no-release \
             --expected-version "$BUILD_VERSION" --version "$OVERRIDE"
 
+  edge-installer:
+    name: Publish Edge installer
+    needs: [changes, image, release]
+    if: >-
+      github.ref == 'refs/heads/master' && needs.image.result == 'success'
+      && needs.release.result == 'success' && needs.changes.outputs.version != ''
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/release-stable.yml
+    with:
+      channel: edge
+      version: v${{ needs.changes.outputs.version }}
+
   docs:
     name: Docs site
-    # In the same run as the release, and after it, so the Releases page
-    # includes the release this run just made. It cannot be its own
-    # workflow listening for `release:`: a release created by CI with the
-    # default token deliberately does not trigger other workflows, so that
-    # page sat several versions behind without anything looking broken.
-    needs: [release]
+    # Wait for the prerelease. A skipped installer must not skip documentation.
+    needs: [release, edge-installer]
     if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:

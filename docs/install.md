@@ -41,6 +41,8 @@ This is an installation guide, not a way to try a live desktop without changing 
 
 <!-- stable-download -->
 
+For testing, look for **Edge** on the [release history](releases.md). Each Edge installer follows testing updates. Use its matching checksum and signature on that same entry.
+
 Open [POM OS releases](https://github.com/aareman/pom-os/releases) and read the notes for the build you intend to test. If an installer is supplied, download its **x86_64 ISO** and follow any verification instructions supplied with that release. Keep it in Downloads so you can find it easily.
 
 If the release has no ISO, stop here and request one from the project. Do not substitute the standard Fedora installer: it installs Fedora, not POM OS.

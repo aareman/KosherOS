@@ -329,3 +329,34 @@ def test_home_screens_have_matching_full_size_images_in_both_themes():
         for source in (light, dark):
             with Image.open(ROOT / "docs" / source) as image:
                 assert image.size == (int(width), int(height))
+
+
+def test_edge_entry_matches_immutable_version_checksum_and_signature():
+    sha = "b" * 64
+    url = f"https://downloads.pom-os.com/edge/v1.2.3/{sha}/POM-OS-Edge-1.2.3-x86_64.iso"
+    body = f"- A change\n<!-- edge-installer -->\n### [Download the Edge x86_64 ISO]({url})\nSHA-256: {sha}\n"
+    entry = dict(tagName="edge-v1.2.3", name="POM OS Edge 1.2.3", body=body, isPrerelease=True)
+    page = bd.releases_page([entry])
+    assert "## Edge 1.2.3" in page and "- A change" in page
+    assert page.count(url) == 1 and f"`{sha}`" in page
+    assert "/releases/download/edge-v1.2.3/SHA256SUMS.bundle" in page
+    for change in (dict(tagName="edge-v1.2.4"), dict(isPrerelease=False),
+                   dict(body=body.replace(sha, "a" * 64, 1)),
+                   dict(body=body.replace("downloads.pom-os.com", "example.org"))):
+        assert not bd.edge_download(entry | change)
+
+
+def test_docs_load_every_public_page_and_skip_drafts(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    item = dict(tag_name="edge-v1.2.3", draft=False, prerelease=True,
+                name="POM OS Edge 1.2.3", body="New", published_at="2026-12-17")
+    data = [[item, dict(draft=True)], [item | {"tag_name": "v1.2.2", "prerelease": False}]]
+
+    def run(command, **kwargs):
+        assert "--paginate" in command and "--slurp" in command
+        return SimpleNamespace(stdout=json.dumps(data))
+
+    monkeypatch.setattr(bd.subprocess, "run", run)
+    assert [r["tagName"] for r in bd.releases_from_github()] == ["edge-v1.2.3", "v1.2.2"]

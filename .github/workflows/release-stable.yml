@@ -1,6 +1,16 @@
 name: Publish installer or promote to stable
 
 on:
+  # CI supplies the exact signed build. Only the manual entry point has
+  # a tested checksum input, which is required to advance Stable.
+  workflow_call:
+    inputs:
+      channel:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       channel:
@@ -93,7 +103,7 @@ jobs:
                 echo "::error::A tested checksum is only used for stable promotion."
                 exit 1
               fi
-              # A signed build tag is enough. Weekly release notes can come later.
+              # This is independent of the weekly roundup.
               gh api "repos/$GITHUB_REPOSITORY/commits/$VERSION_TAG" --silent
               ;;
             *) exit 1 ;;
@@ -164,6 +174,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0 # generate notes from the version tag and its ancestors
       - uses: actions/download-artifact@v4
         with:
           name: ${{ needs.build.outputs.artifact }}
@@ -173,6 +184,16 @@ jobs:
           python3 -m pip install boto3==1.40.60
           sudo apt-get update
           sudo apt-get install -y skopeo
+      - name: Generate the changes for this exact Edge version
+        if: inputs.channel == 'edge'
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse --verify "refs/tags/$VERSION_TAG^{commit}")
+          previous=$(git describe --tags --abbrev=0 --match 'edge-v[0-9]*' "$sha^" ||
+                     git describe --tags --abbrev=0 --match 'v[0-9]*' "$sha^")
+          python3 scripts/release-notes.py --version "${VERSION_TAG#v}" \
+            --previous "$previous" --sha "$sha" --image "$IMAGE" --built yes --out edge-notes.md
+          test -s edge-notes.md
       - name: Check immutable R2 object and public bytes
         env: *r2
         run: python3 scripts/installer_r2.py upload

@@ -684,9 +684,16 @@ class DemoClient:
                 entry.update(requests=n, bytes_in=n * 61_000, bytes_out=n * 1_900,
                              blocked=int(n * blocked), pictures=int(pictures * wobble),
                              videos=int(blocked * 300), searches=int(blocked * 1000))
-                entry["lat"] = [int(n * f) for f in
-                                (.22, .18, .2, .14, .12, .07, .04, .02, .008, .001, 0, 0, 0)]
-                entry["lat_ms"] = n * 9
+                media = int(n * 0.12)
+                web = n - media
+                web_lat = [int(web * f) for f in
+                           (.24, .2, .22, .15, .12, .05, .015, .004, .001, 0, 0, 0, 0)]
+                media_lat = [int(media * f) for f in
+                             (.01, .02, .04, .08, .15, .2, .2, .16, .09, .04, .01, 0, 0)]
+                entry["lat"] = [w + m for w, m in zip(web_lat, media_lat)]
+                entry["lat_ms"] = web * 6 + media * 110
+                entry["media_lat"] = media_lat
+                entry["media_lat_ms"] = media * 110
                 if back < usage.KEEP_DAYS:
                     store["days"].setdefault(day, {})[str(uid)] = entry
                 usage.merge(store["total"].setdefault(str(uid), usage.empty()), entry)

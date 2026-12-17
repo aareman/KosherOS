@@ -26,7 +26,11 @@ here is a log of requests:
 
 Filter time is kept as a histogram with fixed bounds rather than a list
 of samples, so a median and a 95th percentile can be read for any range
-by adding days together, at a fixed cost per day.
+by adding days together, at a fixed cost per day. Pictures and video are
+kept in a histogram of their own as well as in the combined one: judging
+them takes longer than an ordinary web request, and mixing the two hid
+that difference. Older stores have only the combined histogram, which is
+still read and reported.
 """
 
 from __future__ import annotations
@@ -88,23 +92,31 @@ def empty() -> dict:
     entry = {name: 0 for name in COUNTERS}
     entry["lat"] = [0] * BUCKETS
     entry["lat_ms"] = 0
+    entry["media_lat"] = [0] * BUCKETS
+    entry["media_lat_ms"] = 0
     return entry
+
+
+def _merge_histogram(into: dict, other: dict, key: str) -> None:
+    values = other.get(key)
+    if not isinstance(values, list) or len(values) != BUCKETS:
+        return
+    into.setdefault(key, [0] * BUCKETS)
+    for i, value in enumerate(values):
+        if isinstance(value, int) and not isinstance(value, bool) \
+                and 0 <= value <= MAX_COUNT:
+            into[key][i] = min(into[key][i] + value, MAX_COUNT)
 
 
 def merge(into: dict, other: dict) -> dict:
     """Add `other`'s numbers to `into`, ignoring anything malformed."""
-    for name in (*COUNTERS, "lat_ms"):
+    for name in (*COUNTERS, "lat_ms", "media_lat_ms"):
         value = other.get(name)
         if isinstance(value, int) and not isinstance(value, bool) \
                 and 0 <= value <= MAX_COUNT:
             into[name] = min(into.get(name, 0) + value, MAX_COUNT)
-    lat = other.get("lat")
-    if isinstance(lat, list) and len(lat) == BUCKETS:
-        into.setdefault("lat", [0] * BUCKETS)
-        for i, value in enumerate(lat):
-            if isinstance(value, int) and not isinstance(value, bool) \
-                    and 0 <= value <= MAX_COUNT:
-                into["lat"][i] = min(into["lat"][i] + value, MAX_COUNT)
+    _merge_histogram(into, other, "lat")
+    _merge_histogram(into, other, "media_lat")
     return into
 
 
@@ -136,15 +148,24 @@ class Tally:
                 if name in COUNTERS and value:
                     entry[name] += int(value)
 
-    def latency(self, uid: int | None, seconds: float) -> None:
-        """One request's time in the filter."""
+    def latency(self, uid: int | None, seconds: float, *,
+                media: bool = False) -> None:
+        """One request's time in the filter.
+
+        `media` marks a picture or video request, which is also kept in
+        the media histogram so the page can show the two kinds apart.
+        """
         if uid is None or seconds < 0:
             return
         ms = seconds * 1000
         with self.lock:
             entry = self._entry(int(uid))
-            entry["lat"][bucket_of(ms)] += 1
+            bucket = bucket_of(ms)
+            entry["lat"][bucket] += 1
             entry["lat_ms"] += int(round(ms))
+            if media:
+                entry["media_lat"][bucket] += 1
+                entry["media_lat_ms"] += int(round(ms))
 
     def _entry(self, uid: int) -> dict:
         key = (day_key(), uid)
@@ -171,9 +192,10 @@ class Tally:
         for (day, uid), entry in pending.items():
             document = {"day": day, "uid": uid}
             document.update({k: v for k, v in entry.items()
-                             if k != "lat" and v})
-            if any(entry["lat"]):
-                document["lat"] = entry["lat"]
+                             if k not in ("lat", "media_lat") and v})
+            for key in ("lat", "media_lat"):
+                if any(entry[key]):
+                    document[key] = entry[key]
             lines.append(json.dumps(document, separators=(",", ":")))
         data = ("\n".join(lines) + "\n").encode()
         try:
@@ -318,18 +340,51 @@ def _prune_and_maybe_save(store: dict | None, path, now) -> None:
             log.warning("could not save usage: %s", e)
 
 
+def _buckets(values) -> list[int]:
+    if not isinstance(values, list) or len(values) != BUCKETS:
+        return [0] * BUCKETS
+    return [int(v) if isinstance(v, int) and not isinstance(v, bool)
+            and v > 0 else 0 for v in values]
+
+
+def _timing(lat: list[int], lat_ms: int) -> dict:
+    count = sum(lat)
+    return {
+        "timed": count,
+        "avg_ms": round(lat_ms / count, 1) if count else None,
+        "p50_ms": _percentile(lat, 0.50),
+        "p95_ms": _percentile(lat, 0.95),
+        "lat": lat,
+    }
+
+
 def summarise(entry: dict) -> dict:
     """The page's numbers for one account over one range."""
     out = {name: entry.get(name, 0) for name in COUNTERS}
-    lat = entry.get("lat") or [0] * BUCKETS
+    lat = _buckets(entry.get("lat"))
+    total_ms = entry.get("lat_ms", 0)
+    if not isinstance(total_ms, int) or isinstance(total_ms, bool) or total_ms < 0:
+        total_ms = 0
+    media_lat = _buckets(entry.get("media_lat"))
+    media_ms = entry.get("media_lat_ms", 0)
+    if not isinstance(media_ms, int) or isinstance(media_ms, bool) or media_ms < 0:
+        media_ms = 0
+    # Media is a subset of all requests. A malformed line cannot make the
+    # web histogram go negative or claim more time than was counted.
+    media_lat = [min(media, total) for media, total in zip(media_lat, lat)]
+    media_ms = min(media_ms, total_ms)
+    web_lat = [total - media for total, media in zip(lat, media_lat)]
+    web_ms = total_ms - media_ms
     count = sum(lat)
     out["timed"] = count
-    out["avg_ms"] = round(entry.get("lat_ms", 0) / count, 1) if count else None
+    out["avg_ms"] = round(total_ms / count, 1) if count else None
     out["p50_ms"] = _percentile(lat, 0.50)
     out["p95_ms"] = _percentile(lat, 0.95)
     # The buckets themselves, for the page's histogram. Older admin apps
-    # read only the keys above and ignore this one.
-    out["lat"] = [int(v) for v in lat] if len(lat) == BUCKETS else [0] * BUCKETS
+    # read only the keys above and ignore the rest.
+    out["lat"] = lat
+    out["web"] = _timing(web_lat, web_ms)
+    out["media"] = _timing(media_lat, media_ms)
     return out
 
 

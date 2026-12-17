@@ -1663,7 +1663,14 @@ class KosherFilter:
                 received = len(_body(response))
             sent = len(_body(flow.request))
             self.usage.add(uid, requests=1, bytes_in=received, bytes_out=sent)
-            self.usage.latency(uid, metadata.get("kosher_filter_s", 0.0))
+            media = bool(metadata.get("kosher_media"))
+            if not media and response is not None:
+                try:
+                    media = _is_image(flow) or _is_video(flow)
+                except Exception:  # noqa: BLE001 - classification is a convenience
+                    media = False
+            self.usage.latency(uid, metadata.get("kosher_filter_s", 0.0),
+                               media=media)
         except Exception:  # noqa: BLE001 - the numbers are a convenience
             log.debug("could not count usage", exc_info=True)
 
@@ -1871,6 +1878,10 @@ class KosherFilter:
             # to inspect, so nothing to hold.
             flow.response.stream = True
             return
+        if _is_image(flow) or _is_video(flow):
+            # Remember the original kind: a refused clip is replaced by a
+            # plain-text answer, and its time still belongs with media.
+            flow.metadata["kosher_media"] = True
         content_type = (flow.response.headers.get("content-type") or "").lower()
         if content_type.split(";", 1)[0].strip() == "application/dns-message":
             self._block(flow, flow.request.pretty_url, " because encrypted DNS is not allowed", why="encrypted-dns")
@@ -1943,6 +1954,8 @@ class KosherFilter:
         uid = flow.metadata.get("kosher_uid")
         if uid is None or flow.metadata.get("kosher_name_only"):
             return
+        if flow.response is not None and (_is_image(flow) or _is_video(flow)):
+            flow.metadata["kosher_media"] = True
         if getattr(flow.response, "stream", False):
             return  # let through as it arrived; there is no body to read
 

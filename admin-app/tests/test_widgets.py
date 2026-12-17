@@ -3670,10 +3670,12 @@ def test_usage_is_numbers_for_everyone_by_range():
         assert isinstance(page, usage.UsagePage)
         assert win.sidebar.rows["usage"].section == "Administration"
         titles = [g.get_title() for g in page._groups]
-        assert titles == ["Internet", "Blocked", "Filter speed", "By person"]
+        assert titles == ["Internet", "Blocked", "Web requests", "Pictures and video",
+                          "By person"]
         today = _values(page._groups[0])["Pages and files loaded"]
         assert today.replace(",", "").isdigit() and today != "0"
         assert _values(page._groups[2])["Average"].endswith(" ms")
+        assert _values(page._groups[3])["Average"].endswith(" ms")
 
         # All time is more than today, and says since when.
         page.ranges.get_last_child().set_active(True)
@@ -3684,7 +3686,7 @@ def test_usage_is_numbers_for_everyone_by_range():
         assert page._groups[-1].get_description().startswith("Counted since ")
 
         # Each person is a row that narrows the page to them.
-        people = [r for r in _descendants(page._groups[3]) if isinstance(r, Adw.ActionRow)]
+        people = [r for r in _descendants(page._groups[4]) if isinstance(r, Adw.ActionRow)]
         assert {r.get_title() for r in people} >= {"avi", "yosef", "shmuli"}
         next(r for r in people if r.get_title() == "yosef").activate()
         drain()
@@ -4267,16 +4269,44 @@ def test_a_range_without_days_has_bars_beside_its_numbers(rng):
         rows = [r for r in _descendants(page._groups[1]) if isinstance(r, Adw.ActionRow)]
         meters = [r.meter.fraction for r in rows]
         assert max(meters) == 1.0 and all(0 <= m <= 1 for m in meters)
-        # Filter speed is a histogram of the buckets, with its numbers below.
-        [speed] = _charts(page._groups[2])
-        assert len(speed.values) == len(speed.labels) == 13 and speed.labels[-1] == "more"
-        assert speed.tips[0].startswith("Up to 1 ms: ")
-        assert "Half took no longer than" in speed.summary
-        _paint(speed)
+        # Web and picture/video filter speed are two histograms of the buckets,
+        # with their numbers below.
+        [web_speed] = _charts(page._groups[2])
+        [media_speed] = _charts(page._groups[3])
+        for speed in (web_speed, media_speed):
+            assert len(speed.values) == len(speed.labels) == 13
+            assert speed.labels[-1] == "more"
+            assert speed.tips[0].startswith("Up to 1 ms: ")
+            assert "Half took no longer than" in speed.summary
+            _paint(speed)
         # Each person has a bar for what they loaded, the busiest full.
-        people = [r for r in _descendants(page._groups[3])
+        people = [r for r in _descendants(page._groups[4])
                   if isinstance(r, Adw.ActionRow) and hasattr(r, "meter")]
         assert people and max(r.meter.fraction for r in people) == 1.0
+    finally:
+        restore()
+
+
+def test_web_and_media_filter_speed_are_shown_apart():
+    from kosheradmin import usage
+
+    win, page, restore = _usage_page("today")
+    try:
+        web, media = page._groups[2], page._groups[3]
+        assert web.get_title() == "Web requests"
+        assert media.get_title() == "Pictures and video"
+        [web_chart] = _charts(web)
+        [media_chart] = _charts(media)
+        assert media_chart._label == "Pictures and video: How long the filter took"
+        numbers = win.client.usage()["today"]["everyone"]
+        assert web_chart.values == numbers["web"]["lat"]
+        assert media_chart.values == numbers["media"]["lat"]
+        # Media checking takes longer, so their averages differ.
+        assert _values(web)["Average"] == usage.millis(numbers["web"]["avg_ms"])
+        assert _values(media)["Average"] == usage.millis(numbers["media"]["avg_ms"])
+        assert _values(web)["Average"] != _values(media)["Average"]
+        for chart in (web_chart, media_chart):
+            _paint(chart)
     finally:
         restore()
 
@@ -4305,10 +4335,13 @@ def test_numbers_from_an_older_kosherd_still_show_without_charts():
                 for numbers in [ranged.get("everyone") or {},
                                 *(ranged.get("people") or {}).values()]:
                     numbers.pop("lat", None)
+                    numbers.pop("web", None)
+                    numbers.pop("media", None)
         page.data = old
         page._render()
         assert not [c for g in page._groups for c in _charts(g)]
         assert _values(page._groups[0])["Pages and files loaded"] != "0"
+        assert page._groups[2].get_title() == "Filter speed"
     finally:
         restore()
 

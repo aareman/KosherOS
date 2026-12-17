@@ -107,7 +107,7 @@ def test_probe_only_and_release_permissions():
     assert jobs["probe"]["if"] == "github.ref == 'refs/heads/master'"
     assert jobs["probe"]["environment"] == "releases"
     assert jobs["build"]["needs"] == "probe"
-    assert jobs["build"]["if"] == "inputs.version != ''"
+    assert jobs["build"]["if"] == "inputs.channel == 'edge' || inputs.version != ''"
     assert "environment" not in jobs["build"]
     assert "secrets." not in str(jobs["build"])
     assert jobs["promote"]["needs"] == "build"
@@ -173,3 +173,15 @@ def test_edge_is_opt_in_and_cannot_promote_a_tested_checksum():
     assert 'if [[ -n "$TESTED_SHA256" ]]' in build.split("edge)")[1].split(";;")[0]
     edge = next(s for s in workflow["jobs"]["promote"]["steps"] if s.get("run", "").endswith("installer_r2.py edge"))
     assert edge["if"] == "inputs.channel == 'edge'"
+
+
+def test_blank_edge_version_reads_the_image_label_and_checks_its_tag():
+    yaml = pytest.importorskip("yaml")
+    jobs = yaml.safe_load((ROOT / ".github/workflows/release-stable.yml").read_text())["jobs"]
+    build = next(s["run"] for s in jobs["build"]["steps"] if s.get("id") == "build")
+    assert 'if [[ -z "$VERSION_TAG" ]]' in build
+    assert 'org.opencontainers.image.version' in build
+    assert 'VERSION_TAG="v$label"' in build
+    assert 'if [[ "$digest" != "$edge_digest" ]]' in build
+    assert 'echo "version=$VERSION_TAG"' in build
+    assert jobs["promote"]["env"]["VERSION_TAG"] == "${{ needs.build.outputs.version }}"

@@ -9,7 +9,7 @@ on:
         options: [stable, edge]
         default: stable
       version:
-        description: "Leave blank to test R2 only. For an installer, enter a version tag like v0.33.0."
+        description: "Blank uses the current Edge image or tests storage only on Stable. To pin a build enter v0.33.0."
         required: false
         type: string
 
@@ -51,12 +51,13 @@ jobs:
 
   build:
     needs: probe
-    if: inputs.version != ''
+    if: inputs.channel == 'edge' || inputs.version != ''
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: read
     outputs:
+      version: ${{ steps.build.outputs.version }}
       digest: ${{ steps.build.outputs.digest }}
       sha: ${{ steps.build.outputs.sha }}
       artifact: ${{ steps.build.outputs.artifact }}
@@ -71,6 +72,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y podman skopeo xorriso python3-pil
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ "$INSTALLER_CHANNEL" == edge ]]; then
+            edge_digest=$(skopeo inspect "docker://$IMAGE:edge" --format '{{.Digest}}')
+            if [[ -z "$VERSION_TAG" ]]; then
+              # A documentation-only tag can be newer than the image itself.
+              label=$(skopeo inspect --no-tags "docker://$IMAGE@$edge_digest" \
+                --format '{{index .Labels "org.opencontainers.image.version"}}')
+              VERSION_TAG="v$label"
+            fi
+          fi
           [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           case "$INSTALLER_CHANNEL" in
             stable) gh release view "$VERSION_TAG" --json isDraft --jq '.isDraft == false' | grep -qx true ;;
@@ -84,10 +98,6 @@ jobs:
               ;;
             *) exit 1 ;;
           esac
-          sudo apt-get update
-          sudo apt-get install -y podman skopeo xorriso python3-pil
-          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           digest=$(skopeo inspect "docker://$IMAGE:$VERSION_TAG" --format '{{.Digest}}')
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           # The repository was aareman/KosherOS until December 2026, and an
@@ -96,7 +106,10 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity-regexp '^https://github\.com/aareman/(KosherOS|pom-os)/\.github/workflows/ci\.yml@refs/heads/master$' >/dev/null
           if [[ "$INSTALLER_CHANNEL" == edge ]]; then
-            test "$(skopeo inspect "docker://$IMAGE:edge" --format '{{.Digest}}')" = "$digest"
+            if [[ "$digest" != "$edge_digest" ]]; then
+              echo "::error::$VERSION_TAG does not match Edge. Wait for its signed version tag and retry."
+              exit 1
+            fi
           fi
           mkdir -p build media
           if [[ -n "$TESTED_SHA256" ]]; then
@@ -122,6 +135,7 @@ jobs:
             fi
           fi
           {
+            echo "version=$VERSION_TAG"
             echo "digest=$digest"
             echo "sha=$(sha256sum media/*.iso | cut -d' ' -f1)"
             echo "artifact=installer-$GITHUB_RUN_ATTEMPT"
@@ -143,6 +157,7 @@ jobs:
       packages: write
       id-token: write
     env:
+      VERSION_TAG: ${{ needs.build.outputs.version }}
       IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
       ISO_SHA256: ${{ needs.build.outputs.sha }}
     steps:

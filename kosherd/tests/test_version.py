@@ -240,3 +240,38 @@ def test_nothing_tells_a_person_their_build_is_a_pre_release():
         assert "-pre." not in text, rel
     page = (ROOT / "scripts/build-docs.py").read_text()
     assert "built for the **edge** " in page
+
+
+def test_major_is_explicit_and_the_highest_tag_wins_on_a_shared_commit(tmp_path):
+    repo = _repo(tmp_path, "v0.33.0")
+    assert vt.release_version("HEAD", repo, override="v1.0.0") == "1.0.0"
+    _git(repo, "tag", "v1.0.0")
+    _git(repo, "tag", "edge-v0.33.0")
+    _git(repo, "tag", "v9.0.0-rc.1")
+    assert vt.release_version("HEAD", repo) == "1.0.0"
+    _commit(repo, "fix: menu")
+    assert vt.release_version("HEAD", repo) == "1.0.1"
+    _commit(repo, "feat: new menu")
+    assert vt.release_version("HEAD", repo) == "1.1.0"
+
+
+@pytest.mark.parametrize("bad", ["v0.5.0", "v2.0.0", "v1.2.0", "1.0", "v01.0.0", "edge", "v1.0.0-rc.1"])
+def test_override_only_accepts_the_next_major(tmp_path, bad):
+    repo = _repo(tmp_path)
+    with pytest.raises(ValueError, match="next major"):
+        vt.release_version("HEAD", repo, override=bad)
+
+
+@pytest.mark.parametrize("breaking", ["feat(api)!: remove a field", "fix!: change routes",
+                                      "fix: routes\n\nBREAKING CHANGE: new names"])
+def test_after_one_breaking_changes_block_even_with_a_newer_feature(tmp_path, breaking):
+    repo = _repo(tmp_path, "v1.7.9")
+    _commit(repo, breaking)
+    _commit(repo, "feat: smaller feature")
+    with pytest.raises(ValueError, match="v2.0.0"):
+        vt.release_version("HEAD", repo)
+    assert vt.dev_version("HEAD", repo).startswith("1.8.0-dev.")
+    assert vt.release_version("HEAD", repo, override="2.0.0") == "2.0.0"
+    _git(repo, "tag", "v2.0.0")
+    _commit(repo, "docs: describe BREAKING CHANGE: in the guide")
+    assert vt.release_version("HEAD", repo) == "2.0.1"

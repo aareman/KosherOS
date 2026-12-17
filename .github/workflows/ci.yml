@@ -15,6 +15,10 @@ on:
   # workflow's own and start no push run, so this releases them instead.
   workflow_dispatch:
     inputs:
+      version:
+        description: "Optional next major, e.g. v1.0.0. Leave blank for automatic numbering."
+        type: string
+        required: false
       landed:
         description: release what the merge train just landed, as a push would
         type: boolean
@@ -121,16 +125,34 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.filter.outputs.image }}
+      version: ${{ steps.number.outputs.version }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - id: number
+        if: github.event_name != 'pull_request'
+        env:
+          OVERRIDE: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$OVERRIDE" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/master && "$OVERRIDE" =~ ^v?[1-9][0-9]*\.0\.0$ ]] || {
+              echo "::error::Only the next major version on master can be specified."
+              exit 1
+            }
+            version="$(python3 scripts/version.py release "$OVERRIDE")"
+          else
+            version="$(python3 scripts/version.py release)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - id: filter
         env:
           BASE: ${{ github.event.before }}
           LANDED: ${{ inputs.landed }}
+          OVERRIDE: ${{ inputs.version }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$LANDED" != "true" ]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && ( "$LANDED" != true || -n "$OVERRIDE" ) ]]; then
             echo "image=true" >> "$GITHUB_OUTPUT"
             echo "asked for by hand: building"
             exit 0
@@ -199,8 +221,9 @@ jobs:
         # job will tag it with once this build has passed. The Containerfile
         # writes it into the image and into the label bootc reads for the
         # "Version:" it shows for the running and the offered build.
+        env:
+          version: ${{ needs.changes.outputs.version }}
         run: |
-          version="$(python3 scripts/version.py release)"
           echo "this build is $version"
           # Layers come from (and go to) the build cache in the registry:
           # a runner starts empty, and without it every build installed all
@@ -415,7 +438,10 @@ jobs:
     # since the previous tag.
     needs: [unit, compile, shell, changes, image]
     if: |
-      always() && (github.event_name == 'push' || inputs.landed)
+      always() && github.ref == 'refs/heads/master'
+      && (github.event_name == 'push' || inputs.landed || inputs.version != '')
+      && needs.changes.result == 'success'
+      && (inputs.version == '' || needs.image.result == 'success')
       && needs.unit.result == 'success'
       && needs.compile.result == 'success'
       && needs.shell.result == 'success'
@@ -453,6 +479,8 @@ jobs:
         # The notes come from scripts/release-notes.py; both scripts are
         # read and tested like any other code.
         env:
+          BUILD_VERSION: ${{ needs.changes.outputs.version }}
+          OVERRIDE: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -465,7 +493,8 @@ jobs:
           [ "${{ needs.image.result }}" = "failure" ] && failed=--image-failed
           # Tag and sign only: the GitHub release, with notes worth reading,
           # is cut once a week for the newest version (roundup.yml).
-          python3 scripts/publish-releases.py --sha "$GITHUB_SHA" --image "$IMAGE" $failed --no-release
+          python3 scripts/publish-releases.py --sha "$GITHUB_SHA" --image "$IMAGE" $failed --no-release \
+            --expected-version "$BUILD_VERSION" --version "$OVERRIDE"
 
   docs:
     name: Docs site

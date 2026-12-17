@@ -466,3 +466,19 @@ def test_the_train_lands_only_the_commit_it_tested_and_may_carry_a_workflow_chan
     # workflow's own merges need the ask.
     assert '[ "$landed" = 1 ] && [ -z "$MERGE_TRAIN_TOKEN" ]' in run
     assert "gh workflow run ci.yml" in run and "landed=true" in run
+
+
+def test_checks_shares_the_validated_version_and_blocks_a_failed_major():
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    inputs = workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"]
+    assert inputs["version"]["required"] is False
+    jobs = workflow["jobs"]
+    assert "steps.number.outputs.version" in jobs["changes"]["outputs"]["version"]
+    build = next(step for step in jobs["image"]["steps"] if step.get("name") == "Build image")
+    tag = next(step for step in jobs["release"]["steps"] if step.get("name") == "Tag, then release")
+    assert build["env"]["version"] == tag["env"]["BUILD_VERSION"] == "${{ needs.changes.outputs.version }}"
+    assert '--expected-version "$BUILD_VERSION"' in tag["run"]
+    gate = jobs["release"]["if"]
+    assert "github.ref == 'refs/heads/master'" in gate
+    assert "inputs.version == '' || needs.image.result == 'success'" in gate
+    assert "needs.changes.result == 'success'" in gate

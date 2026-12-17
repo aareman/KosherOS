@@ -963,6 +963,93 @@ def test_yesterday_and_today_get_their_own_headings():
     assert headings == ["Today", "Yesterday"]
 
 
+def _people(page):
+    rows, row = [], page.people.get_first_child()
+    while row is not None:
+        rows.append(row)
+        row = row.get_next_sibling()
+    return rows
+
+
+def _popdown_spy(page):
+    """Record every close of the person picker's popover."""
+    popover = page.who.get_popover()
+    calls = []
+    real = popover.popdown
+
+    def spy():
+        calls.append(1)
+        real()
+
+    popover.popdown = spy
+    return calls
+
+
+def test_the_person_picker_is_not_closed_by_a_refresh_nobody_asked_for():
+    # Given the activity page open, with nothing new on the way,
+    win, page = a_feed([an_event()])
+    closed = _popdown_spy(page)
+    # When the once-a-minute poll refreshes the page,
+    page.refresh()
+    drain()
+    # Then the picker stays open: a refresh is not a person being chosen.
+    assert closed == []
+
+
+def test_choosing_a_person_still_closes_the_picker_and_narrows_the_feed():
+    now = int(time.time())
+    win, page = a_feed(
+        [an_event(t=now - 60), an_event(t=now - 90, uid=1002, username="rivky",
+                                        url="https://rivky.example/r")],
+        users=[a_user(), a_user(uid=1002, username="rivky")])
+    closed = _popdown_spy(page)
+    rivky = next(r for r in _people(page) if r.uid == 1002)
+    # When a person is chosen, as the mouse and the keyboard both do,
+    page.people.select_row(rivky)
+    page.people.emit("row-activated", rivky)
+    drain()
+    # Then the picker closes and the feed narrows to that person.
+    assert closed == [1]
+    assert page.who.get_label() == "rivky"
+    assert [r.get_title() for r in _feed_rows(page)] == ["Blocked rivky.example/r"]
+
+
+def test_an_opened_row_is_not_collapsed_by_a_refresh_that_changed_nothing():
+    # Given a blocked-event row opened to read its details,
+    win, page = a_feed([an_event()])
+    row = _feed_rows(page)[0]
+    row.set_expanded(True)
+    # When the poll refreshes the page and nothing has arrived,
+    page.refresh()
+    drain()
+    # Then the same row is still there and still open.
+    rows = _feed_rows(page)
+    assert rows[0] is row and rows[0].get_expanded()
+
+
+def test_a_refresh_with_something_new_still_rebuilds_the_feed():
+    # The skip above must not swallow real news: a new block has to appear.
+    now = int(time.time())
+    win, page = a_feed([an_event(t=now - 60)])
+    win.client._overrides["activity"].append(an_event(t=now, url="https://new.example"))
+    page.refresh()
+    drain()
+    titles = [r.get_title() for r in _feed_rows(page)]
+    assert "Blocked new.example" in titles and len(titles) == 2
+
+
+def test_a_new_waiting_request_still_updates_the_badges():
+    # And a request arriving must still reach the people rail.
+    win, page = a_feed([an_event()])
+    win.client._overrides["requests"].append(
+        {"id": 7, "uid": 1001, "username": "yosef", "url": "https://ask.example",
+         "why": "category:games"})
+    page.refresh()
+    drain()
+    yosef = next(r for r in _people(page) if r.uid == 1001)
+    assert "1" in _texts(yosef)
+
+
 # -- what is new since the last look ----------------------------------------------
 
 def test_lines_since_the_last_look_are_marked_new_and_counted_under_the_day():

@@ -423,6 +423,8 @@ def change_sentence(event: dict, users_by_uid: dict | None = None) -> tuple[str,
         what = f"{who}: {plural(len(cats), 'kind')} of site blocked"
     elif method == "SetMediaLevel":
         what = f"{who}: pictures → {MEDIA_SHORT.get(arg(1), arg(1)).lower()}"
+    elif method == "SetFilterAI":
+        what = f"{who}: AI answer filtering {'on' if arg(1) else 'off'}"
     elif method == "SetLanguageFilter":
         what = f"{who}: {LANGUAGE_SHORT.get(arg(1), arg(1)).lower()}"
     elif method == "SetYouTube":

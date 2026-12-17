@@ -63,6 +63,7 @@ def test_the_guest_is_an_account_every_filter_setter_can_find():
     daemon.impl_SetBlockedCategories(1010, ["adult", "sports"], "")
     daemon.impl_SetMediaLevel(1010, "all", "")
     daemon.impl_SetLanguageFilter(1010, "block", "")
+    daemon.impl_SetFilterAI(1010, False, "")
     daemon.impl_SetYouTube(1010, '{"restrict": "strict"}', "")
     daemon.impl_SetCoverStyle(1010, "skin")
     g = daemon.policy.guest
@@ -75,6 +76,7 @@ def test_the_guest_is_an_account_every_filter_setter_can_find():
     policy_mod.validate(daemon.policy.to_dict())
     again = Policy.from_dict(daemon.policy.to_dict())
     assert again.guest.cover_style == "skin"
+    assert not again.guest.filter_ai
 
     # Off, or a different uid: not an account.
     daemon.policy.guest.enabled = False
@@ -96,3 +98,13 @@ def test_account_management_calls_still_refuse_the_guest():
     with pytest.raises(PolicyError):
         daemon.impl_SetUserCanInstall(1010, True)
 
+
+
+def test_ai_filter_defaults_on_and_stays_local_to_each_account():
+    pol = example()
+    assert pol.guest.filter_ai and all(u.filter_ai for u in pol.users)
+    pol.guest.filter_ai = pol.users[0].filter_ai = False
+    saved = Policy.from_dict(pol.to_dict())
+    assert not saved.users[0].filter_ai
+    assert all(u.filter_ai for u in saved.users[1:])
+    assert not next(u for u in saved.effective_users() if u.username == GUEST_USERNAME).filter_ai

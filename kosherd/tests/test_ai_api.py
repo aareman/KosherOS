@@ -237,3 +237,78 @@ def test_a_truncated_api_stream_still_checks_what_it_held_back() -> None:
     # When it ends, then the withheld text is released checked, not lost or leaked.
     events = run(stream, wire)
     assert [e["delta"]["text"] for e in events] == ["", "a darn short one"]
+
+
+def neutral_filters() -> ContentFilter:
+    return ContentFilter(TextFilter(TextPolicy("block", "nsfw"), (
+        Wordlist({"sampleword": "alternative"}),
+        Scorer({"restricted": ("nsfw", 30), "content": ("nsfw", 30)}),
+    )), filters().images)
+
+
+def test_anthropic_delayed_signature_and_redacted_blocks_survive():
+    blocks = [
+        {"type": "thinking", "thinking": ""},
+        {"type": "thinking_delta", "thinking": "sampleword restricted content"},
+        {"type": "signature_delta", "signature": "sampleword"},
+        {"type": "redacted_thinking", "data": "sampleword"},
+    ]
+    events = []
+    for block in blocks:
+        start = block["type"] in ("thinking", "redacted_thinking")
+        events.append({"type": "content_block_start" if start else "content_block_delta",
+                       "index": int(block is blocks[-1]), "content_block" if start else "delta": block})
+    assert run(ApiStream(neutral_filters()), b"".join(map(sse, events))) == events
+    for clean in (neutral_filters().clean, ApiEvents(neutral_filters()).generic.clean):
+        assert clean(blocks) == blocks
+        with pytest.raises(OutputBlocked):
+            clean(blocks + [{"type": "text", "text": "sampleword"}])
+
+
+def test_unsigned_reasoning_substitutes_across_chunks_but_answer_can_still_block():
+    wire = sse(chunk(0, reasoning_content="sample")) + sse(chunk(0, reasoning_content="word restricted content"))
+    events = run(ApiStream(neutral_filters()), wire + sse(chunk(0, "Good", finish="stop")))
+    deltas = [e["choices"][0]["delta"] for e in events]
+    assert "".join(d.get("reasoning_content", "") for d in deltas) == "alternative restricted content"
+    assert "".join(d.get("content", "") for d in deltas) == "Good"
+    with pytest.raises(OutputBlocked):
+        run(ApiStream(neutral_filters()), wire + sse(chunk(0, "sampleword", finish="stop")))
+
+
+def test_responses_summary_and_completed_copy_preserve_ciphertext():
+    api = ApiEvents(neutral_filters())
+    base = {"type": "response.reasoning_summary_text.delta", "delta": "sampleword"}
+    api.event(base)
+    out = api.event({"type": "response.reasoning_summary_text.done", "text": "sampleword"})
+    assert out[0]["delta"] == out[-1]["text"] == "alternative"
+    item = {"type": "reasoning", "encrypted_content": "sampleword",
+            "summary": [{"type": "summary_text", "text": "sampleword"}]}
+    result = api.event({"type": "response.completed", "response": {"output": [item]}})
+    saved = result[0]["response"]["output"][0]
+    assert saved["encrypted_content"] == "sampleword"
+    assert saved["summary"][0]["text"] == "alternative"
+
+
+def test_gemini_thought_signature_stays_on_its_part():
+    data = gemini("Good", "STOP")
+    thought = {"thought": True, "text": "sampleword", "thoughtSignature": "sampleword"}
+    data["candidates"][0]["content"]["parts"].insert(0, thought)
+    result = run(ApiStream(neutral_filters()), sse(data))
+    assert result[0]["candidates"][0]["content"]["parts"] == [thought, {"text": "Good"}]
+
+
+def test_tool_metadata_and_json_keys_are_not_prose():
+    call = {"type": "function_call", "name": "sampleword", "arguments": '{"sampleword":"safe"}'}
+    for clean in (neutral_filters().clean, ApiEvents(neutral_filters()).generic.clean):
+        assert clean(call) == call
+        with pytest.raises(OutputBlocked):
+            clean(call | {"arguments": '{"key":"sampleword"}'})
+
+
+def test_signed_chat_reasoning_and_encrypted_details_do_not_hide_visible_text():
+    fields = {"reasoning": "sampleword", "signature": "sampleword",
+              "reasoning_details": [{"type": "reasoning.encrypted", "data": "sampleword"}]}
+    assert ApiEvents(neutral_filters()).generic.clean(fields) == fields
+    assert run(ApiStream(neutral_filters()), sse(chunk(0, **fields))) == [chunk(0, **fields)]
+    with pytest.raises(OutputBlocked):
+        run(ApiStream(neutral_filters()), sse(chunk(0, "sampleword", finish="stop", **fields)))

@@ -2825,3 +2825,12 @@ def test_no_watchdog_when_systemd_is_not_watching(addon, monkeypatch):
     monkeypatch.setenv("WATCHDOG_USEC", "90000000")
     monkeypatch.setenv("WATCHDOG_PID", "1")
     assert addon._watchdog_interval() == 0.0
+
+
+def test_ai_filter_requires_an_explicit_opt_out(addon, tmp_path):
+    cache = addon.PolicyCache(_rules_file(tmp_path, {
+        "1001": {"rules": [], "filter_ai": False}, "1002": {"rules": []}}))
+    assert not cache.filter_ai_for(1001)
+    assert cache.filter_ai_for(1002)
+    assert cache.filter_ai_for(4242)
+    assert cache.filter_ai_for(None)

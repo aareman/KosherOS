@@ -23,6 +23,9 @@ class Policy:
     def media_level_for(self, uid):
         return self.level
 
+    def filter_ai_for(self, uid):
+        return True
+
     def language_filter_for(self, uid):
         return self.language
 
@@ -287,3 +290,22 @@ def test_a_refusal_is_written_to_the_activity_log(monkeypatch: pytest.MonkeyPatc
     assert noted == [{"kind": "block", "uid": 1000,
                       "url": "https://chatgpt.com/unauth-mweb/conversation/updates",
                       "why": "ai:language"}]
+
+
+def test_ai_opt_out_is_per_account_and_leaves_headers_alone():
+    owner = Owner()
+    owner.policy.filter_ai_for = lambda uid: uid != 1000
+    addon = AIFilter(owner)
+    for uid in (1000, 1001):
+        flow = flow_for("https://api.anthropic.com/v1/messages", uid=uid,
+                        **{"content-type": "text/event-stream"})
+        response = flow.response
+        flow.response = None
+        flow.request.headers["accept-encoding"] = "gzip"
+        addon.request(flow)
+        flow.response = response
+        addon.responseheaders(flow)
+        assert callable(response.stream) == (uid == 1001)
+        assert ("x-kosheros" in response.headers) == (uid == 1001)
+        if uid == 1000:
+            assert flow.request.headers["accept-encoding"] == "gzip"

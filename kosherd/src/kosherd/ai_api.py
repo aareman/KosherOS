@@ -12,12 +12,11 @@ tool arguments are held until complete and refused rather than rewritten,
 and the full-text copies the APIs send at the end are checked whole.
 """
 
-import json
 from collections.abc import Callable
 from typing import Final, final
 
 from .ai_generic import GenericText
-from .ai_json import ContentFilter, dumps, mapping, parse
+from .ai_json import ContentFilter, arguments_payload, dumps, mapping, parse, signed, thinking_block
 from .ai_lines import LineDecoder
 from .ai_sse import Decoder, Event
 from .ai_text import OutputBlocked, TextStream
@@ -39,14 +38,6 @@ MAX_STREAMS: Final = 256
 MAX_INPUT: Final = 1_000_000
 
 Template = Callable[[str], dict]
-
-
-def _arguments(value: str):
-    """Tool arguments as JSON when they are JSON, otherwise as the text they are."""
-    try:
-        return json.loads(value)
-    except ValueError:
-        return value
 
 
 @final
@@ -82,13 +73,14 @@ class ApiEvents:
 
     # ---- shared ------------------------------------------------------------
 
-    def _stream(self, key: tuple, template: Template) -> TextStream:
+    def _stream(self, key: tuple, template: Template, *, reasoning: bool = False) -> TextStream:
         found = self.streams.get(key)
         if found is not None:
             return found[0]
         if len(self.streams) >= MAX_STREAMS:
             raise OutputBlocked("Too many AI output streams")
-        stream = TextStream(self.filters.text, self.filters.string)
+        stream = (TextStream(self.filters.reasoning_filter()) if reasoning
+                  else TextStream(self.filters.text, self.filters.string))
         self.streams[key] = (stream, template)
         return stream
 
@@ -136,17 +128,18 @@ class ApiEvents:
             block = mapping(data.get(field))
             block_type = block.get("type")
             if block_type in {"tool_use", "server_tool_use"}:
-                self.filters.tool(block)
+                return [self.filters.clean(data)]
             if block_type == "input_json_delta":
                 self._hold(key, block.get("partial_json"))
                 data[field] = block | {"partial_json": ""}
                 return [data]
-            text_field = "thinking" if block_type in {"thinking", "thinking_delta"} else "text"
-            value = block.get(text_field)
+            if thinking_block(block):
+                return [data]
+            value = block.get("text")
             if isinstance(value, str):
-                stream = self._stream(key, lambda t, i=index, f=text_field: {
-                    "type": "content_block_delta", "index": i, "delta": {"type": f + "_delta", f: t}})
-                data[field] = block | {text_field: stream.push(value)}
+                stream = self._stream(key, lambda t, i=index: {
+                    "type": "content_block_delta", "index": i, "delta": {"type": "text_delta", "text": t}})
+                data[field] = block | {"text": stream.push(value)}
                 return [data]
             return [self.filters.clean(data)]
         out: list[dict] = []
@@ -171,19 +164,23 @@ class ApiEvents:
         kind = data["type"]
         base = {name: data[name] for name in STREAM_KEYS if name in data}
         for prefix, field in RESPONSES_TEXT.items():
+            reasoning = prefix.startswith("response.reasoning")
+            if reasoning and signed(data) and kind.startswith(prefix + "."):
+                return [data]
             key = ("responses", prefix, *(data.get(name) for name in STREAM_KEYS))
             if kind == prefix + ".delta":
                 delta = data.get("delta")
                 if not isinstance(delta, str):
                     raise OutputBlocked("Invalid AI text delta")
-                stream = self._stream(key, lambda t, b=base, k=kind: b | {"type": k, "delta": t})
+                stream = self._stream(key, lambda t, b=base, k=kind: b | {"type": k, "delta": t},
+                                      reasoning=reasoning)
                 data["delta"] = stream.push(delta)
                 return [data]
             if kind == prefix + ".done":
                 out = self._flush([key])
                 value = data.get(field)
                 if isinstance(value, str):
-                    data[field] = self.filters.string(value)
+                    data[field] = self.filters.reasoning(value) if reasoning else self.filters.string(value)
                 return out + [data]
         for prefix, field in RESPONSES_ARGUMENTS.items():
             key = ("arguments", prefix, data.get("item_id"), data.get("output_index"))
@@ -196,7 +193,7 @@ class ApiEvents:
                 value = data.get(field)
                 if not isinstance(value, str):
                     return [data]
-                self.filters.tool(_arguments(value))
+                self.filters.tool(arguments_payload(value))
                 return [base | {"type": prefix + ".delta", "delta": value}, data]
         response = data.get("response")
         if isinstance(response, dict):
@@ -220,11 +217,14 @@ class ApiEvents:
             delta = choice.get("delta")
             if isinstance(delta, dict):
                 for field in ("content", "reasoning_content", "reasoning"):
+                    if field != "content" and signed(delta):
+                        continue
                     value = delta.get(field)
                     if isinstance(value, str):
                         stream = self._stream(("chat", index, field), lambda t, i=index, f=field, d=data: {
                             "id": d.get("id"), "object": "chat.completion.chunk",
-                            "choices": [{"index": i, "delta": {f: t}, "finish_reason": None}]})
+                            "choices": [{"index": i, "delta": {f: t}, "finish_reason": None}]},
+                            reasoning=field != "content")
                         delta[field] = stream.push(value)
                 calls = delta.get("tool_calls")
                 if isinstance(calls, list):
@@ -240,7 +240,7 @@ class ApiEvents:
                 out += self._flush([key for key in self.streams if key[:2] == ("chat", index)])
                 for key in [key for key in self.inputs if key[:3] == ("chat", index, "call")]:
                     arguments = self.inputs.pop(key)
-                    self.filters.tool(_arguments(arguments))
+                    self.filters.tool(arguments_payload(arguments))
                     out.append({"id": data.get("id"), "object": "chat.completion.chunk", "choices": [{
                         "index": index, "finish_reason": None,
                         "delta": {"tool_calls": [{"index": key[3], "function": {"arguments": arguments}}]}}]})
@@ -259,11 +259,15 @@ class ApiEvents:
             text = ""
             for part in content["parts"]:
                 part = mapping(part)
-                if isinstance(part.get("text"), str):
+                if part.get("thought") is True:
+                    kept.append(self.filters.reasoning(part))
+                elif signed(part) and isinstance(part.get("text"), str):
+                    # A signed visible answer still needs the account's checks.
+                    self.filters.tool(part["text"])
+                    kept.append(part)
+                elif isinstance(part.get("text"), str):
                     text += part["text"]
                 else:
-                    if "functionCall" in part:
-                        self.filters.tool(part)
                     kept.append(self.filters.clean(part))
             key = ("gemini", index)
             stream = self._stream(key, lambda t, i=index: {
@@ -272,7 +276,7 @@ class ApiEvents:
             if candidate.get("finishReason"):
                 released += stream.finish()
                 self.streams.pop(key, None)
-            content["parts"] = kept + [{"text": released}]
+            content["parts"] = kept + ([{"text": released}] if released or text else [])
         return [data]
 
 

@@ -978,6 +978,19 @@ class UserDetailPage(Adw.NavigationPage):
             language_hint = (("In this mode, this setting blocks searches with bad language. To filter "
                 "words on pages, choose Filtered internet."))
         group.add(language_row)
+        ai = Adw.SwitchRow(
+            title="Filter AI answers", active=user.get("filter_ai", True),
+            subtitle="Check AI replies for this account. Turning this off leaves website and search rules in place.",
+            sensitive=user["mode"] not in ("none", "unfiltered"))
+
+        def on_ai(row, _param):
+            enabled = row.get_active()
+            if enabled != user.get("filter_ai", True):
+                self._gated(lambda pw: self.win.client.set_filter_ai(user["uid"], enabled, pw),
+                            "AI answer filtering on" if enabled else "AI answer filtering off")
+
+        ai.connect("notify::active", on_ai)
+        group.add(ai)
         for title, hint in (("Pictures and video", media_hint),
                             ("Covered pictures", cover_hint),
                             ("Bad language", language_hint)):

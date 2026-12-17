@@ -4,10 +4,15 @@ AI sites and tools write their answers as they are generated: ChatGPT and
 Claude into the page, Claude Code and Codex from the companies' APIs, and a
 thousand smaller sites in formats of their own. On a filtered account, the
 inspection proxy reads those answers the way it reads a page, and the
-account's language filter and content level apply to them. There is no
-separate setting: an account whose pages have words replaced gets the same
-in its AI answers, and an account whose pages are refused at "immodest" has
-its AI answers refused at the same level.
+account's language filter and content level apply to them. **Filter AI answers** is on by default.
+
+To pause inspection for one person, open **Admin → Family → account → Pictures**
+and turn off **Filter AI answers**. Guardian approval applies as usual.
+This skips inspection of AI replies, including pictures inside those replies.
+Website access, searches and ordinary page and media filters keep their settings.
+Reconnect the tool to start a fresh stream. Turn the switch back on when done.
+From a terminal, use `kosherctl ai-filter UID off` and `kosherctl ai-filter UID on`,
+replacing `UID` with the account's numeric ID.
 
 The site has to be reachable first. An account whose categories or rules
 block a site never gets this far.
@@ -49,8 +54,14 @@ notification stream on some unrelated site keeps working.
 
 ## What happens to an answer
 
-- Words on the account's list are replaced before the piece reaches the
-  page or the tool.
+- Visible replies follow the account's **Bad language** setting. Choose
+  replacement to keep reading with milder words. Block mode can refuse a reply.
+- Recognized reasoning is separate from the answer. Anthropic thinking,
+  redacted blocks, encrypted reasoning and thought signatures pass through
+  unchanged. A tool that displays those fields may show unfiltered words.
+  In supported unsigned summaries, either active language setting replaces
+  listed words without refusing the answer. This distinction also applies
+  when a coding tool such as OpenCode reads the filter's own tests.
 - An answer that reads as the account's content level is not shown. On
   ChatGPT the page gets a short notice in its place: *This answer was not
   shown. It did not pass the filter set for this account.* Elsewhere the

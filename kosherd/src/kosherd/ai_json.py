@@ -11,14 +11,14 @@ from dataclasses import dataclass
 from typing import Final
 
 from .ai_images import ImageFilter
-from .ai_text import OutputBlocked, TextFilter
+from .ai_text import OutputBlocked, TextFilter, TextPolicy
 
 DATA_IMAGE: Final = re.compile(r"data:image/[^\s\"'<>),]+,[A-Za-z0-9+/=]+", re.IGNORECASE)
 # Fields whose string value is prose (or markup around prose).
 TEXT_FIELDS: Final = frozenset({
-    "text", "thinking", "completion", "title", "name", "description",
+    "text", "completion", "title", "name", "description",
     "code", "markdown", "fallbackMarkdown", "html", "snippet", "caption",
-    "alt", "message", "summary", "answer", "reasoning", "parts", "content",
+    "alt", "message", "summary", "answer", "parts", "content",
 })
 # Objects whose every string value is prose, whatever the key.
 TEXT_TABLES: Final = frozenset({"constants"})
@@ -30,6 +30,29 @@ IMAGE_FIELDS: Final = frozenset({"b64_json", "partial_image_b64"})
 # Objects that are a tool call: checked whole and refused, never rewritten.
 TOOL_CALLS: Final = frozenset({"tool_use", "server_tool_use", "function_call", "custom_tool_call", "mcp_call"})
 MAX_DEPTH: Final = 64
+
+
+OPAQUE_FIELDS: Final = frozenset({
+    "signature", "thinking", "encrypted_content", "thoughtSignature", "thought_signature",
+})
+REASONING_FIELDS: Final = frozenset({"reasoning", "reasoning_content", "reasoning_details"})
+
+
+def arguments_payload(value: str):
+    """Tool arguments as JSON when they are JSON, otherwise as the text they are."""
+    try:
+        return json.loads(value)
+    except ValueError:
+        return value
+
+
+def signed(value: dict) -> bool:
+    return any(key in value for key in ("signature", "thoughtSignature", "thought_signature"))
+
+
+def thinking_block(value: dict) -> bool:
+    # A signature may arrive separately, after the last thinking delta.
+    return value.get("type") in ("thinking", "thinking_delta", "redacted_thinking", "signature_delta")
 
 
 def parse(data: bytes | str):
@@ -55,6 +78,54 @@ def mapping(value) -> dict:
 class ContentFilter:
     text: TextFilter
     images: ImageFilter
+
+    def reasoning_filter(self) -> TextFilter:
+        language = "off" if self.text.policy.language == "off" else "substitute"
+        return TextFilter(TextPolicy(language, None), (self.text.words, self.text.scorer))
+
+    def reasoning(self, value, depth: int = 0):
+        """Only edit display text in unsigned summaries. Leave IDs and ciphertext alone."""
+        if depth > MAX_DEPTH:
+            raise OutputBlocked("AI payload nests too deeply")
+        if isinstance(value, str):
+            return value if self.text.policy.language == "off" else self.text.words.clean(value)[0]
+        if isinstance(value, list):
+            return [self.reasoning(item, depth + 1) for item in value]
+        if isinstance(value, dict) and not signed(value) and not thinking_block(value) \
+                and value.get("type") != "reasoning.encrypted":
+            return {k: self.reasoning(v, depth + 1) if k in ("text", "summary", "content") else v
+                    for k, v in value.items()}
+        return value
+
+    def protocol_object(self, value: dict, depth: int):
+        """Handle complete protocol objects before either JSON walker visits their strings."""
+        kind = value.get("type")
+        if isinstance(kind, str) and kind in TOOL_CALLS:
+            for key, item in value.items():
+                if key not in ("type", "id", "call_id", "name", "status"):
+                    self.tool(arguments_payload(item) if key == "arguments" and isinstance(item, str) else item)
+            return value
+        if kind == "function" and isinstance(value.get("function"), dict):
+            args = value["function"].get("arguments")
+            self.tool(arguments_payload(args) if isinstance(args, str) else args)
+            return value
+        if thinking_block(value):
+            return value
+        if kind in ("reasoning", "reasoning_text", "summary_text", "reasoning.encrypted"):
+            return self.reasoning(value, depth)
+        return None
+
+    def protocol_field(self, value: dict, key: str, depth: int):
+        """Return a handled field, or NotImplemented for the normal prose/image walk."""
+        item = value[key]
+        if key == "functionCall" and isinstance(item, dict):
+            self.tool(item.get("args"))
+            return item
+        if key in OPAQUE_FIELDS:
+            return item
+        if key in REASONING_FIELDS or (key == "text" and value.get("thought") is True):
+            return item if signed(value) else self.reasoning(item, depth + 1)
+        return NotImplemented
 
     def tool(self, value) -> None:
         """Refuse unsafe tool arguments without rewriting executable source.
@@ -102,11 +173,15 @@ class ContentFilter:
         if isinstance(value, list):
             return [self.clean(item, field, depth + 1) for item in value]
         if isinstance(value, dict):
-            if value.get("type") in TOOL_CALLS:
-                self.tool(value)
-                return value
+            special = self.protocol_object(value, depth)
+            if special is not None:
+                return special
             result = {}
             for key, item in value.items():
+                handled = self.protocol_field(value, key, depth)
+                if handled is not NotImplemented:
+                    result[key] = handled
+                    continue
                 child = ALL_TEXT if field == ALL_TEXT else "text" if field in TEXT_TABLES else str(key)
                 result[key] = self.clean(item, child, depth + 1)
             data = value.get("data")

@@ -26,6 +26,9 @@ from kosherd.ai_proxy import AIFilter
 from kosherd import content, language, vision
 class Policy:
     def media_level_for(self, uid): return "all"
+    def filter_ai_for(self, uid):
+        return True
+
     def language_filter_for(self, uid): return "substitute"
     def blocked_categories_for(self, uid): return []
 class Owner:

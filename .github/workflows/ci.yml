@@ -516,8 +516,19 @@ jobs:
           [[ "$run_id" =~ ^[1-9][0-9]*$ ]]
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
           echo "Edge installer $VERSION_TAG: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          # A dispatched run can return 404 before the status API sees it.
+          # Retry only GETs. Repeating the POST would start another installer.
           while true; do
-            result=$(gh api "$api/runs/$run_id" --jq '.conclusion // .status')
+            for delay in 0 2 4 8 16 30 60; do
+              sleep "$delay"
+              if result=$(gh api "$api/runs/$run_id" --jq '.conclusion // .status'); then
+                break
+              fi
+              if [[ "$delay" == 60 ]]; then
+                echo "::error::Unable to read installer status. Check $url before retrying."
+                exit 1
+              fi
+            done
             case "$result" in
               success) exit 0 ;;
               requested|queued|pending|waiting|in_progress) sleep 30 ;;

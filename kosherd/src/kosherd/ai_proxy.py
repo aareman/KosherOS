@@ -56,6 +56,7 @@ DROPPED_HEADERS: Final = ("content-length", "content-encoding", "etag", "content
 
 class AccountPolicy(Protocol):
     def media_level_for(self, uid: int | None) -> str: ...
+    def filter_ai_for(self, uid: int | None) -> bool: ...
     def language_filter_for(self, uid: int | None) -> str: ...
     def blocked_categories_for(self, uid: int | None) -> list: ...
 
@@ -290,6 +291,8 @@ class AIFilter:
     def request(self, flow: http.HTTPFlow) -> None:
         if flow.response is not None or flow.metadata.get("kosher_uid") is None:
             return
+        if not self.owner.policy.filter_ai_for(flow.metadata["kosher_uid"]):
+            return
         selected = provider(flow.request.pretty_host)
         if selected is None and looks_like_ai(flow):
             flow.metadata["kosher_ai"] = True
@@ -303,6 +306,8 @@ class AIFilter:
         response = flow.response
         if uid is None or response is None:
             return  # not a filtered account's connection (the main addon streams it)
+        if not self.owner.policy.filter_ai_for(flow.metadata["kosher_uid"]):
+            return
         selected = provider(flow.request.pretty_host)
         kind = body_kind(selected, flow)
         if kind is None:
@@ -339,6 +344,9 @@ class AIFilter:
     def websocket_message(self, flow: http.HTTPFlow) -> None:
         uid = flow.metadata.get("kosher_uid")
         if flow.websocket is None or uid is None:
+            return
+        if not self.owner.policy.filter_ai_for(uid):
+            self.sockets.pop(flow.id, None)
             return
         if provider(flow.request.pretty_host) not in {"chatgpt", "api"}:
             return

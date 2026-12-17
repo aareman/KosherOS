@@ -4279,3 +4279,16 @@ def test_channel_guardian_can_cancel_after_confirmation(monkeypatch):
     assert prompts == ["guardian"]
     assert page.channel_picker.get_selected_item().get_string() == "Stable"
     assert not any(call[0] == "set_channel" for call in win.client.calls)
+
+
+def test_ai_switch_defaults_on_and_uses_guardian_gate():
+    page, win, user = _detail(mode="filtered")
+    row = _row_named(page, "Filter AI answers")
+    assert row.get_active()
+    calls = []
+    page._gated = lambda work, message: calls.append(work)
+    row.set_active(False)
+    assert len(calls) == 1
+    win.client.set_filter_ai = lambda *args: calls.append(args)
+    calls[0]("approval")
+    assert calls[-1] == (user["uid"], False, "approval")

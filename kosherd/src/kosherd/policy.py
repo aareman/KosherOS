@@ -298,6 +298,7 @@ class UserPolicy:
     # after a set number of items, a linked post renders on its own, and
     # a site may have a daily time budget. Empty means off.
     calm: dict = field(default_factory=dict)
+    filter_ai: bool = True
     language_filter: str = "off"
     layout: str = DEFAULT_LAYOUT
     compositor: str = DEFAULT_COMPOSITOR
@@ -375,6 +376,8 @@ class UserPolicy:
             d["youtube"] = self.youtube
         if self.calm:
             d["calm"] = self.calm
+        if not self.filter_ai:
+            d["filter_ai"] = False
         if self.language_filter != "off":
             d["language_filter"] = self.language_filter
         if self.apps:
@@ -443,6 +446,7 @@ class GuestPolicy:
     # filtering and no YouTube limits whatever the household had chosen —
     # a hole in exactly the account nobody is watching.
     media_level: str = DEFAULT_MEDIA_LEVEL
+    filter_ai: bool = True
     language_filter: str = "off"
     youtube: dict = field(default_factory=dict)
     calm: dict = field(default_factory=dict)
@@ -467,6 +471,8 @@ class GuestPolicy:
             d["blocked_categories"] = self.blocked_categories
         if self.media_level != DEFAULT_MEDIA_LEVEL:
             d["media_level"] = self.media_level
+        if not self.filter_ai:
+            d["filter_ai"] = False
         if self.language_filter != "off":
             d["language_filter"] = self.language_filter
         if self.youtube:
@@ -557,6 +563,7 @@ class Policy:
                 rules=list(self.guest.rules),
                 blocked_categories=list(self.guest.blocked_categories),
                 media_level=self.guest.media_level,
+                filter_ai=self.guest.filter_ai,
                 language_filter=self.guest.language_filter,
                 youtube=dict(self.guest.youtube),
                 calm=dict(self.guest.calm),
@@ -662,6 +669,7 @@ class Policy:
                     media_level=u.get("media_level", DEFAULT_MEDIA_LEVEL),
                     youtube=dict(u.get("youtube", {})),
                     calm=dict(u.get("calm", {})),
+                    filter_ai=u.get("filter_ai", True),
                     language_filter=u.get("language_filter", "off"),
                     layout=u.get("layout", DEFAULT_LAYOUT),
                     compositor=u.get("compositor", DEFAULT_COMPOSITOR),
@@ -706,6 +714,7 @@ class Policy:
                 rules=list(guest_doc.get("rules", [])),
                 blocked_categories=list(guest_doc.get("blocked_categories", [])),
                 media_level=guest_doc.get("media_level", DEFAULT_MEDIA_LEVEL),
+                filter_ai=guest_doc.get("filter_ai", True),
                 language_filter=guest_doc.get("language_filter", "off"),
                 youtube=dict(guest_doc.get("youtube", {})),
                 calm=dict(guest_doc.get("calm", {})),

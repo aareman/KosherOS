@@ -283,6 +283,7 @@ class PolicyCache:
         self._blocked: dict[int, list] = {}
         self._media: dict[int, str] = {}
         self._cover: dict[int, str] = {}
+        self._ai_off: set[int] = set()
         self._language: dict[int, str] = {}
         self._youtube: dict[int, dict] = {}
         self._calm: dict[int, dict] = {}
@@ -367,6 +368,9 @@ class PolicyCache:
             return self._fallback["cover_style"]
         return self._cover.get(uid, "frost")
 
+    def filter_ai_for(self, uid: int | None) -> bool:
+        return not self._is_known(uid) or uid not in self._ai_off
+
     def language_filter_for(self, uid: int | None) -> str:
         if not self._is_known(uid):
             return self._fallback["language_filter"]
@@ -412,6 +416,7 @@ class PolicyCache:
         blocked: dict[int, list] = {}
         media: dict[int, str] = {}
         cover: dict[int, str] = {}
+        ai_off: set[int] = set()
         language: dict[int, str] = {}
         youtube: dict[int, dict] = {}
         calm: dict[int, dict] = {}
@@ -436,6 +441,8 @@ class PolicyCache:
                 blocked[uid] = list(entry.get("blocked_categories", []))
                 media[uid] = entry.get("media_level", "none")
                 cover[uid] = entry.get("cover_style", "frost")
+                if entry.get("filter_ai") is False:
+                    ai_off.add(uid)
                 language[uid] = entry.get("language_filter", "off")
                 youtube[uid] = dict(entry.get("youtube", {}))
                 calm[uid] = dict(entry.get("calm", {}))
@@ -458,6 +465,7 @@ class PolicyCache:
         self._blocked = blocked
         self._media = media
         self._cover = cover
+        self._ai_off = ai_off
         self._language = language
         self._youtube = youtube
         self._calm = calm

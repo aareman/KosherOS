@@ -33,6 +33,7 @@ def guest_user(policy: dict) -> dict | None:
             "rules": list(guest.get("rules", [])),
             "blocked_categories": list(guest.get("blocked_categories", [])),
             "media_level": guest.get("media_level", "none"),
+            "filter_ai": guest.get("filter_ai", True),
             "language_filter": guest.get("language_filter", "off"),
             "youtube": dict(guest.get("youtube", {})),
             "calm": dict(guest.get("calm", {})),

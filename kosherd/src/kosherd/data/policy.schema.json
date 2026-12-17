@@ -158,6 +158,7 @@
           "default": "none",
           "description": "How much imagery on an allowed page this user may see. Only meaningful in filtered mode: judging a picture means holding it, which means reading the connection."
         },
+        "filter_ai": { "type": "boolean", "default": true },
         "language_filter": {
           "enum": [
             "off",
@@ -623,6 +624,7 @@
             }
           }
         },
+        "filter_ai": { "type": "boolean", "default": true },
         "language_filter": {
           "enum": [
             "off",

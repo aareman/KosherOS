@@ -344,6 +344,10 @@ class DemoClient:
         self._user(uid)["media_level"] = level
         self._change(uid, "SetMediaLevel", [uid, level])
 
+    def set_filter_ai(self, uid, enabled, pw=""):
+        self._user(uid)["filter_ai"] = enabled
+        self._change(uid, "SetFilterAI", [uid, enabled])
+
     def set_language_filter(self, uid, setting, pw=""):
         self._user(uid)["language_filter"] = setting
         self._change(uid, "SetLanguageFilter", [uid, setting])

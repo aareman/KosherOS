@@ -143,6 +143,11 @@ INTROSPECTION_XML = """
       <arg direction="in" type="s" name="level"/>
       <arg direction="in" type="s" name="guardian_password"/>
     </method>
+    <method name="SetFilterAI">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
     <method name="SetLanguageFilter">
       <arg direction="in" type="i" name="uid"/>
       <arg direction="in" type="s" name="setting"/>
@@ -1796,6 +1801,11 @@ class Daemon:
         if level not in MEDIA_LEVELS:
             raise PolicyError(f"unknown media level {level!r}")
         self._managed(uid).media_level = level
+        self._save_and_apply()
+        return None
+
+    def impl_SetFilterAI(self, uid: int, enabled: bool, _guardian_pw: str):
+        self._managed(uid).filter_ai = enabled
         self._save_and_apply()
         return None
 

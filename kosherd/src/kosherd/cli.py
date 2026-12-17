@@ -884,6 +884,12 @@ def cmd_adblock(args) -> int:
     return 0
 
 
+def cmd_ai_filter(args) -> int:
+    _client().set_filter_ai(args.uid, args.setting == "on", _guardian_pw(args))
+    print(f"uid {args.uid}: AI answer filtering -> {args.setting}")
+    return 0
+
+
 def cmd_language(args) -> int:
     c = _client()
     c.set_language_filter(args.uid, args.setting, _guardian_pw(args))
@@ -2004,6 +2010,12 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("level", choices=list(policy_mod.MEDIA_LEVELS))
     s.add_argument("--guardian-password")
     s.set_defaults(func=cmd_media)
+
+    s = sub.add_parser("ai-filter", help="filter AI answers for this account")
+    s.add_argument("uid", type=int)
+    s.add_argument("setting", choices=["on", "off"])
+    s.add_argument("--guardian-password")
+    s.set_defaults(func=cmd_ai_filter)
 
     s = sub.add_parser("language", help="what to do about bad language")
     s.add_argument("uid", type=int)

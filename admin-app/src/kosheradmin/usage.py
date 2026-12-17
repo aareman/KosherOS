@@ -2,11 +2,12 @@
 
 Numbers, and charts of them, for today, the past week, the past month and
 all time, for everyone or one person: pages and files loaded, data in and
-out, what was blocked, and how long the filter took over each request.
-The week and the month show each day as a bar (charts.py); every number
-is still written out in the rows under its chart. Like the activity feed
-it never names a site, so it cannot become a browsing history; the
-activity feed is where a block can be looked at and undone.
+out, what was blocked, and how long the filter took over web requests
+and over pictures and video. The week and the month show each day as a bar
+(charts.py); every number is still written out in the rows under its
+chart. Like the activity feed it never names a site, so it cannot become
+a browsing history; the activity feed is where a block can be looked at
+and undone.
 
 When and who are chosen in the header bar, as on the Activity page.
 """
@@ -239,18 +240,28 @@ class UsagePage(Adw.NavigationPage):
                          fraction=value / most if most else 0, red=True)
         self._add(stopped)
 
-        speed = Adw.PreferencesGroup(
-            title="Filter speed",
-            description=("How long the filter held each request before passing it on. "
-                         "The time the website itself takes is not included."))
-        lat = numbers.get("lat")
-        if isinstance(lat, list) and len(lat) == usage_mod.BUCKETS and any(lat):
-            self._lead(speed, self._speed_chart(lat, numbers))
-        self._number(speed, "Average", millis(numbers.get("avg_ms")))
-        self._number(speed, "Half of requests took no longer than",
-                     millis(numbers.get("p50_ms")))
-        self._number(speed, "95 in 100 took no longer than", millis(numbers.get("p95_ms")))
-        self._add(speed)
+        web = numbers.get("web")
+        media = numbers.get("media")
+        if isinstance(web, dict) and isinstance(media, dict):
+            self._speed_section(
+                "Web requests",
+                ("How long the filter held each page, script and other web request "
+                 "before passing it on. The time the website itself takes is not included."),
+                web)
+            self._speed_section(
+                "Pictures and video",
+                ("How long the filter held each picture and video, including checking "
+                 "it, before passing it on. The time the website itself takes is not "
+                 "included."),
+                media)
+        else:
+            # A kosherd from before pictures and video were timed apart sends
+            # only the combined numbers; show them as they were before.
+            self._speed_section(
+                "Filter speed",
+                ("How long the filter held each request before passing it on. "
+                 "The time the website itself takes is not included."),
+                numbers)
 
         if self.uid == EVERYONE:
             self._add(self._by_person(ranged.get("people") or {}))
@@ -326,8 +337,19 @@ class UsagePage(Adw.NavigationPage):
             chart.describe(f"{first} to {last}: none.")
         return charts.card(chart, title)
 
+    def _speed_section(self, title: str, description: str, numbers: dict) -> None:
+        group = Adw.PreferencesGroup(title=title, description=description)
+        lat = numbers.get("lat")
+        if isinstance(lat, list) and len(lat) == usage_mod.BUCKETS and any(lat):
+            self._lead(group, self._speed_chart(lat, numbers, title))
+        self._number(group, "Average", millis(numbers.get("avg_ms")))
+        self._number(group, "Half of requests took no longer than",
+                     millis(numbers.get("p50_ms")))
+        self._number(group, "95 in 100 took no longer than", millis(numbers.get("p95_ms")))
+        self._add(group)
+
     @staticmethod
-    def _speed_chart(lat: list[int], numbers: dict) -> Gtk.Widget:
+    def _speed_chart(lat: list[int], numbers: dict, group_title: str = "") -> Gtk.Widget:
         bounds = usage_mod.LATENCY_BOUNDS_MS
         under, tips = [], []
         total = sum(lat) or 1
@@ -339,11 +361,12 @@ class UsagePage(Adw.NavigationPage):
             else:
                 under.append("more")
                 tips.append(f"Over {millis(bounds[-1])}: {count(n)} ({share})")
-        title = "Requests by how long the filter took"
-        chart = charts.Columns(title, lat, under, tips, height=130)
+        caption = "How long the filter took"
+        label = f"{group_title}: {caption}" if group_title else caption
+        chart = charts.Columns(label, lat, under, tips, height=130)
         chart.describe(f"Half took no longer than {millis(numbers.get('p50_ms'))}; "
                        f"95 in 100 no longer than {millis(numbers.get('p95_ms'))}.")
-        return charts.card(chart, title)
+        return charts.card(chart, caption)
 
     def _by_person(self, people: dict) -> Adw.PreferencesGroup:
         group = Adw.PreferencesGroup(title="By person")

@@ -43,6 +43,10 @@ class ActivityPage(Gtk.Box):
         self.since_days = 1
         self.events: list[dict] = []
         self.requests: list[dict] = []
+        # What the rail and the feed were last built from, so a refresh
+        # with nothing new can leave them alone (see _rebuild_rail/_render).
+        self._rail_key = None
+        self._rendered_key: tuple | None = None
         # When this administrator had last looked, as this visit began:
         # what is newer is marked New for the whole visit. None until the
         # page has been opened.
@@ -53,6 +57,10 @@ class ActivityPage(Gtk.Box):
                                   margin_top=4, margin_bottom=4)
         self.people.add_css_class("navigation-sidebar")
         self.people.connect("row-selected", self._on_person)
+        # Chosen, not selected: selecting also happens when the page rebuilds
+        # the rail and re-selects the row itself, and a refresh nobody asked
+        # for must not close the picker somebody has open.
+        self.people.connect("row-activated", self._person_chosen)
         people_scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                              propagate_natural_height=True,
                                              max_content_height=420,
@@ -116,16 +124,23 @@ class ActivityPage(Gtk.Box):
         self.refresh()
 
     def _on_person(self, _list, row) -> None:
+        """The selection moved, however it moved: narrow the feed. Closing
+        the picker is _person_chosen's business, chosen by hand."""
         if row is None:
             return
         self.who.set_label(getattr(row, "person", "Everyone"))
-        popover = self.who.get_popover()
-        if popover is not None:
-            popover.popdown()
         uid = getattr(row, "uid", EVERYONE)
         if uid != self.uid:
             self.uid = uid
             self.refresh()
+
+    def _person_chosen(self, _list, _row) -> None:
+        """A person was chosen with the mouse or the keyboard: the picker
+        can close. `row-selected` cannot say that — the page selects rows
+        itself when it rebuilds the rail."""
+        popover = self.who.get_popover()
+        if popover is not None:
+            popover.popdown()
 
     def _set_range(self, days: int) -> None:
         if days != self.since_days:
@@ -157,6 +172,15 @@ class ActivityPage(Gtk.Box):
         waiting: dict[int, int] = {}
         for request in self.requests:
             waiting[request["uid"]] = waiting.get(request["uid"], 0) + 1
+        users = self.win.policy.get("users", [])
+        # Nothing new: leave the rail as it lies. Rebuilding it here would
+        # tear down the list under whoever has the picker open, and its
+        # re-selection would look to the page like a person being chosen.
+        key = ([(user.get("uid"), user.get("username"), waiting.get(user.get("uid"), 0))
+                for user in users], selected)
+        if key == self._rail_key:
+            return
+        self._rail_key = key
         clear(self.people)
         everyone = self._person_row("Everyone", EVERYONE, sum(waiting.values()),
                                     icon="system-users-symbolic")
@@ -190,9 +214,20 @@ class ActivityPage(Gtk.Box):
     # -- feed -------------------------------------------------------------------
 
     def _render(self) -> None:
-        clear(self.feed)
+        folded = fold(self.events)
         shown_requests = [r for r in self.requests
                           if self.uid == EVERYONE or r["uid"] == self.uid]
+        # The poll refreshes a page that is on screen once a minute. When
+        # nothing has arrived, re-rendering would rebuild every row and so
+        # collapse each one an administrator has opened to read. day_start
+        # is in the key because "Today" and "Yesterday" are said of a
+        # moment in time, not of the data.
+        key = (activity_mod.day_start(), self.visit_since, self.uid,
+               self.since_days, folded, shown_requests)
+        if key == self._rendered_key:
+            return
+        self._rendered_key = key
+        clear(self.feed)
         if shown_requests:
             from .dialogs import request_row
 
@@ -202,7 +237,6 @@ class ActivityPage(Gtk.Box):
                                       on_answered=lambda _r: self.win.reload()))
             self.feed.append(group)
 
-        folded = fold(self.events)
         if not folded:
             page = Adw.StatusPage(
                 icon_name="emblem-ok-symbolic",

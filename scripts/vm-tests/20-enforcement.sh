@@ -19,6 +19,15 @@ for _ in $(seq 1 30); do
     fetch_as wlkid https://example.com >/dev/null 2>&1 && break
     sleep 2
 done
+# The dns-filtered account's fetch below has the same shape: a run
+# failed it on the machine whose resolvers the set-mode calls above had
+# just restarted, and the fresh retry passed it. Wait for the steady
+# state the same way; a filter that really cannot browse still fails
+# the check.
+for _ in $(seq 1 30); do
+    fetch_as dnskid https://example.com >/dev/null 2>&1 && break
+    sleep 2
+done
 
 section "Filter modes"
 check "root is unrestricted"                    0 fetch https://fedoraproject.org

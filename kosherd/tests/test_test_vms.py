@@ -15,6 +15,9 @@ from pathlib import Path
 import pytest
 
 from kosherd import access, cli, nft, testvm
+# The real one: conftest stands in for testvm._orphans in every test, so
+# no unit test hunts the developer's own running scopes.
+from kosherd.testvm import _orphans as real_orphans
 from kosherd.daemon import Daemon
 from kosherd.policy import Policy, PolicyError, UserPolicy
 
@@ -299,6 +302,9 @@ class FakeProc:
 def manager(tmp_path, monkeypatch):
     monkeypatch.setattr(testvm, "STATE", tmp_path / "testvm.json")
     monkeypatch.setattr(testvm, "service_uid", lambda: TESTVM_UID)
+    # This file describes the orphan hunt itself; put the real one back,
+    # with this fixture's fake run standing in for the live systemd.
+    monkeypatch.setattr(testvm, "_orphans", real_orphans)
     alive = set()
     monkeypatch.setattr(testvm, "_alive", lambda s, uid: s.pid in alive)
     nft_calls = []

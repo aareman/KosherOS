@@ -54,8 +54,14 @@ notification stream on some unrelated site keeps working.
 
 ## What happens to an answer
 
-- Words on the account's list are replaced before the piece reaches the
-  page or the tool.
+- Visible replies follow the account's **Bad language** setting. Choose
+  replacement to keep reading with milder words. Block mode can refuse a reply.
+- Recognized reasoning is separate from the answer. Anthropic thinking,
+  redacted blocks, encrypted reasoning and thought signatures pass through
+  unchanged. A tool that displays those fields may show unfiltered words.
+  In supported unsigned summaries, either active language setting replaces
+  listed words without refusing the answer. This distinction also applies
+  when a coding tool such as OpenCode reads the filter's own tests.
 - An answer that reads as the account's content level is not shown. On
   ChatGPT the page gets a short notice in its place: *This answer was not
   shown. It did not pass the filter set for this account.* Elsewhere the

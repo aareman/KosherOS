@@ -63,6 +63,7 @@ def test_the_guest_is_an_account_every_filter_setter_can_find():
     daemon.impl_SetBlockedCategories(1010, ["adult", "sports"], "")
     daemon.impl_SetMediaLevel(1010, "all", "")
     daemon.impl_SetLanguageFilter(1010, "block", "")
+    daemon.impl_SetFilterAI(1010, False, "")
     daemon.impl_SetYouTube(1010, '{"restrict": "strict"}', "")
     daemon.impl_SetCoverStyle(1010, "skin")
     g = daemon.policy.guest
@@ -75,6 +76,7 @@ def test_the_guest_is_an_account_every_filter_setter_can_find():
     policy_mod.validate(daemon.policy.to_dict())
     again = Policy.from_dict(daemon.policy.to_dict())
     assert again.guest.cover_style == "skin"
+    assert not again.guest.filter_ai
 
     # Off, or a different uid: not an account.
     daemon.policy.guest.enabled = False

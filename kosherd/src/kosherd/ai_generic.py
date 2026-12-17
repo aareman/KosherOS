@@ -70,5 +70,15 @@ class GenericText:
         if isinstance(value, list):
             return [self.clean(item, field, depth + 1) for item in value]
         if isinstance(value, dict):
-            return {key: self.clean(item, str(key), depth + 1) for key, item in value.items()}
+            special = self.filters.protocol_object(value, depth)
+            if special is not None:
+                return special
+            result = {}
+            for key, item in value.items():
+                handled = self.filters.protocol_field(value, key, depth)
+                if handled is not NotImplemented:
+                    result[key] = handled
+                    continue
+                result[key] = self.clean(item, str(key), depth + 1)
+            return result
         return value

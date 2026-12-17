@@ -34,6 +34,7 @@ def client(monkeypatch):
     s3.get_object.return_value = {"Body": io.BytesIO(DATA)}
     monkeypatch.setattr(r2, "urlopen", Mock(side_effect=[
         Response(DATA, 200), Response(DATA[:16], 206)]))
+    monkeypatch.setattr(r2.time, "sleep", Mock())
     return s3
 
 
@@ -73,10 +74,28 @@ def test_corrupt_storage_never_reaches_public_check(client):
     r2.urlopen.assert_not_called()
 
 
-@pytest.mark.parametrize("bad", [True, False])
-def test_public_corruption_and_ignored_ranges_stop_publication(client, bad):
-    r2.urlopen.side_effect = [Response(b"bad" if bad else DATA, 200), Response(DATA, 200)]
-    with pytest.raises(ValueError, match="Public"):
+def test_public_corruption_stops_publication(client):
+    r2.urlopen.side_effect = [Response(b"bad", 200)]
+    with pytest.raises(ValueError, match="Public checksum"):
+        publish(client)
+
+
+def test_a_location_that_ignores_the_first_range_is_asked_again(client):
+    r2.urlopen.side_effect = [Response(DATA, 200), Response(DATA, 200), Response(DATA[:16], 206)]
+    publish(client)
+    assert r2.time.sleep.call_count == 1
+
+
+def test_ranges_that_never_work_stop_publication(client):
+    r2.urlopen.side_effect = [Response(DATA, 200) for _ in range(1 + r2.RANGE_ATTEMPTS)]
+    with pytest.raises(ValueError, match="cannot resume"):
+        publish(client)
+    assert r2.urlopen.call_count == 1 + r2.RANGE_ATTEMPTS
+
+
+def test_wrong_bytes_in_a_range_stop_publication_at_once(client):
+    r2.urlopen.side_effect = [Response(DATA, 200), Response(b"x" * 16, 206)]
+    with pytest.raises(ValueError, match="wrong bytes"):
         publish(client)
 
 

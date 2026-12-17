@@ -60,6 +60,13 @@ in
     pkgs.harfbuzz
   ];
 
+  # POM OS ships podman itself, and podman 6 also reads the host's vendor
+  # /usr/share/containers/storage.conf — which names the root machine's
+  # store (/var/lib/containers), so a rootless build inside this shell was
+  # refused outright on a POM OS computer. No config: the rootless default
+  # is the developer's own store, where the machine's builds already are.
+  env.CONTAINERS_STORAGE_CONF = "/dev/null";
+
   # Everything the local dev loop needs; nothing is installed on the host.
   packages = [
     (python.withPackages (ps: [

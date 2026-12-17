@@ -46,7 +46,7 @@ Routine merges need no input. The same calculated number goes into the
 image and the Git tag. If another release takes that number during a build,
 the job stops rather than tagging different bytes with the wrong version.
 A documentation-only merge can receive a Git tag without a new image.
-The weekly release workflow writes the public GitHub notes.
+Each published Edge installer gets its own notes. Weekly releases summarize changes across builds.
 
 The number reaches the OS, the installer's welcome screen, the ISO's file
 name and the admin app's Updates page. A build made anywhere but CI calls
@@ -160,22 +160,24 @@ second drive is never wiped unseen.
 
 ### Publishing the installer
 
-The **Edge** update channel delivers signed OS images to installed machines.
-Its registry tags can be newer than GitHub's weekly release notes. A signed
-image alone does not create a bootable download.
+After Checks signs a new Edge image and its version tag on `master`,
+it runs **Publish installer or promote to stable** with the exact version.
+The installer job checks the image digest and signature, builds the ISO,
+then verifies the uploaded bytes through R2 and the public download domain.
+It signs the checksums, publishes a GitHub testing prerelease such as
+`edge-v0.33.0` with the changes since the previous Edge installer, and
+updates [the Edge download page](https://downloads.pom-os.com/edge.html).
+The [release history](releases.md) includes the versioned download and SHA-256.
+A tag without a new image never starts an installer build.
 
-For a testing ISO, run **Publish installer or promote to stable** on `master`.
-Select **edge** and leave the version and tested checksum empty. The workflow
-reads the version from the Edge image and checks that its version tag points
-to the same digest. To require a specific Edge build, enter its tag instead.
-The workflow verifies the signed digest, builds
-an installer that follows Edge, and checks the upload through R2 and the
-public domain. It publishes a separate GitHub prerelease such as
-`edge-v0.33.0`. Its ISO, checksum and signature are linked from
-`https://downloads.pom-os.com/edge.html` after publication. This leaves the
-weekly release, the stable channel and the stable download page unchanged.
-Keep the versioned Edge objects while prerelease links are live and bypass
-edge caching for `edge.html` and `edge.json`.
+If publication fails, check the installer job before retrying. An update can
+already be available on installed machines while its ISO is still pending.
+For a manual retry, run the installer workflow on `master`, select **edge**
+and leave the checksum blank. Supply the current signed tag or leave it blank
+to read the version from Edge. Run **Checks** with **Refresh the website**
+selected to refresh the docs after a manual publication. Keep versioned Edge
+objects while prerelease links are live and bypass caching for `edge.html`
+and `edge.json`.
 
 For Stable, select **stable** in the same workflow. Leave the version
 blank for a storage test. It uploads 6 MiB of random data under `checks/`,

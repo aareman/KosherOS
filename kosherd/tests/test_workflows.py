@@ -202,7 +202,7 @@ def test_the_docs_are_rebuilt_in_the_same_run_as_the_release():
     """
     document = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
     docs = document["jobs"]["docs"]
-    assert docs["needs"] == ["release"]
+    assert docs["needs"] == ["release", "edge-installer"]
     assert "always()" in docs["if"], "a skipped release must not skip the docs"
     steps = " ".join(str(step) for step in docs["steps"])
     assert "actions/deploy-pages" in steps and "build-docs.py" in steps
@@ -482,3 +482,36 @@ def test_checks_shares_the_validated_version_and_blocks_a_failed_major():
     assert "github.ref == 'refs/heads/master'" in gate
     assert "inputs.version == '' || needs.image.result == 'success'" in gate
     assert "needs.changes.result == 'success'" in gate
+
+
+def test_edge_installer_is_bound_to_the_signed_build_before_pages():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+    edge = jobs["edge-installer"]
+    assert edge["uses"] == "./.github/workflows/release-stable.yml"
+    assert set(edge["needs"]) == {"changes", "image", "release"}
+    for job in ("image", "release"):
+        assert f"needs.{job}.result == 'success'" in edge["if"]
+    assert "github.ref == 'refs/heads/master'" in edge["if"]
+    assert edge["with"] == {"channel": "edge", "version": "v${{ needs.changes.outputs.version }}"}
+    assert "secrets" not in edge
+    workflow = yaml.safe_load((ROOT / ".github/workflows/release-stable.yml").read_text())
+    inputs = workflow.get("on", workflow.get(True))["workflow_call"]["inputs"]
+    assert set(inputs) == {"channel", "version"}
+    assert all(v["required"] for v in inputs.values())
+    assert "edge-installer" in jobs["docs"]["needs"]
+    assert "!inputs.docs_only" in jobs["release"]["if"]
+    assert "!inputs.docs_only" in next(step for step in jobs["changes"]["steps"]
+                                      if step.get("id") == "filter")["if"]
+    assert "docs_only=true" in (ROOT / ".github/workflows/roundup.yml").read_text()
+
+
+def test_edge_notes_use_the_tag_history_and_are_published_after_verification():
+    steps = yaml.safe_load((ROOT / ".github/workflows/release-stable.yml").read_text())["jobs"]["promote"]["steps"]
+    assert steps[0]["with"]["fetch-depth"] == 0
+    notes = next(step for step in steps if "scripts/release-notes.py" in step.get("run", ""))
+    assert notes["if"] == "inputs.channel == 'edge'"
+    for part in ('refs/tags/$VERSION_TAG', 'edge-v[0-9]*', '--sha "$sha"', '--out edge-notes.md'):
+        assert part in notes["run"]
+    script = (ROOT / "scripts/installer-assets.sh").read_text()
+    assert script.index("cosign verify-blob") < script.index("cat edge-notes.md") < script.index("--draft=false")
+    assert "--draft=false --prerelease --latest=false" in script

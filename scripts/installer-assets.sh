@@ -45,6 +45,9 @@ done
 if [[ ${INSTALLER_CHANNEL:-stable} == edge ]]; then
     if jq -e '.isDraft' release.json >/dev/null; then
         {
+            cat edge-notes.md
+            echo
+            echo "<!-- edge-installer -->"
             echo "This installer follows Edge updates. Use a spare computer and back up your files first."
             echo
             echo "### [Download the Edge x86_64 ISO]($(jq -r .url installer.json))"

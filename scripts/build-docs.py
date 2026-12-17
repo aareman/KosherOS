@@ -44,21 +44,19 @@ REPO = "aareman/pom-os"
 
 
 def releases_from_github() -> list[dict] | None:
+    # Fetch notes with each page. One call per release gets expensive once
+    # every successful Edge build has its own entry.
     try:
         out = subprocess.run(
-            ["gh", "release", "list", "--repo", REPO, "--limit", "200",
-             "--json", "tagName,name,isPrerelease,publishedAt,isLatest"],
+            ["gh", "api", "--paginate", "--slurp", f"repos/{REPO}/releases?per_page=100"],
             check=True, capture_output=True, text=True).stdout
     except (OSError, subprocess.CalledProcessError):
+        if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("GH_TOKEN"):
+            raise  # Never replace the live release history with a shallow checkout.
         return None
-    found = json.loads(out)
-    for release in found:
-        body = subprocess.run(
-            ["gh", "release", "view", release["tagName"], "--repo", REPO,
-             "--json", "body", "--jq", ".body"],
-            check=True, capture_output=True, text=True).stdout
-        release["body"] = body.strip()
-    return found
+    return [{"tagName": r["tag_name"], "name": r["name"], "body": r["body"] or "",
+             "isPrerelease": r["prerelease"], "publishedAt": r["published_at"]}
+            for page in json.loads(out) for r in page if not r["draft"]]
 
 
 def releases_from_git() -> list[dict]:
@@ -204,25 +202,50 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|")
 
 
+def edge_download(release: dict) -> list[str]:
+    """Only link an immutable ISO with the same version and hash as the notes."""
+    tag = release["tagName"]
+    match = re.fullmatch(r"edge-v([0-9]+\.[0-9]+\.[0-9]+)", tag)
+    if not match or not release.get("isPrerelease"):
+        return []
+    version = match[1]
+    body = release.get("body") or ""
+    body = body.split("<!-- edge-installer -->")[-1].replace("\r\n", "\n")
+    checksum = re.search(r"^SHA-256: ([0-9a-f]{64})$", body, re.MULTILINE)
+    if not checksum:
+        return []
+    sha = checksum[1]
+    url = f"https://downloads.pom-os.com/edge/v{version}/{sha}/POM-OS-Edge-{version}-x86_64.iso"
+    if f"]({url})" not in body:
+        return []
+    assets = f"{GITHUB_RELEASES}/download/{tag}"
+    return [f"[Download Edge ISO (x86_64)]({url}) · [Checksum]({assets}/SHA256SUMS) · "
+            f"[Signature]({assets}/SHA256SUMS.bundle) · [Verify](install.md#verify-the-download)",
+            "", f"SHA-256 `{sha}`", ""]
+
+
 def releases_page(found: list[dict]) -> str:
     found = newest_first(found)
     lines = ["# Releases", "",
-             "What recent versions brought. Every merge is also built for the **edge** "
-             "channel, and a person promotes a version that has run well to **stable**. "
-             "Any build can be pinned with `bootc switch ghcr.io/aareman/kosher-linux:vVERSION`; "
-             "every image is signed with cosign. See [deployment](deployment.md) for how "
-             "machines move between versions.", "",
-             f"The newest builds are listed in full and older ones one line each; the "
-             f"complete notes for every build are on [GitHub]({GITHUB_RELEASES}).", ""]
+             "New images are built for the **edge** channel. Test on a spare computer. Installing erases the "
+             "selected disk. **Stable** changes only after hardware testing and manual "
+             "promotion. See [deployment](deployment.md) for channel details.", "",
+             "To pin an image signed with cosign, replace VERSION in "
+             "`bootc switch ghcr.io/aareman/kosher-linux:vVERSION` with its version number.", "",
+             f"The newest releases appear in full, followed by a table of older releases. "
+             f"Read all notes on [GitHub]({GITHUB_RELEASES}).", ""]
     if not found:
         lines += ["_No releases yet._"]
     for release in found[:DETAILED]:
-        parts = digest(release.get("body") or "")
+        parts = digest((release.get("body") or "").partition("<!-- edge-installer -->")[0])
         when = (release.get("publishedAt") or "")[:10]
         meta = [f"`{release['tagName']}`", when,
                 "**stable**" if is_stable(release) else "",
                 "no new image" if parts["no_image"] else ""]
+        if release["tagName"].startswith("edge-v"):
+            meta.append(f"[Testing prerelease]({GITHUB_RELEASES}/tag/{release['tagName']})")
         lines += [f"## {version_of(release)}", "", " · ".join(m for m in meta if m), ""]
+        lines += edge_download(release)
         if parts["bullets"]:
             lines += [f"- {marker} {text}".replace("-  ", "- ", 1)
                       for marker, text in parts["bullets"]]
@@ -238,7 +261,7 @@ def releases_page(found: list[dict]) -> str:
         lines += ["## Earlier releases", "", "| Version | Date | What changed |",
                   "|---|---|---|"]
         for release in older:
-            parts = digest(release.get("body") or "")
+            parts = digest((release.get("body") or "").partition("<!-- edge-installer -->")[0])
             when = (release.get("publishedAt") or "")[:10]
             if parts["bullets"]:
                 marker, text = parts["bullets"][0]
@@ -252,6 +275,8 @@ def releases_page(found: list[dict]) -> str:
             else:
                 summary = "—"
             version = f"`{release['tagName']}`"
+            if release["tagName"].startswith("edge-v"):
+                version = f"[{version}]({GITHUB_RELEASES}/tag/{release['tagName']})"
             if is_stable(release):
                 version += " **stable**"
             lines.append(f"| {version} | {when} | {_cell(summary)} |")

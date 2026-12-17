@@ -125,7 +125,7 @@ def test_only_the_tested_hash_can_advance_stable():
                or "installer_r2.py latest" in step.get("run", "")]
     assert len(changes) == 2
     for step in changes:
-        assert step["if"] == "inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha"
+        assert step["if"] == "inputs.channel == 'stable' && inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha"
 
 
 def test_latest_page_and_manifest_link_the_same_bytes(client, tmp_path):
@@ -141,3 +141,35 @@ def test_latest_page_and_manifest_link_the_same_bytes(client, tmp_path):
     assert SHA.encode() in objects["latest.html"]["Body"]
     assert b"/releases/download/v1.2.3/SHA256SUMS.bundle" in objects["latest.html"]["Body"]
     assert b"github.com/owner/repo/releases/tag/v1.2.3" in objects["latest.html"]["Body"]
+
+
+def test_edge_iso_cannot_replace_stable_download(client, tmp_path):
+    path = tmp_path / "POM-OS-Edge-0.33.0-x86_64.iso"
+    path.write_bytes(DATA)
+    image = "sha256:" + "a" * 64
+    info = r2.manifest(path, "v0.33.0", image, "edge")
+    assert info["url"] == f"{r2.PUBLIC}/edge/v0.33.0/{SHA}/{path.name}"
+    with pytest.raises(ValueError):
+        r2.manifest(path, "v0.33.0", image)
+    with pytest.raises(ValueError):
+        r2.publish_latest(client, "bucket", info, "owner/repo")
+    client.put_object.assert_not_called()
+    r2.publish_latest(client, "bucket", info, "owner/repo", "edge")
+    objects = {call.kwargs["Key"]: call.kwargs["Body"] for call in client.put_object.call_args_list}
+    assert set(objects) == {"edge.json", "edge.html"}
+    assert b"/releases/download/edge-v0.33.0/SHA256SUMS.bundle" in objects["edge.html"]
+    assert b"follows Edge" in objects["edge.html"]
+
+
+def test_edge_is_opt_in_and_cannot_promote_a_tested_checksum():
+    yaml = pytest.importorskip("yaml")
+    workflow = yaml.safe_load((ROOT / ".github/workflows/release-stable.yml").read_text())
+    inputs = workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"]
+    assert inputs["channel"]["default"] == "stable"
+    assert set(inputs["channel"]["options"]) == {"stable", "edge"}
+    build = next(s["run"] for s in workflow["jobs"]["build"]["steps"] if s.get("id") == "build")
+    assert '"$IMAGE:$INSTALLER_CHANNEL"' in build
+    assert 'docker://$IMAGE:edge' in build
+    assert 'if [[ -n "$TESTED_SHA256" ]]' in build.split("edge)")[1].split(";;")[0]
+    edge = next(s for s in workflow["jobs"]["promote"]["steps"] if s.get("run", "").endswith("installer_r2.py edge"))
+    assert edge["if"] == "inputs.channel == 'edge'"

@@ -63,7 +63,7 @@ def probe(client, bucket):
         client.delete_object(Bucket=bucket, Key=key)
 
 
-def manifest(path, version, image):
+def manifest(path, version, image, channel="stable"):
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Expected a version like v1.2.3")
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", image):
@@ -72,23 +72,37 @@ def manifest(path, version, image):
         raise ValueError("Invalid installer filename")
     with path.open("rb") as stream:
         sha = digest(stream)
-    key = f"releases/{version}/{sha}/{path.name}"
+    if channel not in ("stable", "edge"):
+        raise ValueError("Unknown installer channel")
+    if (channel == "edge") != path.name.startswith("POM-OS-Edge-"):
+        raise ValueError("Installer name does not match channel")
+    prefix = "edge" if channel == "edge" else "releases"
+    key = f"{prefix}/{version}/{sha}/{path.name}"
     return dict(version=version, image=image, bytes=path.stat().st_size,
                 sha256=sha, url=f"{PUBLIC}/{key}")
 
 
-def publish_latest(client, bucket, info, repo):
+def publish_latest(client, bucket, info, repo, channel="stable"):
     # Both destinations use the verified manifest. Do not cache the moving pointer.
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         raise ValueError("Invalid repository")
-    release = f"https://github.com/{repo}/releases/tag/{info['version']}"
-    assets = f"https://github.com/{repo}/releases/download/{info['version']}"
+    edge = channel == "edge"
+    prefix = "edge" if edge else "releases"
+    if channel not in ("stable", "edge") or not info["url"].startswith(f"{PUBLIC}/{prefix}/"):
+        raise ValueError("Wrong channel for download page")
+    pointer = "edge" if edge else "latest"
+    label = "Edge testing" if edge else "Stable"
+    warning = "<p>For testing on a spare computer. This installation follows Edge updates.</p>" if edge else ""
+    tag = ("edge-" if edge else "") + info["version"]
+    release = f"https://github.com/{repo}/releases/tag/{tag}"
+    assets = f"https://github.com/{repo}/releases/download/{tag}"
     page = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stable installer {info['version']}</title>
+<title>{label} installer {info['version']}</title>
 <style>body{{max-width:36rem;margin:12vh auto;padding:1rem;background:#fff8f4;
 color:#321323;font:1.2rem/1.6 system-ui}}a{{color:#a00d41}}</style>
-<h1>Stable installer {info['version']}</h1>
+<h1>{label} installer {info['version']}</h1>
+{warning}
 <p><a href="{info['url']}">Download the x86_64 ISO</a> ({info['bytes']:,} bytes)</p>
 <p>SHA-256<br><code style="overflow-wrap:anywhere">{info['sha256']}</code></p>
 <p><a href="{assets}/SHA256SUMS">Checksum file</a> ·
@@ -96,8 +110,8 @@ color:#321323;font:1.2rem/1.6 system-ui}}a{{color:#a00d41}}</style>
 <a href="{release}">Release notes</a></p>
 <p>Verify the download and back up your files before installing.
 Installation erases the selected disk.</p></html>"""
-    for key, data, mime in [("latest.json", json.dumps(info, indent=2) + "\n", "application/json"),
-                            ("latest.html", page, "text/html; charset=utf-8")]:
+    for key, data, mime in [(f"{pointer}.json", json.dumps(info, indent=2) + "\n", "application/json"),
+                            (f"{pointer}.html", page, "text/html; charset=utf-8")]:
         client.put_object(Bucket=bucket, Key=key, Body=data.encode(), ContentType=mime,
                           CacheControl="no-store")
 
@@ -119,7 +133,8 @@ def main(action):
         probe(client, bucket)
         return
     path, = Path("media").glob("*.iso")
-    info = manifest(path, os.environ["VERSION_TAG"], os.environ["IMAGE_DIGEST"])
+    channel = os.environ.get("INSTALLER_CHANNEL", "stable")
+    info = manifest(path, os.environ["VERSION_TAG"], os.environ["IMAGE_DIGEST"], channel)
     if info["sha256"] != os.environ["ISO_SHA256"]:
         raise ValueError("Installer changed in transit")
     if action == "upload":
@@ -129,10 +144,10 @@ def main(action):
         Path("SHA256SUMS").write_text(f"{info['sha256']}  {path.name}\n"
                                       f"# {info['version']} {info['image']}\n")
         print(info["url"], info["bytes"], "bytes")
-    elif action == "latest":
+    elif (action, channel) in (("latest", "stable"), ("edge", "edge")):
         if json.loads(Path("installer.json").read_text()) != info:
             raise ValueError("Manifest changed")
-        publish_latest(client, bucket, info, os.environ["GITHUB_REPOSITORY"])
+        publish_latest(client, bucket, info, os.environ["GITHUB_REPOSITORY"], channel)
     else:
         raise ValueError("Unknown action")
 

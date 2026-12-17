@@ -55,7 +55,7 @@ called.
 commit's own tag and the version's tag, signed twice with cosign: with the
 POM OS key, which is the signature every machine checks, and keyless,
 which records the build in the public transparency log. `stable` is
-never built by a push. The "Promote to stable" workflow, run by hand with a
+never built by a push. The "Publish installer or promote to stable" workflow, run by hand with a
 version tag, verifies the signature on that version's image came from this
 repository's CI, copies the same image to `:stable` and `:latest` without
 rebuilding, and marks the release as the stable one. What families run is
@@ -150,7 +150,22 @@ second drive is never wiped unseen.
 
 ### Publishing the installer
 
-In Actions, choose **Promote to stable** on `master`. Leave the version
+The **Edge** update channel delivers signed OS images to installed machines.
+Its registry tags can be newer than GitHub's weekly release notes. A signed
+image alone does not create a bootable download.
+
+For a testing ISO, run **Publish installer or promote to stable** on `master`.
+Select **edge**, enter the version tag of the current Edge image and leave
+the tested checksum empty. The job verifies the digest against Edge, builds
+an installer that follows Edge, and checks the upload through R2 and the
+public domain. It publishes a separate GitHub prerelease such as
+`edge-v0.33.0`. Its ISO, checksum and signature are linked from
+`https://downloads.pom-os.com/edge.html` after publication. This leaves the
+weekly release, the stable channel and the stable download page unchanged.
+Keep the versioned Edge objects while prerelease links are live and bypass
+edge caching for `edge.html` and `edge.json`.
+
+For Stable, select **stable** in the same workflow. Leave the version
 blank for a storage test. It uploads 6 MiB of random data under `checks/`,
 checks both R2 and the public URL, tests a range request, then deletes the
 object. That run cannot promote a release. Enter a version tag alone to

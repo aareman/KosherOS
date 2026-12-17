@@ -27,11 +27,8 @@ _shared_client = None
 def _client():
     """The one daemon client for this command.
 
-    It opens the administrator session before its first call that needs
-    one, so a command that reads a setting and then changes it asks for
-    the password once: polkit keeps an answer per action, and a read
-    followed by a change was two prompts on any account that is not an
-    administrator's. Root needs no session; kosherd does not ask root.
+    An ordinary unlock covers multiple calls on this connection. Each
+    protected change still requires a separate system confirmation.
     """
     global _shared_client
     if _shared_client is None:
@@ -46,23 +43,27 @@ def _approver_prompt(approver: dict) -> str:
     return f"{who}'s password, to approve this: " if who else "Guardian password: "
 
 
-def _guardian_pw(args, *, first: bool = False, fresh: bool = False) -> str:
-    """The guardian's approval, when this account needs one. A
-    --guardian-password goes along with the call that is made; otherwise
-    each person who has to approve is asked here, and the call carries
-    nothing. `first` is for calls that take no password of their own, and
-    `fresh` for changing the guardian, which takes a new approval."""
-    given = getattr(args, "guardian_password", None)
-    if given and not first and not fresh:
-        return given
+def _interactive_password(prompt: str) -> str:
+    """Fail closed if getpass would fall back to reading an echoed pipe."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            return getpass.getpass(prompt)
+        except (getpass.GetPassWarning, EOFError) as exc:
+            raise policy_mod.PolicyError("Guardian approval requires an interactive terminal") from exc
+
+
+def _guardian_pw(args, *, fresh: bool = False) -> str:
+    """Verify approvers on this command's connection before sending a change."""
     c = _client()
     if not c.guardian_enabled():
         return ""
     needed = c.guardian_needed()
     waiting = needed["everyone"] if fresh else needed["approvers"]
     for approver in waiting:
-        c.approve(approver["uid"], given if given and len(waiting) == 1
-                  else getpass.getpass(_approver_prompt(approver)))
+        c.approve(approver["uid"], _interactive_password(_approver_prompt(approver)))
     return ""
 
 
@@ -95,7 +96,7 @@ def cmd_disk_tpm(args) -> int:
         if not console.secret_terminal():
             print("TPM enrollment needs a direct terminal for the disk password.", file=sys.stderr)
             return 1
-        _guardian_pw(args, first=True)
+        _guardian_pw(args)
         c.enroll_disk_tpm(console.ask_secret("Disk password or saved recovery key: "))
         print("Automatic unlock enrolled for this boot. Keep your recovery key.")
     return 0
@@ -459,7 +460,7 @@ def cmd_set_whitelist(args) -> int:
 
 
 def cmd_create_user(args) -> int:
-    _guardian_pw(args, first=True)
+    _guardian_pw(args)
     uid = _client().create_user(args.username, args.full_name or args.username, args.mode)
     print(f"created {args.username} (uid {uid}, mode {args.mode})")
     return 0
@@ -474,7 +475,7 @@ def cmd_guest(args) -> int:
 
 
 def cmd_adopt(args) -> int:
-    _guardian_pw(args, first=True)
+    _guardian_pw(args)
     uid = _client().adopt_user(args.username, args.mode)
     print(f"adopted {args.username} (uid {uid}, mode {args.mode})")
     return 0
@@ -1515,7 +1516,7 @@ def cmd_advanced(args) -> int:
 
 
 def cmd_captive(args) -> int:
-    _guardian_pw(args, first=True)
+    _guardian_pw(args)
     _client().set_captive_mode(args.uid, args.minutes)
     print(f"captive-portal window open for uid {args.uid} ({args.minutes}m)")
     return 0
@@ -1612,7 +1613,7 @@ def cmd_guardian(args) -> int:
                 return 1
         _guardian_pw(args, fresh=True)
         agreed = {os.getuid(), *(a["uid"] for a in c.guardian_needed()["everyone"])}
-        passwords = {users[name]: getpass.getpass(f"{name}'s password, to agree to this: ")
+        passwords = {users[name]: _interactive_password(f"{name}'s password, to agree to this: ")
                      for name in (args.guarded, args.guardian) if users[name] not in agreed}
         c.set_guardian_accounts(users[args.guarded], users[args.guardian], args.two_way,
                                 passwords)
@@ -1621,11 +1622,11 @@ def cmd_guardian(args) -> int:
         old = ""
         guardian = c.get_policy()["guardian"]
         if guardian["enabled"] and not guardian.get("guards"):
-            old = getpass.getpass("Current guardian password: ")
+            old = _interactive_password("Current guardian password: ")
         else:
             _guardian_pw(args, fresh=True)
-        new = getpass.getpass("New guardian password: ")
-        if new != getpass.getpass("Repeat new guardian password: "):
+        new = _interactive_password("New guardian password: ")
+        if new != _interactive_password("Repeat new guardian password: "):
             print("passwords do not match", file=sys.stderr)
             return 1
         c.set_guardian_password(old, new)
@@ -1838,13 +1839,13 @@ def main(argv: list[str] | None = None) -> int:
                        help="may an account use nix, devbox and devenv itself (and the registries)")
     s.add_argument("uid", type=int)
     s.add_argument("state", choices=["on", "off"])
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_developer_tools)
 
     s = sub.add_parser("lan-sites", help="home-network web devices an account may reach")
     s.add_argument("uid", type=int)
     s.add_argument("hosts", nargs="*", help="exact device names or addresses; 'none' clears")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_lan_sites)
 
     s = sub.add_parser("ssh-in",
@@ -1852,7 +1853,7 @@ def main(argv: list[str] | None = None) -> int:
                             "with a key")
     s.add_argument("uid", type=int)
     s.add_argument("state", choices=["on", "off"])
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_ssh_in)
 
     s = sub.add_parser("test-vms",
@@ -1860,7 +1861,7 @@ def main(argv: list[str] | None = None) -> int:
                             "with a network of their own")
     s.add_argument("uid", type=int)
     s.add_argument("state", choices=["on", "off"])
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_test_vms)
 
     s = sub.add_parser("test-vm",
@@ -1884,7 +1885,7 @@ def main(argv: list[str] | None = None) -> int:
                             "is on approved sites only")
     s.add_argument("action", nargs="?", default="list", choices=["list", "add", "remove"])
     s.add_argument("hosts", nargs="*")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_build_sources)
 
     s = sub.add_parser("network",
@@ -1892,7 +1893,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("uid", type=int)
     s.add_argument("--video-calls", choices=["on", "off"])
     s.add_argument("--extra-ports", help="comma-separated TCP ports, or 'none'")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_network)
 
     s = sub.add_parser("ssh", help="which other machines an account may ssh to (#257)")
@@ -1900,39 +1901,39 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--hosts", help="comma-separated names, addresses, ranges or 'tailnet', "
                                    "each with :PORT if not 22; or 'none'")
     s.add_argument("--anywhere", choices=["on", "off"])
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_ssh)
 
     s = sub.add_parser("set-mode", help="change a user's filter mode")
     s.add_argument("uid", type=int)
     s.add_argument("mode", choices=policy_mod.MODES)
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_set_mode)
 
     s = sub.add_parser("set-whitelist", help="replace a user's whitelist")
     s.add_argument("uid", type=int)
     s.add_argument("domains", nargs="*")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_set_whitelist)
 
     s = sub.add_parser("create-user", help="create a managed user account")
     s.add_argument("username")
     s.add_argument("mode", choices=policy_mod.MODES)
     s.add_argument("--full-name")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_create_user)
 
     s = sub.add_parser("guest", help="enable/disable and configure the guest account")
     s.add_argument("action", choices=["enable", "disable"])
     s.add_argument("--mode", choices=policy_mod.MODES, default="whitelist")
     s.add_argument("domains", nargs="*", help="guest whitelist (whitelist mode)")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_guest)
 
     s = sub.add_parser("adopt", help="bring an existing user under filter management")
     s.add_argument("username")
     s.add_argument("mode", choices=policy_mod.MODES)
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_adopt)
 
     s = sub.add_parser("rules", help="URL rules: block, allow, pictures or bypass (filtered mode)")
@@ -1943,13 +1944,13 @@ def main(argv: list[str] | None = None) -> int:
                         "nothing on it")
     s.add_argument("pattern", nargs="?", default="",
                    help="URL pattern, or the rule number for 'remove'")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_rules)
 
     s = sub.add_parser("admin", help="grant or revoke administrator rights")
     s.add_argument("action", choices=["grant", "revoke"])
     s.add_argument("uid", type=int)
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_admin)
 
     s = sub.add_parser("group", aliases=["profile"],
@@ -1962,7 +1963,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="account uid (set/save); the group key for delete")
     s.add_argument("profile", nargs="?", default="",
                    help="group key (set) or name (save); `none` takes the account out")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_profile)
 
     s = sub.add_parser("words", help="add or remove a few entries from a list")
@@ -1973,7 +1974,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--level", choices=["immodest", "suggestive", "nsfw"],
                    help="how bad it is (content list)")
     s.add_argument("--weight", type=int, help="how much evidence it is worth")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_words)
 
     s = sub.add_parser("lists", help="what the filter is actually holding")
@@ -1983,7 +1984,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("action", choices=["show", "set"])
     s.add_argument("username", nargs="?", default="")
     s.add_argument("bundles", nargs="*", help="keys to switch on (none switches all off)")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_site_lists)
 
     s = sub.add_parser("activity", help="what the filter did, newest first")
@@ -1996,19 +1997,19 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("request_id", nargs="?", default="")
     s.add_argument("--whole-site", action="store_true",
                    help="allow the whole site, not just the page")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_requests)
 
     s = sub.add_parser("media", help="how much of the web's imagery to hide")
     s.add_argument("uid", type=int)
     s.add_argument("level", choices=list(policy_mod.MEDIA_LEVELS))
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_media)
 
     s = sub.add_parser("language", help="what to do about bad language")
     s.add_argument("uid", type=int)
     s.add_argument("setting", choices=["off", "substitute", "block"])
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_language)
 
     s = sub.add_parser("adblock", help="block ads and trackers for every account (like a Pi-hole)")
@@ -2016,7 +2017,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="on/off for everyone; allowed lists the hosts it leaves reachable; "
                         "allow/disallow HOST... change that list")
     s.add_argument("hosts", nargs="*")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_adblock)
 
     s = sub.add_parser("cover", help="how a user's covered pictures look")
@@ -2039,7 +2040,7 @@ def main(argv: list[str] | None = None) -> int:
                         "'blocked' or 'categories' (the blocked kinds decide)")
     s.add_argument("uid", type=int, nargs="?", default=0)
     s.add_argument("value", nargs="?", default="")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_youtube)
 
     s = sub.add_parser("youtube-search",
@@ -2057,7 +2058,7 @@ def main(argv: list[str] | None = None) -> int:
                         "for 'install' the app to install for that account, "
                         "for 'approve'/'unapprove' the app to allow for that account "
                         "alone (nixpkgs#syncthing), for 'syncthing-lan' on|off")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_apps)
 
     s = sub.add_parser("store", help="what is installed from the Store, and updates")
@@ -2072,14 +2073,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("uid", type=int, nargs="?", default=0)
     s.add_argument("action", choices=["list", "block", "allow", "clear", "available"])
     s.add_argument("categories", nargs="*", default=[])
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_categories)
 
     s = sub.add_parser("portal", help="enrol with, or check, a remote portal")
     s.add_argument("action", choices=["status", "enrol", "unenrol"])
     s.add_argument("value", nargs="?", default="", help="portal URL when enrolling")
     s.add_argument("--code", help="one-time enrolment code")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_portal)
 
     s = sub.add_parser("system",
@@ -2093,7 +2094,7 @@ def main(argv: list[str] | None = None) -> int:
                         "list them); with 'try': a pull request number or a "
                         "tag to run while keeping the current version, or "
                         "'done' to return to the kept one")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_system)
 
     s = sub.add_parser("sync", help="pull policy from the portal now")
@@ -2124,20 +2125,20 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("uid", type=int)
     s.add_argument("minutes", type=int, choices=range(1, 11), nargs="?", default=5,
                    help="web-only sign-in window, 1-10 minutes (default: 5)")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_captive)
 
     s = sub.add_parser("tailscale", help="this computer's Tailscale sign-in")
     s.add_argument("action", nargs="?", default="status",
                    choices=["status", "sign-in", "sign-out"])
     s.add_argument("--json", action="store_true", help="status as JSON")
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_tailscale)
 
     s = sub.add_parser("advanced", help="Tailscale, Syncthing and key remapping, off until switched on")
     s.add_argument("feature", nargs="?", choices=["tailscale", "syncthing", "keyd"])
     s.add_argument("value", nargs="?", choices=["on", "off"])
-    s.add_argument("--guardian-password")
+    s.add_argument("--guardian-password", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_advanced)
 
     s = sub.add_parser("guardian", help="who approves changes to accounts and filtering: "
@@ -2184,6 +2185,11 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=cmd_render_dnsmasq)
 
     args = p.parse_args(argv)
+    # Keep empty placeholders for existing provisioners. First boot creates
+    # the initial secret and cannot approve changes after setup closes.
+    if args.func is not cmd_setup and getattr(args, "guardian_password", None):
+        print("Enter the Guardian password at the prompt, not on the command line.", file=sys.stderr)
+        return 1
     try:
         return args.func(args)
     except policy_mod.PolicyError as e:

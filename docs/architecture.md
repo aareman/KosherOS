@@ -50,12 +50,16 @@ prompt, so desktop components do not pop a password dialog nothing could
 satisfy.
 
 The one privileged surface is **kosherd**, a root daemon with a D-Bus API.
-Members of the `kosher-admin` group hold its `org.kosherlinux.*` polkit
-actions from their own signed-in session, so an administrator is never
-asked for a password to manage accounts, install apps, connect Wi-Fi or
-apply updates. On any other account those actions ask for an
-administrator's password once, through GNOME's own polkit agent, and the
-daemon keeps a sliding session so nothing prompts again that sitting.
+For ordinary actions, the signed-in administrator can use the app directly.
+Other accounts unlock it with an administrator's password through polkit.
+The daemon keeps this unlock on the calling D-Bus connection.
+
+**Protected changes** also require a fresh system prompt for each operation,
+even for a signed-in administrator with POM OS Admin open. Check the operation
+and cancel unexpected prompts. This applies to Admin, `kosherctl` and direct
+D-Bus calls. Without a suitable polkit agent the change is refused. Root
+retains its existing system maintenance exemption from polkit. Guardian
+requirements still apply to root.
 
 A short list of everyday settings is granted back to administrators without
 a prompt, time zone, language, device name, joining a Wi-Fi network,
@@ -90,7 +94,13 @@ guardian's approval. That includes another administrator, root, and a family
 member's account where POM OS Admin was unlocked with an administrator's
 password, because polkit does not say whose password was typed.
 
-An approval covers further changes for fifteen minutes after the last one.
+Guardian approval covers the same connection for fifteen minutes after
+the last protected change. Closing that connection ends its approval.
+A new `kosherctl` process cannot borrow approval from Admin or a previous
+command. Enter the Guardian password at the terminal prompt. Passing it in
+a command argument is disabled for changes after setup. This separates
+clients but cannot establish who typed a command or isolate an agent that
+already has root access.
 Changing the guardian itself always takes an approval of its own. Five wrong
 passwords lock that guardian out for fifteen minutes. Setting up a guardian
 account takes the login password of the other administrator as their

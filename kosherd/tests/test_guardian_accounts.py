@@ -80,11 +80,13 @@ def home(tmp_path, monkeypatch):
     d._accounts_delete_user = lambda uid: d.created.append(-uid)
     d.shadow = shadow
 
-    def call(uid, method, *args):
+    d.authorize = lambda *_a: None
+
+    def call(uid, method, *args, sender=":1.1"):
         monkeypatch.setattr(daemon_mod.auth, "caller_uid", lambda *_a: uid)
-        monkeypatch.setattr(daemon_mod.auth, "require", lambda *_a: None)
+        monkeypatch.setattr(daemon_mod.auth, "require", d.authorize)
         invocation = Invocation()
-        d._handle_call(None, ":1.1", "/", "", method, Params(*args), invocation)
+        d._handle_call(None, sender, "/", "", method, Params(*args), invocation)
         return invocation.error
 
     d.call = call
@@ -312,14 +314,16 @@ def test_an_administrator_outside_it_can_be_removed(home):
 def test_the_apps_are_told_whose_password_to_ask_for(home):
     two_way(home)
 
-    def needed(uid):
-        return json.loads(home.impl_GuardianNeeded(_uid=uid).unpack()[0])
+    def needed(uid, sender=":1.1"):
+        with home.sessions.caller(sender):
+            return json.loads(home.impl_GuardianNeeded(_uid=uid).unpack()[0])
 
     assert needed(AVI)["mode"] == "account" and needed(AVI)["minutes"] == 15
     assert needed(AVI)["approvers"] == [{"uid": DINA, "username": "dina"}]
     assert [a["username"] for a in needed(CHILD)["approvers"]] == ["avi", "dina"]
     home.call(AVI, "VerifyGuardian", PASSWORDS[DINA])
     assert needed(AVI)["approvers"] == []
+    assert needed(AVI, ":1.2")["approvers"] == [{"uid": DINA, "username": "dina"}]
     assert needed(AVI)["everyone"] == [{"uid": DINA, "username": "dina"}]
 
 
@@ -380,3 +384,80 @@ def test_every_call_that_takes_the_guardian_first_is_also_gated_and_on_the_bus()
                                            "FinishSetupWithGuardianAccount"}:
         assert f'<method name="{method}"' in daemon_mod.INTROSPECTION_XML
         assert hasattr(Daemon, f"impl_{method}")
+
+
+def test_another_connection_cannot_spend_the_same_users_approval(home):
+    one_way(home)
+    assert home.call(AVI, "Unlock") is None
+    assert home.call(AVI, "VerifyGuardian", PASSWORDS[DINA]) is None
+    checks = []
+    home.authorize = lambda _conn, sender, action, *args: checks.append((sender, action))
+    error = home.call(AVI, "SetFilterMode", CHILD, "dnsfilter", "", sender=":1.2")
+    assert "approval of dina" in error
+    assert (":1.2", access.ACTIONS["SetFilterMode"]) in checks
+    assert home.mode(AVI, "dnsfilter") is None
+    assert home.mode(AVI, "filtered") is None
+    assert checks.count((":1.1", daemon_mod.auth.CONFIRM_PROTECTED)) == 2
+
+
+def test_cancelling_the_system_prompt_stops_an_unlocked_admin_even_without_guardian(home):
+    assert home.call(AVI, "Unlock") is None
+
+    def cancel(_conn, _sender, action, operation):
+        assert action == daemon_mod.auth.CONFIRM_PROTECTED
+        assert operation == "SetFilterMode"
+        raise daemon_mod.auth.NotAuthorized("cancelled")
+
+    home.authorize = cancel
+    assert home.mode(AVI, "dnsfilter") == "cancelled"
+    assert home.policy.user(CHILD).mode == "filtered"
+    assert home.call(AVI, "Status") is None
+
+
+def test_two_real_bus_clients_share_a_uid_but_no_approval(home, monkeypatch):
+    import shutil
+    import time
+
+    from gi.repository import Gio, GLib
+
+    if not shutil.which("dbus-daemon"):
+        pytest.skip("needs dbus-daemon for a private bus")
+    monkeypatch.setattr(daemon_mod.auth, "require", lambda *_: None)
+    home.policy.guardian_enabled = True
+    monkeypatch.setattr(home.guardian, "verify", lambda password: password == "example")
+    bus = Gio.TestDBus.new(Gio.TestDBusFlags.NONE)
+    bus.up()
+    connections = []
+    try:
+        for _ in range(3):
+            connections.append(Gio.DBusConnection.new_for_address_sync(
+                bus.get_bus_address(), Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+                | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None))
+        server, app, cli = connections
+        node = Gio.DBusNodeInfo.new_for_xml(daemon_mod.INTROSPECTION_XML)
+        iface = "org.kosherlinux.Daemon1.Session"
+        server.register_object(daemon_mod.OBJECT_PATH, node.lookup_interface(iface),
+                               home._handle_call, None, None)
+
+        def call(client, method, params=None):
+            results = []
+            client.call(server.get_unique_name(), daemon_mod.OBJECT_PATH, iface, method, params,
+                        None, Gio.DBusCallFlags.NONE, 2000, None, lambda c, r: results.append(r))
+            end = time.monotonic() + 5
+            while not results and time.monotonic() < end:
+                GLib.MainContext.default().iteration(False)
+                time.sleep(0.005)
+            assert results, method
+            return client.call_finish(results[0]).unpack()
+
+        call(app, "Unlock")
+        call(app, "VerifyGuardian", GLib.Variant("(s)", ("example",)))
+        assert call(app, "Status")[::2] == (True, True)
+        assert call(cli, "Status")[::2] == (False, False)
+        call(cli, "Unlock")
+        assert call(cli, "Status")[::2] == (True, False)
+        assert call(app, "Status")[::2] == (True, True)
+    finally:
+        for connection in connections:
+            connection.close_sync(None)
+        bus.down()

@@ -62,3 +62,16 @@ def test_the_admin_app_lets_another_account_try_with_an_admins_password():
     # The unlock call is made whether or not the account is an admin.
     assert unlock.count("self.client.unlock") == 1
     assert "return\n" not in unlock.split("def on_done")[0]
+
+
+def test_protected_confirmation_always_challenges_before_the_admin_exemption():
+    import xml.etree.ElementTree as ET
+
+    text = ADMIN.read_text()
+    name = "org.kosherlinux.confirm-protected"
+    assert text.index(name) < text.index('subject.isInGroup("kosher-admin")')
+    assert "return polkit.Result.AUTH_ADMIN;" in _branch(text, name, "}")
+    policy = ET.parse(ROOT / "os-image/files/usr/share/polkit-1/actions/org.kosherlinux.policy")
+    defaults = policy.find(f".//action[@id='{name}']/defaults")
+    assert defaults.findtext("allow_active") == "auth_admin"
+    assert defaults.findtext("allow_inactive") == defaults.findtext("allow_any") == "no"

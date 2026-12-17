@@ -24,6 +24,7 @@ from .access import (  # noqa: E402,F401
     ACTION_USE_STORE,
 )
 
+CONFIRM_PROTECTED = "org.kosherlinux.confirm-protected"
 _ALLOW_USER_INTERACTION = 1
 
 
@@ -31,12 +32,13 @@ class NotAuthorized(Exception):
     pass
 
 
-def require(connection: Gio.DBusConnection, sender: str, action_id: str) -> None:
+def require(connection: Gio.DBusConnection, sender: str, action_id: str,
+            operation: str = "") -> None:
     """Raise NotAuthorized unless polkit authorizes `sender` for `action_id`.
 
     Interactive: on an account that is not an administrator's, polkit pops
     the desktop auth agent for an administrator's password — the call blocks
-    until answered. An administrator's own session is answered at once.
+    until answered. Protected changes also challenge administrators.
     """
     # A caller already running as root has full control of the machine; a
     # polkit check adds nothing. This is also what makes kosherctl usable
@@ -45,12 +47,17 @@ def require(connection: Gio.DBusConnection, sender: str, action_id: str) -> None
     if caller_uid(connection, sender) == 0:
         return
     subject = ("system-bus-name", {"name": GLib.Variant("s", sender)})
+    details = {}
+    if action_id == CONFIRM_PROTECTED:
+        details["polkit.message"] = (
+            f"Approve this protected POM OS change ({operation})? "
+            "Cancel if you did not request it.")
     result = connection.call_sync(
         "org.freedesktop.PolicyKit1",
         "/org/freedesktop/PolicyKit1/Authority",
         "org.freedesktop.PolicyKit1.Authority",
         "CheckAuthorization",
-        GLib.Variant("((sa{sv})sa{ss}us)", (subject, action_id, {}, _ALLOW_USER_INTERACTION, "")),
+        GLib.Variant("((sa{sv})sa{ss}us)", (subject, action_id, details, _ALLOW_USER_INTERACTION, "")),
         GLib.VariantType("((bba{ss}))"),
         Gio.DBusCallFlags.NONE,
         -1,  # polkit interaction can be slow; no timeout

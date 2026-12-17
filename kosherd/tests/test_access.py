@@ -369,3 +369,11 @@ def test_the_store_lists_what_is_installed_without_a_password():
     assert ACTIONS["ListMyInstalledDetails"] == access.ACTION_USE_STORE
     assert "ListMyInstalledDetails" in access.UID_AWARE
     assert ACTIONS["GetPolicy"] == access.ACTION_READ_CONFIG
+
+
+def test_protected_confirmations_survive_an_unlocked_session():
+    for method in GUARDIAN_GATED | {"SetGuardianPassword"}:
+        assert evaluate(method, **UNLOCKED).confirm_change
+        assert evaluate(method, **LOCKED).confirm_change
+    for method in ("GetPolicy", "Status", "GuardianNeeded", "Unlock", "VerifyGuardian"):
+        assert not evaluate(method, **UNLOCKED).confirm_change

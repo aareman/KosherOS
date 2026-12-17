@@ -60,6 +60,6 @@ def test_client_preserves_the_guardian_argument():
 def test_cli_can_clear_the_exception(monkeypatch):
     calls = []
     monkeypatch.setattr(cli, "_client", lambda: SimpleNamespace(
-        set_lan_hosts=lambda *args: calls.append(args)))
-    assert cli.main(["lan-sites", "1001", "none", "--guardian-password", "proof"]) == 0
-    assert calls == [(1001, [], "proof")]
+        guardian_enabled=lambda: False, set_lan_hosts=lambda *args: calls.append(args)))
+    assert cli.main(["lan-sites", "1001", "none"]) == 0
+    assert calls == [(1001, [], "")]

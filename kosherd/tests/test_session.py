@@ -72,3 +72,22 @@ def test_seconds_remaining():
     s.unlock(1000)
     clock.advance(300)
     assert s.seconds_remaining(1000) == 600
+
+
+def test_disconnect_and_revoke_cover_fresh_approvals_too():
+    s, _ = store()
+    with s.caller(":1.4"):
+        s.unlock(1000)
+        s.grant_guardian(1000)
+        with s.caller(":1.5"):
+            assert not s.is_unlocked(1000)
+            assert not s.has_guardian(1000, fresh=True)
+            s.grant_guardian(1000)
+        assert s.has_guardian(1000, fresh=True)
+        s.disconnect(":1.4")
+        assert not s.is_unlocked(1000)
+        assert not s.has_guardian(1000)
+        assert not s.has_guardian(1000, fresh=True)
+        s.forget_guardians()
+    with s.caller(":1.5"):
+        assert not s.has_guardian(1000)

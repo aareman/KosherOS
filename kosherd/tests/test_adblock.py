@@ -374,9 +374,11 @@ def _adblock(*argv):
 def test_on_and_off_still_work(monkeypatch):
     client = _AdblockClient()
     monkeypatch.setattr(cli, "_client", lambda: client)
-    assert _adblock("off", "--guardian-password", "pw") == 0
+    assert _adblock("off", "--guardian-password", "pw") == 1
+    assert not client.calls
+    assert _adblock("off") == 0
     assert _adblock("on") == 0
-    assert client.calls == [("set", False, "pw"), ("set", True, "")]
+    assert client.calls == [("set", False, ""), ("set", True, "")]
 
 
 def test_allow_adds_to_what_was_there_and_disallow_takes_it_back(monkeypatch, capsys):

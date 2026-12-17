@@ -5,11 +5,14 @@ import os
 import re
 import secrets
 import sys
+import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 USER_AGENT = "POM-OS-Release-Check/1.0 (+https://pom-os.com/)"
 PART = 64 * 1024**2
+RANGE_ATTEMPTS = 6
+RANGE_WAIT = 5  # seconds
 PUBLIC = "https://downloads.pom-os.com"
 
 
@@ -47,9 +50,19 @@ def upload(client, bucket, key, source, sha, part_size=PART):
             raise ValueError("Public checksum mismatch or unexpected redirect")
     request.add_header("Range", "bytes=0-15")
     source.seek(0)
-    with urlopen(request, timeout=60) as response:
-        if response.status != 206 or response.read(17) != source.read(16):
-            raise ValueError("Public download cannot resume")
+    start = source.read(16)
+    # A Cloudflare location answers its first range request for a file too
+    # large to cache with the whole file, and honors ranges after that.
+    for attempt in range(RANGE_ATTEMPTS):
+        if attempt:
+            time.sleep(RANGE_WAIT)
+        with urlopen(request, timeout=60) as response:
+            if response.status == 206:
+                if response.read(17) != start:
+                    raise ValueError("Public download resumes with the wrong bytes")
+                return
+        print(f"Range request {attempt + 1} of {RANGE_ATTEMPTS} got the whole file.")
+    raise ValueError("Public download cannot resume")
 
 
 def probe(client, bucket):

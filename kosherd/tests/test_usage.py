@@ -43,6 +43,19 @@ def test_a_tally_writes_one_line_per_account_and_day(tmp_path):
     assert len((tmp_path / "proxy.usage").read_text().splitlines()) == 2
 
 
+def test_a_tally_keeps_media_time_apart_from_web_time(tmp_path):
+    tally = usage.Tally("proxy", spool=tmp_path)
+    tally.latency(1002, 0.004)
+    tally.latency(1002, 0.300, media=True)
+    assert tally.flush()
+    [line] = [json.loads(x) for x in (tmp_path / "proxy.usage").read_text().splitlines()]
+    assert sum(line["lat"]) == 2 and line["lat_ms"] == 304
+    assert sum(line["media_lat"]) == 1 and line["media_lat_ms"] == 300
+    # Only the media bucket is marked, so the page can subtract it.
+    assert line["media_lat"][usage.bucket_of(300)] == 1
+    assert line["lat"][usage.bucket_of(4)] == 1
+
+
 def test_a_full_spool_keeps_the_counts_in_memory(tmp_path, monkeypatch):
     monkeypatch.setattr(usage, "MAX_SPOOL_BYTES", 10)
     tally = usage.Tally("proxy", spool=tmp_path)
@@ -158,6 +171,52 @@ def test_filter_time_reads_as_average_median_and_95th():
     slow = usage.empty()
     slow["lat"][-1] = 1
     assert usage.summarise(slow)["p95_ms"] == usage.SLOWEST_MS
+
+
+def test_report_separates_web_and_media_timing():
+    entry = usage.empty()
+    for ms, media in ((2, False), (5, False), (100, True), (400, True)):
+        entry["lat"][usage.bucket_of(ms)] += 1
+        entry["lat_ms"] += ms
+        if media:
+            entry["media_lat"][usage.bucket_of(ms)] += 1
+            entry["media_lat_ms"] += ms
+    numbers = usage.summarise(entry)
+    assert numbers["web"]["timed"] == 2
+    assert numbers["web"]["avg_ms"] == 3.5
+    assert numbers["web"]["p50_ms"] == 2
+    assert numbers["web"]["p95_ms"] == 5
+    assert numbers["media"]["timed"] == 2
+    assert numbers["media"]["avg_ms"] == 250.0
+    assert numbers["media"]["p50_ms"] == 100
+    assert numbers["media"]["p95_ms"] == 500
+    # The combined numbers stay for older admin apps.
+    assert numbers["timed"] == 4 and numbers["p50_ms"] == 5
+
+    # A store from before media was split reports everything as web, with
+    # no invented media requests.
+    old = usage.summarise({"requests": 1, "lat": entry["lat"], "lat_ms": 507})
+    assert old["media"]["timed"] == 0 and old["media"]["lat"] == [0] * usage.BUCKETS
+    assert old["web"]["timed"] == 4 and old["web"]["avg_ms"] == numbers["avg_ms"]
+    # A malformed line cannot make the web histogram negative.
+    bad = usage.summarise({"lat": [1] + [0] * (usage.BUCKETS - 1),
+                           "lat_ms": 1,
+                           "media_lat": [9] + [0] * (usage.BUCKETS - 1),
+                           "media_lat_ms": 99})
+    assert bad["media"]["lat"] == [1] + [0] * (usage.BUCKETS - 1)
+    assert bad["web"]["lat"] == [0] * usage.BUCKETS
+    assert bad["media"]["avg_ms"] == 1.0
+
+
+def test_a_fold_merges_media_timing(tmp_path):
+    spool, store_path = tmp_path / "spool", tmp_path / "usage.json"
+    spool.mkdir()
+    _line(spool, _day(0), 1002, requests=1, lat=[1] + [0] * 12,
+          lat_ms=1, media_lat=[0, 1] + [0] * 11, media_lat_ms=2)
+    usage.fold(spool=spool, path=store_path, now=NOON)
+    entry = usage.load(store_path)["days"][_day(0)]["1002"]
+    assert entry["media_lat"] == [0, 1] + [0] * 11
+    assert entry["media_lat_ms"] == 2
 
 
 def test_the_daemon_folds_before_it_answers(tmp_path, monkeypatch):

@@ -648,6 +648,24 @@ def test_a_blocked_request_is_counted_and_timed(addon, tmp_path):
     assert "url" not in line
 
 
+def test_picture_and_video_time_is_counted_apart_from_web_time(addon, tmp_path):
+    from kosherd import usage
+
+    filt = _shop_filter(addon)
+    filt.usage = usage.Tally("proxy", spool=tmp_path)
+    for body, kind, ms in ((b"<html></html>", "text/html", 0.003),
+                           (b"\x89PNG", "image/png", 0.120),
+                           (b"\x00\x00", "video/mp4", 0.250)):
+        flow = _suggestion_flow("https://example.com/thing", body)
+        flow.response.headers["content-type"] = kind
+        flow.metadata["kosher_filter_s"] = ms
+        filt._tally(flow)
+    filt.usage.flush()
+    [line] = [json.loads(x) for x in (tmp_path / "proxy.usage").read_text().splitlines()]
+    assert sum(line["lat"]) == 3 and line["lat_ms"] == 373
+    assert sum(line["media_lat"]) == 2 and line["media_lat_ms"] == 370
+
+
 def test_a_held_response_counts_what_reached_the_person(addon, tmp_path):
     from kosherd import usage
 

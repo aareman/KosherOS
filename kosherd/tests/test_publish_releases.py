@@ -325,3 +325,23 @@ def test_the_workflow_release_step_is_this_script():
     # the tag: skopeo and cosign are on the job.
     assert "skopeo" in ci and "cosign-installer" in ci
     assert '"skopeo", "copy", "--all"' in script and '"cosign", "sign", "--yes"' in script
+
+
+def test_explicit_major_preserves_earlier_tag_and_advances_the_next_build(repo, registry):
+    path, c = repo
+    publish(path, c["head"], release=False, expected_version="0.6.1")
+    publish(path, c["head"], release=False, override="v1.0.0", expected_version="1.0.0")
+    tags = remote_tags(path)
+    assert tags["v0.6.1"] == tags["v1.0.0"] == c["head"]
+    assert "v1.0.0" in registry.tags
+    later = commit(path, "fix: spelling")
+    assert pr.version_tool.release_version(later, path) == "1.0.1"
+
+
+def test_refuse_to_publish_under_a_different_number_or_failed_major(repo, registry):
+    path, c = repo
+    with pytest.raises(SystemExit, match="Rebuild"):
+        publish(path, c["head"], expected_version="0.6.2", release=False)
+    with pytest.raises(SystemExit, match="successfully built"):
+        publish(path, c["head"], override="1.0.0", image_failed=True, release=False)
+    assert set(remote_tags(path)) == {"v0.6.0"}

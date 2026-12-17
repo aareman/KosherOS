@@ -2,14 +2,27 @@
 # Never clobber release assets. A retry can reuse a checked, signed file.
 set -euo pipefail
 identity="https://github.com/$GITHUB_REPOSITORY/.github/workflows/release-stable.yml@refs/heads/master"
-gh release view "$VERSION_TAG" --json assets,body > release.json
+release_tag=$VERSION_TAG
+if [[ ${INSTALLER_CHANNEL:-stable} == edge ]]; then
+    release_tag="edge-$VERSION_TAG"
+    if ! gh release view "$release_tag" --json assets,body,isPrerelease,isDraft > release.json; then
+        target=$(gh api "repos/$GITHUB_REPOSITORY/commits/$VERSION_TAG" --jq .sha)
+        [[ "$target" =~ ^[0-9a-f]{40}$ ]]
+        gh release create "$release_tag" --target "$target" --prerelease --latest=false --draft \
+            --title "POM OS Edge ${VERSION_TAG#v}" --notes "Testing build for spare computers."
+        gh release view "$release_tag" --json assets,body,isPrerelease,isDraft > release.json
+    fi
+    jq -e '.isPrerelease' release.json >/dev/null
+else
+    gh release view "$release_tag" --json assets,body > release.json
+fi
 mkdir previous
 exists() {
     jq -e --arg name "$1" 'any(.assets[]; .name == $name)' release.json >/dev/null
 }
 for name in SHA256SUMS SHA256SUMS.bundle installer.json; do
     if exists "$name"; then
-        gh release download "$VERSION_TAG" --pattern "$name" --dir previous
+        gh release download "$release_tag" --pattern "$name" --dir previous
         if [[ "$name" == SHA256SUMS.bundle ]]; then
             cp "previous/$name" "$name"
         else
@@ -24,11 +37,29 @@ cosign verify-blob --bundle SHA256SUMS.bundle --certificate-identity "$identity"
     --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
 for name in SHA256SUMS SHA256SUMS.bundle installer.json; do
     if ! exists "$name"; then
-        gh release upload "$VERSION_TAG" "$name"
-        gh release download "$VERSION_TAG" --pattern "$name" --dir previous
+        gh release upload "$release_tag" "$name"
+        gh release download "$release_tag" --pattern "$name" --dir previous
         cmp "previous/$name" "$name"
     fi
 done
+if [[ ${INSTALLER_CHANNEL:-stable} == edge ]]; then
+    if jq -e '.isDraft' release.json >/dev/null; then
+        {
+            echo "This installer follows Edge updates. Use a spare computer and back up your files first."
+            echo
+            echo "### [Download the Edge x86_64 ISO]($(jq -r .url installer.json))"
+            echo
+            echo "Size: $(jq -r .bytes installer.json) bytes"
+            echo
+            echo "SHA-256: $(jq -r .sha256 installer.json)"
+            echo
+            echo "Verify SHA256SUMS and SHA256SUMS.bundle before installation. See https://pom-os.com/install/."
+        } > notes.md
+        gh release edit "$release_tag" --draft=false --prerelease --latest=false --notes-file notes.md
+    fi
+    gh release view "$release_tag" --json isDraft,isPrerelease --jq '.isPrerelease and (.isDraft | not)' | grep -qx true
+    exit 0
+fi
 jq -r '.body // ""' release.json > notes.md
 if ! grep -Fq '<!-- stable-installer -->' notes.md; then
     bytes=$(jq -r .bytes installer.json)

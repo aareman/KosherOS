@@ -1,10 +1,15 @@
-name: Promote to stable
+name: Publish installer or promote to stable
 
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: "Edge publishes a testing ISO. Stable stages or promotes a release."
+        type: choice
+        options: [stable, edge]
+        default: stable
       version:
-        description: "Leave blank to test R2 only. To stage an installer, enter a release tag like v0.4.0."
+        description: "Blank uses the current Edge image or tests storage only on Stable. To pin a build enter v0.33.0."
         required: false
         type: string
 
@@ -20,6 +25,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  INSTALLER_CHANNEL: ${{ inputs.channel }}
   IMAGE: ghcr.io/${{ github.repository_owner }}/kosher-linux
   TESTED_SHA256: ${{ inputs.tested_sha256 }}
   VERSION_TAG: ${{ inputs.version }}
@@ -45,12 +51,13 @@ jobs:
 
   build:
     needs: probe
-    if: inputs.version != ''
+    if: inputs.channel == 'edge' || inputs.version != ''
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: read
     outputs:
+      version: ${{ steps.build.outputs.version }}
       digest: ${{ steps.build.outputs.digest }}
       sha: ${{ steps.build.outputs.sha }}
       artifact: ${{ steps.build.outputs.artifact }}
@@ -65,12 +72,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh release view "$VERSION_TAG" --json isDraft --jq '.isDraft == false' | grep -qx true
           sudo apt-get update
           sudo apt-get install -y podman skopeo xorriso python3-pil
           echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ "$INSTALLER_CHANNEL" == edge ]]; then
+            edge_digest=$(skopeo inspect "docker://$IMAGE:edge" --format '{{.Digest}}')
+            if [[ -z "$VERSION_TAG" ]]; then
+              # A documentation-only tag can be newer than the image itself.
+              label=$(skopeo inspect --no-tags "docker://$IMAGE@$edge_digest" \
+                --format '{{index .Labels "org.opencontainers.image.version"}}')
+              VERSION_TAG="v$label"
+            fi
+          fi
+          [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          case "$INSTALLER_CHANNEL" in
+            stable) gh release view "$VERSION_TAG" --json isDraft --jq '.isDraft == false' | grep -qx true ;;
+            edge)
+              if [[ -n "$TESTED_SHA256" ]]; then
+                echo "::error::A tested checksum is only used for stable promotion."
+                exit 1
+              fi
+              # A signed build tag is enough. Weekly release notes can come later.
+              gh api "repos/$GITHUB_REPOSITORY/commits/$VERSION_TAG" --silent
+              ;;
+            *) exit 1 ;;
+          esac
           digest=$(skopeo inspect "docker://$IMAGE:$VERSION_TAG" --format '{{.Digest}}')
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           # The repository was aareman/KosherOS until December 2026, and an
@@ -78,26 +105,37 @@ jobs:
           cosign verify "$IMAGE@$digest" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity-regexp '^https://github\.com/aareman/(KosherOS|pom-os)/\.github/workflows/ci\.yml@refs/heads/master$' >/dev/null
+          if [[ "$INSTALLER_CHANNEL" == edge ]]; then
+            if [[ "$digest" != "$edge_digest" ]]; then
+              echo "::error::$VERSION_TAG does not match Edge. Wait for its signed version tag and retry."
+              exit 1
+            fi
+          fi
           mkdir -p build media
           if [[ -n "$TESTED_SHA256" ]]; then
             IMAGE_DIGEST="$digest" bash scripts/installer-fetch.sh
           else
             echo "$GH_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
             sudo podman pull "$IMAGE@$digest"
-            sudo podman tag "$IMAGE@$digest" "$IMAGE:stable"
+            sudo podman tag "$IMAGE@$digest" "$IMAGE:$INSTALLER_CHANNEL"
             sudo podman logout ghcr.io
-            version=$(sudo podman inspect --type image "$IMAGE:stable" --format '{{index .Labels "org.opencontainers.image.version"}}')
+            version=$(sudo podman inspect --type image "$IMAGE:$INSTALLER_CHANNEL" --format '{{index .Labels "org.opencontainers.image.version"}}')
             test "$version" = "${VERSION_TAG#v}"
             sudo podman run --rm --privileged --security-opt label=type:unconfined_t \
               -v "$PWD/build:/output" -v "$PWD/os-image/iso-config.toml:/config.toml:ro" \
               -v /var/lib/containers/storage:/var/lib/containers/storage \
               quay.io/centos-bootc/bootc-image-builder:latest \
-              --type anaconda-iso --rootfs ext4 "$IMAGE:stable"
+              --type anaconda-iso --rootfs ext4 "$IMAGE:$INSTALLER_CHANNEL"
             sudo chown -R "$USER:" build/bootiso
             /usr/bin/python3 scripts/brand-iso.py build/bootiso/install.iso --version "${VERSION_TAG#v}"
-            mv build/bootiso/*-x86_64.iso media/
+            if [[ "$INSTALLER_CHANNEL" == edge ]]; then
+              mv build/bootiso/*-x86_64.iso "media/POM-OS-Edge-${VERSION_TAG#v}-x86_64.iso"
+            else
+              mv build/bootiso/*-x86_64.iso media/
+            fi
           fi
           {
+            echo "version=$VERSION_TAG"
             echo "digest=$digest"
             echo "sha=$(sha256sum media/*.iso | cut -d' ' -f1)"
             echo "artifact=installer-$GITHUB_RUN_ATTEMPT"
@@ -119,6 +157,7 @@ jobs:
       packages: write
       id-token: write
     env:
+      VERSION_TAG: ${{ needs.build.outputs.version }}
       IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
       ISO_SHA256: ${{ needs.build.outputs.sha }}
     steps:
@@ -141,8 +180,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/installer-assets.sh
+      - name: Publish the Edge download page
+        if: inputs.channel == 'edge'
+        env: *r2
+        run: python3 scripts/installer_r2.py edge
       - name: Record the download for hardware testing
-        if: inputs.tested_sha256 == ''
+        if: inputs.channel == 'stable' && inputs.tested_sha256 == ''
         run: |
           {
             echo "### Staged for hardware testing. Stable has not changed."
@@ -152,7 +195,7 @@ jobs:
             echo "Verify the signed checksum from the release assets and install on a spare machine before promoting."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Promote only the exact image used for this installer
-        if: inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha
+        if: inputs.channel == 'stable' && inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -163,6 +206,6 @@ jobs:
           skopeo copy --all --preserve-digests "docker://$IMAGE@$IMAGE_DIGEST" "docker://$IMAGE:latest"
           gh release edit "$VERSION_TAG" --latest --prerelease=false --notes-file notes.md
       - name: Advance the public installer pointer last
-        if: inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha
+        if: inputs.channel == 'stable' && inputs.tested_sha256 != '' && inputs.tested_sha256 == needs.build.outputs.sha
         env: *r2
         run: python3 scripts/installer_r2.py latest

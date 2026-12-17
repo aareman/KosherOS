@@ -24,19 +24,29 @@ how the bundle and the database manifest are signed and checked.
 
 ## Versions
 
-Every merge to `master` that passes its tests gets a version, plain
-`0.MINOR.PATCH`, and the git tag is the version. Nothing in the tree
-records it. A `feat` in the commits since the last tag moves the minor
-number; anything else moves the patch; a breaking change moves the minor
-too, which is what a zero major version is for. The major never moves on
-its own. Version 1.0.0 is a decision, made by a person pushing the tag.
+Checks calculates the next version from the highest reachable release tag.
+A fix, documentation change or maintenance commit advances the patch.
+A `feat:` or `feat(scope):` subject advances the minor and resets the patch.
+For example, after `v1.4.2`, a fix gives `v1.4.3` and a feature gives `v1.5.0`.
+When squashing a pull request, keep the prefix in the final commit subject.
 
-CI's image job builds the number into the image, and the release job, last
-of all, pushes the tag, copies the image to the version's tag, signs it and
-creates the GitHub release on it. A number is spent only when its tag
-lands, so a run that fails anywhere before that spends nothing and the
-next merge takes the same number. A merge that changed nothing in the image
-still gets a version and a release, which says so.
+A breaking change (`feat!:`, `fix(scope)!:` or a `BREAKING CHANGE:` footer)
+advances the minor during 0.x. From 1.0 onward, it pauses publication until
+a maintainer explicitly approves the next major. This applies even when
+another commit in the batch adds a feature. Development builds remain available.
+
+To approve a major, open **Actions → Checks → Run workflow** on `master`.
+Enter the next major in **version**, for example `v1.0.0` or `v2.0.0`.
+Leave **landed** off. Only the next major with minor and patch both zero is
+accepted. The workflow builds and signs the image before reserving the tag.
+The previous tag remains in place, even when it points to the same commit.
+This makes a version available on Edge. Stable promotion is separate.
+
+Routine merges need no input. The same calculated number goes into the
+image and the Git tag. If another release takes that number during a build,
+the job stops rather than tagging different bytes with the wrong version.
+A documentation-only merge can receive a Git tag without a new image.
+The weekly release workflow writes the public GitHub notes.
 
 The number reaches the OS, the installer's welcome screen, the ISO's file
 name and the admin app's Updates page. A build made anywhere but CI calls
@@ -55,7 +65,7 @@ called.
 commit's own tag and the version's tag, signed twice with cosign: with the
 POM OS key, which is the signature every machine checks, and keyless,
 which records the build in the public transparency log. `stable` is
-never built by a push. The "Promote to stable" workflow, run by hand with a
+never built by a push. The "Publish installer or promote to stable" workflow, run by hand with a
 version tag, verifies the signature on that version's image came from this
 repository's CI, copies the same image to `:stable` and `:latest` without
 rebuilding, and marks the release as the stable one. What families run is
@@ -150,7 +160,24 @@ second drive is never wiped unseen.
 
 ### Publishing the installer
 
-In Actions, choose **Promote to stable** on `master`. Leave the version
+The **Edge** update channel delivers signed OS images to installed machines.
+Its registry tags can be newer than GitHub's weekly release notes. A signed
+image alone does not create a bootable download.
+
+For a testing ISO, run **Publish installer or promote to stable** on `master`.
+Select **edge** and leave the version and tested checksum empty. The workflow
+reads the version from the Edge image and checks that its version tag points
+to the same digest. To require a specific Edge build, enter its tag instead.
+The workflow verifies the signed digest, builds
+an installer that follows Edge, and checks the upload through R2 and the
+public domain. It publishes a separate GitHub prerelease such as
+`edge-v0.33.0`. Its ISO, checksum and signature are linked from
+`https://downloads.pom-os.com/edge.html` after publication. This leaves the
+weekly release, the stable channel and the stable download page unchanged.
+Keep the versioned Edge objects while prerelease links are live and bypass
+edge caching for `edge.html` and `edge.json`.
+
+For Stable, select **stable** in the same workflow. Leave the version
 blank for a storage test. It uploads 6 MiB of random data under `checks/`,
 checks both R2 and the public URL, tests a range request, then deletes the
 object. That run cannot promote a release. Enter a version tag alone to

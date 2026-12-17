@@ -4,11 +4,11 @@
 A commit's version is not written anywhere; it is worked out from the
 history, the same way by everyone who asks:
 
-    the last `v*` tag reachable from the commit      is where the count starts
+    the highest reachable version tag      is where the count starts
     what landed since it, by conventional subject    says how far to step:
         a `feat` anywhere                            the minor moves, the patch resets
         anything else                                the patch moves
-        a breaking change                            the minor moves, which is what 0.x means
+        a breaking change                            minor on 0.x, explicit major after 1.0
 
 A commit that IS tagged is that version. A commit that is not is the version
 it would be released as — `0.7.0` on master, where the release step tags it
@@ -27,7 +27,7 @@ into the image for os-release, the installer and the daemon to read.
 
 **The major never moves on its own.** 1.0.0 is a decision about the product,
 not the result of arithmetic, and the user asked for it to stay out of the
-machine's hands: a major version is a person pushing the tag `v1.0.0`.
+machine's hands. A maintainer supplies the next major in Checks.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ PATCH, MINOR, MAJOR = "patch", "minor", "major"
 # after the type, or BREAKING CHANGE in the body, is a break.
 FEATURE = re.compile(r"^feat(\([^)]*\))?!?:", re.I)
 BREAKING_TYPE = re.compile(r"^\w+(\([^)]*\))?!:")
-BREAKING_BODY = re.compile(r"\bBREAKING[ -]CHANGE\b")
+BREAKING_BODY = re.compile(r"^BREAKING[ -]CHANGE:", re.MULTILINE)
 
 
 def parse(text: str) -> tuple[int, int, int, int | None]:
@@ -74,21 +74,19 @@ def fmt(major: int, minor: int, patch: int) -> str:
     return f"{major}.{minor}.{patch}"
 
 
-def kind_of(messages: Iterable[str]) -> str:
-    """The step a set of commit messages asks for: minor or patch.
-
-    Never major. A breaking change is a minor step while the product is
-    0.x — which is exactly what a zero major version is for.
-    """
+def kind_of(messages: Iterable[str], *, major: int = 0) -> str:
+    """A breaking change anywhere in a batch takes precedence over a feature."""
+    kind = PATCH
     for message in messages:
         message = (message or "").strip()
         if not message:
             continue
         subject = message.splitlines()[0].strip()
-        if FEATURE.match(subject) or BREAKING_TYPE.match(subject) \
-                or BREAKING_BODY.search(message):
-            return MINOR
-    return PATCH
+        if BREAKING_TYPE.match(subject) or BREAKING_BODY.search(message):
+            return MAJOR if major else MINOR
+        if FEATURE.match(subject):
+            kind = MINOR
+    return kind
 
 
 def next_version(text: str, kind: str = PATCH) -> str:
@@ -100,8 +98,8 @@ def next_version(text: str, kind: str = PATCH) -> str:
         return fmt(major, minor, patch)
     if kind == MAJOR:
         raise ValueError(
-            "a major version is a decision, not an increment — push the tag "
-            "by hand when the product is ready for it")
+            "breaking change requires a major version decision. "
+            f"Run Checks on master with version v{major + 1}.0.0 to approve it.")
     if kind == MINOR:
         return fmt(major, minor + 1, 0)
     if kind != PATCH:
@@ -114,27 +112,28 @@ def _git(*args: str, cwd: Path = ROOT) -> str:
                           capture_output=True, text=True).stdout.strip()
 
 
-def exact_tag(commit: str = "HEAD", cwd: Path = ROOT) -> str | None:
-    """The version tag ON this commit, if it has one."""
+def _highest_tag(scope: str, commit: str, cwd: Path) -> str | None:
+    """Compare numbers, including when the same commit has two release tags."""
     try:
-        return _git("describe", "--tags", "--exact-match", "--match", TAG_GLOB,
-                    commit, cwd=cwd) or None
+        tags = _git("tag", "--list", TAG_GLOB, scope, commit, cwd=cwd)
     except (subprocess.CalledProcessError, OSError):
         return None
+    versions = {}
+    for tag in tags.splitlines():
+        try:
+            major, minor, patch, pre = parse(tag[1:])
+        except ValueError:
+            continue
+        versions[tag] = (major, minor, patch, pre is None, pre or 0)
+    return max(versions, key=versions.get, default=None)
+
+
+def exact_tag(commit: str = "HEAD", cwd: Path = ROOT) -> str | None:
+    return _highest_tag("--points-at", commit, cwd)
 
 
 def last_tag(commit: str = "HEAD", cwd: Path = ROOT) -> str | None:
-    """The nearest version tag reachable from this commit, itself included.
-
-    By the history rather than by date: two tags made in the same second
-    sort arbitrarily, and the answer decides whether a feature already
-    numbered gets counted a second time.
-    """
-    try:
-        return _git("describe", "--tags", "--abbrev=0", "--match", TAG_GLOB,
-                    commit, cwd=cwd) or None
-    except (subprocess.CalledProcessError, OSError):
-        return None
+    return _highest_tag("--merged", commit, cwd)
 
 
 def messages_since(tag: str | None, commit: str = "HEAD", cwd: Path = ROOT) -> list[str]:
@@ -152,22 +151,34 @@ def messages_since(tag: str | None, commit: str = "HEAD", cwd: Path = ROOT) -> l
 
 
 def kind_since(tag: str | None, commit: str = "HEAD", cwd: Path = ROOT) -> str:
-    return kind_of(messages_since(tag, commit, cwd))
+    return kind_of(messages_since(tag, commit, cwd), major=parse(tag[1:])[0] if tag else 0)
 
 
-def release_version(commit: str = "HEAD", cwd: Path = ROOT) -> str:
+def release_version(commit: str = "HEAD", cwd: Path = ROOT, *,
+                    override: str = "", preview: bool = False) -> str:
     """The version this commit is, or would be released as.
 
     Raises when no version tag is reachable at all: the answer would be a
     guess, and a shallow clone (`fetch-depth: 1`) is the usual reason.
     """
-    if tag := exact_tag(commit, cwd):
-        return tag[1:]
     tag = last_tag(commit, cwd)
     if tag is None:
         raise ValueError(f"no version tag is reachable from {commit}; "
                          "fetch the tags (git fetch --tags) and try again")
-    return next_version(tag[1:], kind_since(tag, commit, cwd))
+    current = exact_tag(commit, cwd)
+    if override:
+        requested = override.removeprefix("v")
+        expected = fmt(parse(tag[1:])[0] + 1, 0, 0)
+        if requested != expected:
+            raise ValueError(f"expected the next major v{expected}, got {override!r}")
+        if _git("tag", "--list", "v" + requested, cwd=cwd):
+            raise ValueError(f"v{requested} already exists")
+        return requested
+    if current:
+        return current[1:]
+    kind = kind_since(tag, commit, cwd)
+    # Non-release test builds must remain possible while approval is pending.
+    return next_version(tag[1:], MINOR if preview and kind == MAJOR else kind)
 
 
 def dev_version(commit: str = "HEAD", cwd: Path = ROOT) -> str:
@@ -190,16 +201,16 @@ def dev_version(commit: str = "HEAD", cwd: Path = ROOT) -> str:
         count = _git("rev-list", "--count", commit, cwd=cwd)
         return f"0.0.0-dev.{count}+g{sha}"
     count = _git("rev-list", "--count", f"{tag}..{commit}", cwd=cwd)
-    return f"{release_version(commit, cwd)}-dev.{count}+g{sha}"
+    return f"{release_version(commit, cwd, preview=True)}-dev.{count}+g{sha}"
 
 
 USAGE = """usage: version.py [show|release|kind|tag]
 
   show     the version of this checkout: the tag on it, or the number it
            would be released as marked -dev (default)
-  release  the version this commit is or would be released as; fails when
-           no version tag can be reached
-  kind     the step the changes since the last tag ask for: minor or patch
+  release  print the automatic version, or validate the next major with
+           release v1.0.0; release --preview is only for test builds
+  kind     the step the changes since the last tag ask for: major, minor or patch
   tag      the release version as its tag, v0.7.0"""
 
 
@@ -210,7 +221,13 @@ def main(argv=None) -> int:
         if command == "show":
             print(dev_version(cwd=ROOT))
         elif command == "release":
-            print(release_version(cwd=ROOT))
+            if len(args) > 2:
+                raise ValueError(USAGE)
+            value = args[1] if len(args) > 1 else ""
+            if value == "--preview":
+                print(release_version(cwd=ROOT, preview=True))
+            else:
+                print(release_version(cwd=ROOT, override=value))
         elif command == "kind":
             print(kind_since(last_tag(cwd=ROOT), cwd=ROOT))
         elif command == "tag":

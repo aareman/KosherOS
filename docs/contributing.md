@@ -194,7 +194,8 @@ docs: the readme says how the commit hooks work with worktrees
 The subject does two jobs after the merge. It decides the version: a
 `feat` moves the minor number and anything else moves the patch, and a
 `!` after the type or a `BREAKING CHANGE` line in the body moves the minor
-while the product is at 0.x. The major never moves on its own. And it is
+while the product is at 0.x. From 1.0, breaking changes require
+[explicit major approval](deployment.md#versions) in Checks. The subject is
 what the release notes are generated from, so write it for the person
 running POM OS, not for whoever wrote the code.
 

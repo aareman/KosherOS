@@ -57,7 +57,7 @@ jobs:
         # status` say exactly which build this is and it is never mistaken
         # for a release.
         run: |
-          version="$(python3 scripts/version.py release)-pr.${PR}+g${SHA::7}"
+          version="$(python3 scripts/version.py release --preview)-pr.${PR}+g${SHA::7}"
           echo "this build is $version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           # Layers come from (and go to) the build cache in the registry:
@@ -130,9 +130,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
+            # shellcheck disable=SC2016 # Markdown code spans
             printf 'Image for this pull request: `%s:%s`, version `%s`, built from %s.\n\n' "$IMAGE" "$TAG" "$VERSION" "${SHA::7}"
             printf 'On a POM OS machine, keeping the version it runs now:\n\n'
             printf '    kosherctl system try %s\n\n' "$PR"
+            # shellcheck disable=SC2016 # Markdown code span
             printf 'Restart when the download finishes. `kosherctl system try done` goes back to the kept version. '
             printf 'Every push to this pull request builds the image again; the same command fetches the new one.\n'
           } > body.md

@@ -302,6 +302,43 @@ def test_a_check_only_one_run_reached_stands_as_it_was():
     assert not merged[1]["ok"], "the early death is not forgotten"
 
 
+def test_a_checks_reason_is_read_as_detail_not_as_part_of_its_name():
+    # The suite's FAIL lines say why at the end (lib.sh). The why has to
+    # reach the detail: in the name, the same check fails and passes under
+    # two different names and merge_runs cannot recognize the flake.
+    failed = pr_test.suite_checks(
+        "  FAIL dns-filtered user browses (exit 1, expected 0)\n", "20-enforcement")
+    passed = pr_test.suite_checks("  PASS dns-filtered user browses\n", "20-enforcement")
+    assert failed[0]["name"] == passed[0]["name"] \
+        == "20-enforcement: dns-filtered user browses"
+    assert not failed[0]["ok"] and failed[0]["detail"] == "exit 1, expected 0"
+    assert passed[0]["ok"] and passed[0]["detail"] == ""
+
+
+def test_a_check_contains_failure_also_keeps_its_name():
+    line = "  FAIL the page says whose it is (no 'POM OS' in: 403 and nothing else)\n"
+    (check,) = pr_test.suite_checks(line, "30-apps")
+    assert check["name"] == "30-apps: the page says whose it is"
+    assert not check["ok"] and check["detail"] == "no 'POM OS' in: 403 and nothing else"
+
+
+def test_a_passing_checks_own_parenthetical_stays_in_its_name():
+    line = "  PASS direct-IP browsing gets the proxy's block page (http://208.80.154.224/)\n"
+    (check,) = pr_test.suite_checks(line, "20-enforcement")
+    assert check["ok"] and check["name"].endswith("(http://208.80.154.224/)")
+
+
+def test_a_suite_check_that_failed_once_and_passed_once_is_flaky():
+    # The shape a real run produced: the first machine failed the fetch,
+    # the fresh retry passed it, and the run still said "new failure"
+    # because the two runs' checks could not be matched.
+    first = pr_test.suite_checks(
+        "  FAIL dns-filtered user browses (exit 1, expected 0)\n", "20-enforcement")
+    second = pr_test.suite_checks("  PASS dns-filtered user browses\n", "20-enforcement")
+    merged = pr_test.merge_runs(first, second)
+    assert len(merged) == 1 and merged[0]["ok"] and merged[0]["flaky"]
+
+
 def test_the_verdict_lists_flaky_checks_and_the_report_shows_them(tmp_path):
     stages = [{"name": "suites-1", "status": "passed", "seconds": 1, "note": "", "log": "x",
                "checks": [_c("90-developer: it runs a rootless container", True,

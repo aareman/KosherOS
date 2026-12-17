@@ -1159,11 +1159,30 @@ def run_suite(vm: Machine, st: Stage, suite: str, exports: str) -> list[dict]:
             out.append(line)
         rc = p.wait()
     text = re.sub(r"\x1b\[[0-9;]*m", "", "".join(out))
-    checks = [{"name": f"{suite}: {m.group(2)}", "ok": m.group(1) != "FAIL",
-               "detail": "skipped" if m.group(1) == "SKIP" else ""}
-              for m in re.finditer(r"^\s*(PASS|FAIL|SKIP):?\s+(.*)$", text, re.M)]
+    checks = suite_checks(text, suite)
     if rc != 0 and all(c["ok"] for c in checks):
         checks.append({"name": f"{suite}: run.sh finished", "ok": False, "detail": f"exit {rc}"})
+    return checks
+
+
+# A FAIL line says why at its end, in the suite's own words (lib.sh's
+# check and check_contains). The why is split off here: the same check
+# must bear the same name on every run, or merge_runs cannot tell a
+# check that failed once (a flake) from one that failed twice.
+FAIL_DETAIL = re.compile(r"\s*\((exit \d+, expected \d+|no '.*' in: .*)\)$")
+
+
+def suite_checks(text: str, suite: str) -> list[dict]:
+    """A suite's output as checks: one per PASS/FAIL/SKIP line."""
+    checks = []
+    for m in re.finditer(r"^\s*(PASS|FAIL|SKIP):?\s+(.*)$", text, re.M):
+        kind, name = m.group(1), m.group(2)
+        detail = "skipped" if kind == "SKIP" else ""
+        if kind == "FAIL":
+            why = FAIL_DETAIL.search(name)
+            if why:
+                name, detail = name[:why.start()], why.group(1)
+        checks.append({"name": f"{suite}: {name}", "ok": kind != "FAIL", "detail": detail})
     return checks
 
 

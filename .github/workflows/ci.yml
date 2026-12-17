@@ -495,14 +495,35 @@ jobs:
     if: >-
       github.ref == 'refs/heads/master' && needs.image.result == 'success'
       && needs.release.result == 'success' && needs.changes.outputs.version != ''
+    # Dispatch a standalone run so the releases environment provides its
+    # credentials only to the installer. Keep Pages behind that exact run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     permissions:
-      contents: write
-      packages: write
-      id-token: write
-    uses: ./.github/workflows/release-stable.yml
-    with:
-      channel: edge
-      version: v${{ needs.changes.outputs.version }}
+      actions: write
+    steps:
+      - name: Start the signed version's installer and wait for publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_TAG: v${{ needs.changes.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run_id=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+            "$api/workflows/release-stable.yml/dispatches" -f ref=master \
+            -f 'inputs[channel]=edge' -f "inputs[version]=$VERSION_TAG" --jq .workflow_run_id)
+          [[ "$run_id" =~ ^[1-9][0-9]*$ ]]
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          echo "Edge installer $VERSION_TAG: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          while true; do
+            result=$(gh api "$api/runs/$run_id" --jq '.conclusion // .status')
+            case "$result" in
+              success) exit 0 ;;
+              requested|queued|pending|waiting|in_progress) sleep 30 ;;
+              *) echo "::error::Installer $VERSION_TAG ended with $result. See $url"; exit 1 ;;
+            esac
+          done
 
   docs:
     name: Docs site

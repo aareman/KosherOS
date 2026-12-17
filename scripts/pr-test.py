@@ -779,7 +779,10 @@ def prompt_on_screen(png: Path) -> bool:
     samples = [at(0.5, 0.625), at(0.33, 0.5), at(0.67, 0.5)]
     navy = all(r < 35 and b < 75 and b - r > 25 for r, _g, b in samples)
     plum = all(r < 80 and b < 75 and r - g > 15 and b - g > 8 for r, g, b in samples)
-    title = min(at(0.5, 0.3)) > 200
+    # The protected-change warning wraps, moving the heading up by
+    # nine pixels on the 1280x800 test desktop.
+    title = any(min(im.getpixel((w // 2, y))) > 200
+                for y in range(int(h * .275), int(h * .305) + 1))
     return (navy or plum) and title
 
 
@@ -955,7 +958,7 @@ def stage_desktop(st: Stage, machine: Path, outdir: Path, key: Path, gl: bool,
             st.check("the password typed into it is accepted and the change goes through",
                      done == "0", f"kosherctl exit: {done or 'still waiting'}\n{auth}\n"
                      + sh("cat /tmp/pr-test-prompt.out")[1])
-            st.check("one change asks for the password once", prompts <= 1,
+            st.check("the child session requires unlock and protected confirmation", prompts == 2,
                      f"{prompts} prompts for one `kosherctl set-mode`\n{auth}")
 
             # The apps open in the session and stay open. The account's own

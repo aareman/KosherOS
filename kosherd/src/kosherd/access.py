@@ -1,9 +1,8 @@
 """Who may call what — the daemon's gating decisions, as pure logic.
 
-Every kosherd method passes three gates before it runs: is this a
-first-boot setup call (allowed only until setup completes), does the caller
-need a polkit prompt (only when their admin session is not already open),
-and does the call additionally need the guardian password.
+The dispatcher checks setup status, ordinary administrator privileges,
+Guardian approval and a separate interactive confirmation for sensitive
+changes. An unlocked connection skips only the ordinary privilege check.
 
 That logic used to live inline in the D-Bus dispatcher, where it could only
 be exercised by driving a real bus in a VM. It lives here so the whole
@@ -63,8 +62,7 @@ ACTIONS = {
     "NetworkStatus": ACTION_READ_CONFIG,
     "ListWifi": ACTION_READ_CONFIG,
     "ConnectWifi": ACTION_MANAGE_NETWORK,
-    # Unlock is THE prompt: one polkit check opens a sliding session, after
-    # which the admin works without re-authenticating (see session.py).
+    # Unlock establishes ordinary privileges on the calling connection.
     "Unlock": ACTION_MANAGE_USERS,
     "Lock": ACTION_READ_CONFIG,
     "Status": ACTION_READ_CONFIG,
@@ -450,12 +448,8 @@ def needs_admin_session(method: str) -> bool:
     """Would `method` ask a non-administrator for an administrator's
     password when no session is open?
 
-    polkit keeps an answered prompt per action, so a command that read a
-    setting and then changed one asked twice. A client about to make such
-    calls opens the session first with Unlock, which is the one prompt;
-    kosherd then skips polkit for that uid until the session ends. The gate
-    is the same either way: Unlock takes an administrator's password just
-    as the read and the change do.
+    Unlock covers the ordinary checks on this connection. Protected
+    changes additionally require independent confirmation.
     """
     if method not in ACTIONS or method in SETUP_METHODS:
         return False
@@ -475,6 +469,7 @@ class Requirement:
     polkit_action: str | None = None
     needs_guardian: bool = False
     refusal: str | None = None
+    confirm_change: bool = False
 
     @property
     def allowed(self) -> bool:
@@ -508,4 +503,5 @@ def evaluate(
     needs_guardian = (
         method in GUARDIAN_GATED and guardian_enabled and not guardian_proven
     )
-    return Requirement(polkit_action=polkit_action, needs_guardian=needs_guardian)
+    return Requirement(polkit_action=polkit_action, needs_guardian=needs_guardian,
+                       confirm_change=method in GUARDIAN_GATED or method == "SetGuardianPassword")

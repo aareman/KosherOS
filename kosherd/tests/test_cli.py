@@ -268,3 +268,18 @@ def test_the_command_line_accepts_system_channel_with_a_name(monkeypatch):
     monkeypatch.setattr(cli, "_client", lambda: client)
     assert cli.main(["system", "channel", "edge"]) == 0
     assert client.switched == [("edge", "")]
+
+
+def test_guardian_prompt_refuses_getpass_pipe_fallback(monkeypatch):
+    import warnings
+
+    import pytest
+    from kosherd import cli
+
+    def fallback(prompt):
+        warnings.warn("no terminal", cli.getpass.GetPassWarning)
+        return "from a pipe"
+
+    monkeypatch.setattr(cli.getpass, "getpass", fallback)
+    with pytest.raises(cli.policy_mod.PolicyError, match="interactive terminal"):
+        cli._interactive_password("Approval")

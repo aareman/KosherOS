@@ -94,7 +94,7 @@ about the filter, so this needs no admin.
 
 ## What the parent sees
 
-Signed in as an administrator, the admin app and the system settings never ask for a password; on any other account the admin app asks for an administrator's password once and keeps it for the sitting.
+Administrators can open Admin directly. Other accounts need an administrator’s password to unlock it. Each protected change also requires a separate system confirmation.
 
 Everyone chooses their own password the first time they sign in, and changes it afterwards in
 Settings under Users. A forgotten one is not the end of the account: a parent resets it from the

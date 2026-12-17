@@ -1006,6 +1006,10 @@ class Daemon:
 
     def _on_bus_acquired(self, connection: Gio.DBusConnection, node: Gio.DBusNodeInfo) -> None:
         self.connection = connection
+        connection.signal_subscribe(
+            "org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+            "/org/freedesktop/DBus", None, Gio.DBusSignalFlags.NONE,
+            self._sender_changed, None)
         for iface in node.interfaces:
             connection.register_object(OBJECT_PATH, iface, self._handle_call, None, None)
         log.info("kosherd listening on %s", BUS_NAME)
@@ -1173,7 +1177,16 @@ class Daemon:
 
     # ---- dispatch --------------------------------------------------------
 
+    def _sender_changed(self, _conn, _sender, _path, _iface, _signal, params, _data) -> None:
+        name, _old, new = params.unpack()
+        if name.startswith(":") and not new:
+            self.sessions.disconnect(name)
+
     def _handle_call(self, connection, sender, path, iface, method, params, invocation) -> None:
+        with self.sessions.caller(sender):
+            self._dispatch(connection, sender, method, params, invocation)
+
+    def _dispatch(self, connection, sender, method, params, invocation) -> None:
         # The policy as it was before this call. A method that changes the
         # in-memory policy and then fails (a save refused by the schema, a
         # service that would not restart) must not leave the change behind:
@@ -1201,7 +1214,11 @@ class Daemon:
                 # guardian_password is the trailing string argument.
                 self._take_approval(uid, needed, "" if method in access.GUARDIAN_FIRST
                                     else args[-1], fresh=method in access.FRESH_APPROVAL)
-            elif needed and method in access.GUARDIAN_GATED - access.FRESH_APPROVAL:
+            # No client-supplied GUI/CLI distinction. Even an unlocked client
+            # needs a new system authorization for each protected operation.
+            if requirement.confirm_change:
+                auth.require(connection, sender, auth.CONFIRM_PROTECTED, method)
+            if needed and method in access.GUARDIAN_GATED - access.FRESH_APPROVAL:
                 self.sessions.extend_guardian(uid, needed)
             if method in IN_BACKGROUND:
                 threading.Thread(target=self._answer_in_background, daemon=True,
@@ -1277,8 +1294,6 @@ class Daemon:
         if not password or len(waiting) != 1:
             raise GuardianError(self._approval_wanted(waiting))
         self._approve(uid, waiting[0], password)
-        if not fresh:
-            self.sessions.extend_guardian(uid, needed)
 
     def _approval_wanted(self, waiting: list[int]) -> str:
         if waiting == [SHARED]:

@@ -487,17 +487,21 @@ def test_checks_shares_the_validated_version_and_blocks_a_failed_major():
 def test_edge_installer_is_bound_to_the_signed_build_before_pages():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
     edge = jobs["edge-installer"]
-    assert edge["uses"] == "./.github/workflows/release-stable.yml"
+    assert "uses" not in edge and edge["permissions"] == {"actions": "write"}
     assert set(edge["needs"]) == {"changes", "image", "release"}
     for job in ("image", "release"):
         assert f"needs.{job}.result == 'success'" in edge["if"]
     assert "github.ref == 'refs/heads/master'" in edge["if"]
-    assert edge["with"] == {"channel": "edge", "version": "v${{ needs.changes.outputs.version }}"}
-    assert "secrets" not in edge
+    step, = edge["steps"]
+    assert step["env"]["VERSION_TAG"] == "v${{ needs.changes.outputs.version }}"
+    assert "secrets." not in str(edge)
+    run = step["run"]
+    assert "workflows/release-stable.yml/dispatches" in run
+    assert "-f ref=master" in run and "inputs[channel]=edge" in run
+    assert "inputs[version]=$VERSION_TAG" in run and "tested_sha256" not in run
+    assert ".workflow_run_id" in run and '"$api/runs/$run_id"' in run
     workflow = yaml.safe_load((ROOT / ".github/workflows/release-stable.yml").read_text())
-    inputs = workflow.get("on", workflow.get(True))["workflow_call"]["inputs"]
-    assert set(inputs) == {"channel", "version"}
-    assert all(v["required"] for v in inputs.values())
+    assert set(workflow.get("on", workflow.get(True))) == {"workflow_dispatch"}
     assert "edge-installer" in jobs["docs"]["needs"]
     assert "!inputs.docs_only" in jobs["release"]["if"]
     assert "!inputs.docs_only" in next(step for step in jobs["changes"]["steps"]
@@ -515,3 +519,29 @@ def test_edge_notes_use_the_tag_history_and_are_published_after_verification():
     script = (ROOT / "scripts/installer-assets.sh").read_text()
     assert script.index("cosign verify-blob") < script.index("cat edge-notes.md") < script.index("--draft=false")
     assert "--draft=false --prerelease --latest=false" in script
+
+
+@pytest.mark.parametrize("end,expected", [("success", 0), ("failure", 1), ("cancelled", 1)])
+def test_edge_dispatch_waits_for_its_own_result(tmp_path, end, expected):
+    import os
+    import subprocess
+
+    job = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["edge-installer"]
+    fake = """
+    gh() {
+      echo "$*" >> calls
+      if [[ $* == *dispatches* ]]; then echo 735; return; fi
+      [[ $* == *actions/runs/735* ]] || return 5
+      if [[ ! -f waiting ]]; then touch waiting; echo in_progress; else echo "$END"; fi
+    }
+    sleep() { :; }
+    """
+    env = dict(os.environ, VERSION_TAG="v0.35.0", GITHUB_REPOSITORY="owner/project",
+               GITHUB_SERVER_URL="https://github.com", GITHUB_STEP_SUMMARY="summary", END=end)
+    result = subprocess.run(["bash", "-c", fake + job["steps"][0]["run"]], cwd=tmp_path, env=env)
+    assert result.returncode == expected
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert len(calls) == 3
+    assert "inputs[version]=v0.35.0" in calls[0]
+    assert "inputs[channel]=edge" in calls[0]
+    assert "actions/runs/735" in (tmp_path / "summary").read_text()

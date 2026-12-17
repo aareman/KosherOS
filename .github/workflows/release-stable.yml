@@ -1,16 +1,6 @@
 name: Publish installer or promote to stable
 
 on:
-  # CI supplies the exact signed build. Only the manual entry point has
-  # a tested checksum input, which is required to advance Stable.
-  workflow_call:
-    inputs:
-      channel:
-        required: true
-        type: string
-      version:
-        required: true
-        type: string
   workflow_dispatch:
     inputs:
       channel:

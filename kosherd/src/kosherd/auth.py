@@ -60,7 +60,7 @@ def require(connection: Gio.DBusConnection, sender: str, action_id: str,
         GLib.Variant("((sa{sv})sa{ss}us)", (subject, action_id, details, _ALLOW_USER_INTERACTION, "")),
         GLib.VariantType("((bba{ss}))"),
         Gio.DBusCallFlags.NONE,
-        -1,  # polkit interaction can be slow; no timeout
+        GLib.MAXINT,  # Allow time to read and answer the system prompt.
         None,
     )
     authorized, _challenge, _details = result[0]

@@ -368,13 +368,14 @@ def test_the_registry_is_restarted_after_a_collection(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("color,expected", [("#0b1a33", True), ("#291120", True),
                                              ("#fff8f2", False), ("#000000", False)])
-def test_password_panel_has_a_light_title_and_a_known_background(tmp_path, color, expected):
+@pytest.mark.parametrize("title_y", [28, 30])
+def test_password_panel_has_a_light_title_and_a_known_background(tmp_path, color, expected, title_y):
     from PIL import Image
 
     image = Image.new("RGB", (100, 100), color)
     path = tmp_path / "screen.png"
     image.save(path)
     assert not pr_test.prompt_on_screen(path)
-    image.putpixel((50, 30), (250, 250, 250))
+    image.putpixel((50, title_y), (250, 250, 250))
     image.save(path)
     assert pr_test.prompt_on_screen(path) is expected

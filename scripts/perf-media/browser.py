@@ -218,8 +218,8 @@ def validate(raw, proxy, scenario, placeholder_colors=None):
 
 
 def source_metadata(root):
-    paths = ('mitm/kosher_filter.py', 'mitm/kosher_page.js', 'kosherd/src/kosherd/vision.py',
-             'kosherd/src/kosherd/videocheck.py', 'kosherd/src/kosherd/imageedit.py')
+    paths = ('services/mitm/kosher_filter.py', 'services/mitm/kosher_page.js', 'services/kosherd/src/kosherd/vision.py',
+             'services/kosherd/src/kosherd/videocheck.py', 'services/kosherd/src/kosherd/imageedit.py')
     commit_result = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
                                   capture_output=True, text=True)
     commit = commit_result.stdout.strip() if commit_result.returncode == 0 else None
@@ -278,7 +278,7 @@ for path in Path(sys.argv[1]).glob('*.jpg'):
 print(json.dumps(colors))
 '''
     env=dict(os.environ, PYTHONPATH=os.pathsep.join(
-        [str(root/'kosherd/src')]+[str(path) for path in extra_paths]))
+        [str(root/'services/kosherd/src')]+[str(path) for path in extra_paths]))
     result=subprocess.run(['/usr/bin/python3','-c',code,str(asset_dir)],
                           env=env,capture_output=True,text=True,check=True)
     return json.loads(result.stdout)
@@ -288,7 +288,7 @@ async def trial(browser, origin, args, label, root, scenario, repeat):
     out = args.output / f'{label}-{scenario}-{repeat}'
     out.mkdir(parents=True, exist_ok=False)
     extra_paths = args.candidate_pythonpath if label == 'after' else args.baseline_pythonpath
-    runtime_paths = [str(root/'kosherd/src')]+[str(path) for path in extra_paths]
+    runtime_paths = [str(root/'services/kosherd/src')]+[str(path) for path in extra_paths]
     host_start = host_metadata()
     power_start = power_settings(host_start)
     if args.expected_power_settings is None:

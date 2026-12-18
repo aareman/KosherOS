@@ -154,13 +154,12 @@ jobs:
             pytest pytest-cov jsonschema cryptography fastapi httpx pillow pyyaml
       - name: Unit tests
         run: |
-          (cd kosherd && python3 -m pytest tests/ -q)
-          (cd portal && PYTHONPATH=src:../kosherd/src python3 -m pytest tests/ -q)
+          (cd services/kosherd && python3 -m pytest tests/ -q)
+          (python3 -m pytest projects/portal/tests -q)
       - name: Apps compile
         run: |
           python3 -m compileall -q \
-            kosherd/src admin-app/src store-app/src setup-app/src \
-            myfilter-app/src portal/src mitm
+            apps/*/src services/*/src services/mitm projects/*/src
       - name: shellcheck
         run: git ls-files '*.sh' | grep -v '^legacy/' | xargs shellcheck -e SC1091
 

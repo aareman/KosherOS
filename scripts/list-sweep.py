@@ -63,7 +63,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "kosherd" / "src"))
+sys.path.insert(0, str(ROOT / "services/kosherd" / "src"))
 from kosherd import content, language  # noqa: E402
 
 SHIPPED = ROOT / "os-image" / "files" / "usr" / "share" / "kosher"

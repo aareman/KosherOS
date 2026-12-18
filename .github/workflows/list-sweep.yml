@@ -27,10 +27,10 @@ on:
   pull_request:
     paths:
       - os-image/lists/**
-      - kosherd/src/kosherd/language.py
-      - kosherd/src/kosherd/content.py
-      - kosherd/src/kosherd/textfold.py
-      - kosherd/src/kosherd/siterules.py
+      - services/kosherd/src/kosherd/language.py
+      - services/kosherd/src/kosherd/content.py
+      - services/kosherd/src/kosherd/textfold.py
+      - services/kosherd/src/kosherd/siterules.py
       - scripts/list-sweep.py
       - .github/workflows/list-sweep.yml
 

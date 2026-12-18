@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kosherstore"
+version = "0.1.0"
+description = "POM OS Store — install approved applications"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "AGPL-3.0-or-later"
+dependencies = ["kosherd"]
+
+[project.scripts]
+kosher-store = "kosherstore.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kosherstore"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# So `pytest` works from this directory as it does from `just test`.
+pythonpath = ["src", "..", "../../services/kosherd/src"]

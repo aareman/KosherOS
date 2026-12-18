@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kosheradmin"
+version = "0.1.0"
+description = "POM OS admin app — profiles, apps, updates, guardian"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "AGPL-3.0-or-later"
+dependencies = ["kosherd"]
+
+[project.scripts]
+kosher-admin = "kosheradmin.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kosheradmin"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# So `pytest` works from this directory as it does from `just test`.
+pythonpath = ["src", "..", "../../services/kosherd/src"]

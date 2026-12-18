@@ -71,10 +71,10 @@ RULES = [
     # Things no machine runs.
     (r"^(docs/|overrides/|mkdocs\.yml$|README|LICENSE|CHANGELOG)", NOTHING, "documentation"),
     (r"\.md$", NOTHING, "documentation"),
-    (r"^[^/]+/tests/|^tests/", NOTHING, "unit tests, which CI runs on their own"),
+    (r"^(?:(?:apps|services)/)?[^/]+/tests/|^tests/", NOTHING, "unit tests, which CI runs on their own"),
     (r"^\.github/workflows/(?!vm-test\.yml$)", NOTHING, "another workflow"),
     (r"^scripts/close-linked-issues\.py$", NOTHING, "a GitHub job's script"),
-    (r"^(legacy/|portal/)", NOTHING, "not in the image"),
+    (r"^(legacy/|projects/)", NOTHING, "not in the image"),
     # Power-on to setup: a fresh install.
     (r"^os-image/files/usr/lib/bootupd/", BOOT, "the bootloader"),
     (r"^os-image/files/usr/lib/bootc/", BOOT, "the kernel arguments"),
@@ -85,7 +85,7 @@ RULES = [
     (r"^os-image/files/etc/gdm/", BOOT, "the login screen at first boot"),
     (r"^os-image/files/usr/share/plymouth/|^branding/", BOOT, "the boot splash and menu"),
     (r"^os-image/[^/]*config[^/]*\.toml$", BOOT, "the disk and installer config"),
-    (r"^setup-app/", BOOT, "the setup wizard"),
+    (r"^apps/setup/", BOOT, "the setup wizard"),
     (r"^scripts/(boot-test\.py|rootless-disk\.sh)$", BOOT, "the boot test or the disk it boots"),
     # The harness itself: everything it can run, but not a fresh install.
     (r"^(scripts/(pr-test\.py|pr_test_select\.py|check-no-sudo\.py)|Justfile|devenv\.(nix|lock|yaml)|"
@@ -94,16 +94,16 @@ RULES = [
     (r"^scripts/vm-tests/desktop/", "desktop", "a check on the signed-in desktop"),
     (r"^scripts/vm-tests/(\d\d-[a-z-]+)\.sh$", "suites:own", "a suite"),
     # The filter.
-    (r"^kosherd/src/kosherd/(nft|dns|egress|mitm\w*|categories|lists|media|youtube|"
+    (r"^services/kosherd/src/kosherd/(nft|dns|egress|mitm\w*|categories|lists|media|youtube|"
      r"search\w*|adblock|words)\.py$", "filter", "the filter"),
-    (r"^(mitm/|search-app/|os-image/lists/|os-image/files/etc/kosher/nft/)", "filter", "the filter"),
+    (r"^(services/mitm/|services/search/|os-image/lists/|os-image/files/etc/kosher/nft/)", "filter", "the filter"),
     (r"^scripts/(curated-sites\.json|fetch-categories\.py|build-lists\.py)$", "filter", "the filter's lists"),
     (r"^policy/", "policy", "the policy schema or examples"),
     # The desktop apps.
-    (r"^store-app/", "store", "the Store"),
-    (r"^(look-app|admin-app|myfilter-app|welcome-app)/", "desktop", "a desktop app"),
+    (r"^apps/store/", "store", "the Store"),
+    (r"^apps/(look|admin|myfilter|welcome)/", "desktop", "a desktop app"),
     # The rest of the daemon and the image: everything but a fresh install.
-    (r"^kosherd/", EVERYTHING, "the daemon"),
+    (r"^services/kosherd/", EVERYTHING, "the daemon"),
     (r"^os-image/", EVERYTHING, "the image"),
 ]
 

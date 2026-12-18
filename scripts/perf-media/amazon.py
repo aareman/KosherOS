@@ -191,7 +191,7 @@ async def main(args):
         '--remote-debugging-port=9224','--no-first-run','--no-default-browser-check',
         '--disable-background-networking','--proxy-server=http://127.0.0.1:8088',
         '--proxy-bypass-list=<-loopback>',f'--ignore-certificate-errors-spki-list={pin}','about:blank']
-    paths=[str(args.root/'kosherd/src')]+[str(path) for path in args.extra_pythonpath]
+    paths=[str(args.root/'services/kosherd/src')]+[str(path) for path in args.extra_pythonpath]
     env=dict(os.environ,PYTHONPATH=os.pathsep.join(paths),
         AMAZON_PERF_ROOT=str(args.root),AMAZON_PERF_OUT=str(args.output),AMAZON_PERF_LEVEL=args.level,AMAZON_PERF_ASSET_LIST=str(args.asset_list or ''))
     proxylog=(args.output/'proxy.log').open('w')

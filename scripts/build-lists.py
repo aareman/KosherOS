@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "os-image" / "lists"
 SHIPPED = ROOT / "os-image" / "files" / "usr" / "share" / "kosher"
 
-sys.path.insert(0, str(ROOT / "kosherd" / "src"))
+sys.path.insert(0, str(ROOT / "services/kosherd" / "src"))
 from kosherd import textfold  # noqa: E402
 
 WORDLIST = "wordlist.json"

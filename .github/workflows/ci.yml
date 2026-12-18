@@ -71,12 +71,12 @@ jobs:
             pytest pytest-cov jsonschema cryptography fastapi httpx pillow pyyaml mitmproxy
       - name: Device tests with coverage
         run: |
-          cd kosherd
+          cd services/kosherd
           python3 -m pytest tests/ -q \
             --cov=kosherd --cov-report=term-missing:skip-covered \
             --cov-fail-under=85
       - name: Portal tests
-        run: cd portal && PYTHONPATH=src:../kosherd/src python3 -m pytest tests/ -q
+        run: python3 -m pytest projects/portal/tests -q
 
   compile:
     name: Apps compile
@@ -89,8 +89,7 @@ jobs:
         # here rather than in a VM.
         run: |
           python3 -m compileall -q \
-            kosherd/src admin-app/src store-app/src setup-app/src \
-            myfilter-app/src portal/src mitm
+            apps/*/src services/*/src services/mitm projects/*/src
 
   shell:
     name: Shell scripts
@@ -188,8 +187,8 @@ jobs:
           echo "changes since $since"
           changed="$(git diff --name-only "$since" "$GITHUB_SHA")"
           echo "$changed"
-          if echo "$changed" | grep -E -q \
-               '^(os-image/|(kosherd|admin-app|store-app|setup-app|myfilter-app|welcome-app|look-app)/(src/|pyproject)|search-app/(kosher_search/|pyproject)|mitm/|branding/|policy/|scripts/fetch-categories\.py|scripts/curated-sites\.json|scripts/check-searxng-settings\.py|scripts/version\.py|scripts/installer-assets\.sh|scripts/installer_r2\.py|\.github/workflows/release-stable\.yml)'; then
+          if echo "$changed" | grep -E >/dev/null \
+               '^(os-image/|(services|apps)/[^/]+/(src/|pyproject)|services/mitm/|branding/|policy/|scripts/fetch-categories\.py|scripts/curated-sites\.json|scripts/check-searxng-settings\.py|scripts/version\.py|scripts/installer-assets\.sh|scripts/installer_r2\.py|\.github/workflows/release-stable\.yml)'; then
             echo "image=true" >> "$GITHUB_OUTPUT"
             echo "the image changes: building"
           else

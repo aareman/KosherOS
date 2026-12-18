@@ -36,6 +36,14 @@ ROOT = Path(__file__).resolve().parents[1]
 # Which part of the product a path belongs to, first match winning. The
 # label is what appears in bold at the start of a bullet.
 AREAS = (
+    ("apps/admin/", "Admin"),
+    ("apps/store/", "Store"),
+    ("apps/setup/", "Setup"),
+    ("apps/myfilter/", "My Filter"),
+    ("services/search/", "Search"),
+    ("apps/look/", "Look"),
+    ("apps/welcome/", "Welcome"),
+    # A release can span the directory move.
     ("admin-app/", "Admin"),
     ("store-app/", "Store"),
     ("setup-app/", "Setup"),
@@ -132,7 +140,7 @@ def area(files: list[str]) -> str:
     """The part of the product a commit is mostly about.
 
     Counted across the files it touched, tests set aside: a change with
-    twelve files under admin-app/ and one test elsewhere is an Admin
+    twelve files under apps/admin/ and one test elsewhere is an Admin
     change. First match per file, in the order AREAS lists.
     """
     counts = area_counts(files)
@@ -318,15 +326,16 @@ def notes(version: str, previous: str, sha: str, image: str, built: str,
 # ---- the weekly release -----------------------------------------------------------
 #
 # A release is for reading. It leads with the news: the files under
-# kosherd/src/kosherd/data/news that came in since the last release, the same
+# services/kosherd/src/kosherd/data/news that came in since the last release, the same
 # ones POM OS Admin shows under What's new. Each is a short title and a few
 # sentences. Everything smaller is one short line, folded away; a pull
 # request's "Release note" section words it, or else its commits' subjects.
 # A week with no news file gets no release (publish-releases.py --roundup).
 
 REPO = "aareman/pom-os"
-NEWS_PATH = "kosherd/src/kosherd/data/news/"
-_news_spec = importlib.util.spec_from_file_location("kosher_news", ROOT / "kosherd/src/kosherd/news.py")
+OLD_NEWS_PATH = "kosherd/src/kosherd/data/news/"
+NEWS_PATH = "services/" + OLD_NEWS_PATH
+_news_spec = importlib.util.spec_from_file_location("kosher_news", ROOT / "services/kosherd/src/kosherd/news.py")
 news_tool = importlib.util.module_from_spec(_news_spec)
 sys.modules["kosher_news"] = news_tool
 _news_spec.loader.exec_module(news_tool)
@@ -474,18 +483,22 @@ def news_since(previous: str, sha: str) -> list:
     `released:` came out in an earlier version and is here for Admin only."""
     span = f"{previous}..{sha}" if previous else sha
     try:
-        listed = run("log", "--format=", "--name-only", "--diff-filter=A", span, "--", NEWS_PATH)
+        # Follow renames across the layout change without announcing old news again.
+        listed = run("log", "--find-renames", "--format=", "--name-only", "--diff-filter=A",
+                     span, "--", NEWS_PATH, OLD_NEWS_PATH)
     except subprocess.CalledProcessError:
         return []
     found = []
-    for path in sorted({line for line in listed.splitlines() if line}, reverse=True):
-        name = path.rsplit("/", 1)[1]
+    for name in sorted({line.rsplit("/", 1)[-1] for line in listed.splitlines() if line}, reverse=True):
         if not news_tool.FILE_NAME.match(name):
             continue
         try:
-            item = news_tool.parse(name, run("show", f"{sha}:{path}"))
+            item = news_tool.parse(name, run("show", f"{sha}:{NEWS_PATH}{name}"))
         except subprocess.CalledProcessError:
-            continue  # added, then taken out again
+            try:
+                item = news_tool.parse(name, run("show", f"{sha}:{OLD_NEWS_PATH}{name}"))
+            except subprocess.CalledProcessError:
+                continue  # added, then taken out again
         if not item.released:
             found.append(item)
     return found

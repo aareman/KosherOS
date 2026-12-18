@@ -13,7 +13,7 @@ from browser import capture_screenshot
 
 async def main(args):
     args.output.mkdir(parents=True, exist_ok=True)
-    script = (Path(__file__).resolve().parents[2] / 'mitm/kosher_page.js').read_text()
+    script = (Path(__file__).resolve().parents[2] / 'services/mitm/kosher_page.js').read_text()
     buffer = io.BytesIO()
     Image.new('RGB', (320, 180), (120, 150, 175)).save(buffer, 'PNG')
     image = buffer.getvalue()

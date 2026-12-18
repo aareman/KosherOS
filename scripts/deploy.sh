@@ -18,28 +18,20 @@ vm="${1:-kosher-dev}"
 vmssh=(ssh -F "$repo/build/vm/ssh_config")
 stage=/tmp/kosher-deploy
 
-# Package directory -> import name; what pip installed from each app.
-packages=(
-    "kosherd/src/kosherd kosherd"
-    "admin-app/src/kosheradmin kosheradmin"
-    "store-app/src/kosherstore kosherstore"
-    "setup-app/src/koshersetup koshersetup"
-    "myfilter-app/src/koshermyfilter koshermyfilter"
-    "welcome-app/src/kosherwelcome kosherwelcome"
-    "look-app/src/kosherlook kosherlook"
-    "search-app/kosher_search kosher_search"
-)
+# Mirror only importable packages, using the same layout as the wheels.
+packages=("$repo"/services/{kosherd,search}/src/*/__init__.py "$repo"/apps/*/src/*/__init__.py)
 
 "${vmssh[@]}" "$vm" "rm -rf $stage && mkdir -p $stage/pkg $stage/files"
 for entry in "${packages[@]}"; do
-    read -r dir name <<< "$entry"
-    rsync -a --delete --exclude __pycache__ -e "${vmssh[*]}" "$repo/$dir/" "$vm:$stage/pkg/$name/"
+    dir=${entry%/*}
+    name=${dir##*/}
+    rsync -a --delete --exclude __pycache__ -e "${vmssh[*]}" "$dir/" "$vm:$stage/pkg/$name/"
 done
 rsync -a --exclude __pycache__ -e "${vmssh[*]}" "$repo/os-image/files/" "$vm:$stage/files/"
 rsync -a -e "${vmssh[*]}" "$repo/policy/schema/policy.schema.json" "$vm:$stage/policy.schema.json"
 # What the Containerfile copies from outside os-image/files: the proxy's
 # addons and scripts, and the branding.
-rsync -a --exclude __pycache__ -e "${vmssh[*]}" "$repo/mitm/" "$vm:$stage/mitm/"
+rsync -a --exclude __pycache__ -e "${vmssh[*]}" "$repo/services/mitm/" "$vm:$stage/mitm/"
 rsync -a -e "${vmssh[*]}" "$repo/branding/" "$vm:$stage/branding/"
 
 "${vmssh[@]}" "$vm" bash -s "$stage" <<'EOF'

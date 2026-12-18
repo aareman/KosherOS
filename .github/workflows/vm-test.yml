@@ -63,8 +63,8 @@ jobs:
           fi
           changed="$(git diff --name-only "$BASE" "$HEAD")"
           echo "$changed"
-          if echo "$changed" | grep -E -q \
-               '^(os-image/|kosherd/src/|kosherd/pyproject|admin-app/src/|store-app/src/|setup-app/src/|myfilter-app/src/|welcome-app/src/|look-app/src/|search-app/kosher_search/|mitm/|branding/|policy/|scripts/vm-tests/|scripts/(pr-test|boot-test|check-no-sudo)\.py|scripts/rootless-disk\.sh|scripts/fetch-categories\.py|scripts/curated-sites\.json|scripts/check-searxng-settings\.py|scripts/version\.py|Justfile|devenv\.(nix|lock|yaml)|\.github/workflows/vm-test\.yml)'; then
+          if echo "$changed" | grep -E >/dev/null \
+               '^(os-image/|(services|apps)/[^/]+/(src/|pyproject)|services/mitm/|branding/|policy/|scripts/vm-tests/|scripts/(pr-test|boot-test|check-no-sudo)\.py|scripts/rootless-disk\.sh|scripts/fetch-categories\.py|scripts/curated-sites\.json|scripts/check-searxng-settings\.py|scripts/version\.py|Justfile|devenv\.(nix|lock|yaml)|\.github/workflows/vm-test\.yml)'; then
             echo "vm=true" >> "$GITHUB_OUTPUT"
             echo "this reaches the machine: testing it in a VM"
           else
@@ -111,8 +111,8 @@ jobs:
           since="$(git merge-base origin/master HEAD)"
           # What reaches the image: ci.yml's list (What changed), which an
           # app's tests, copied in but never installed, are not on.
-          if ! git diff --name-only "$since" HEAD | grep -E -q \
-               '^(os-image/|(kosherd|admin-app|store-app|setup-app|myfilter-app|welcome-app|look-app)/(src/|pyproject)|search-app/(kosher_search/|pyproject)|mitm/|branding/|policy/|scripts/fetch-categories\.py|scripts/curated-sites\.json|scripts/check-searxng-settings\.py|scripts/version\.py)'; then
+          if ! git diff --name-only "$since" HEAD | grep -E >/dev/null \
+               '^(os-image/|(services|apps)/[^/]+/(src/|pyproject)|services/mitm/|branding/|policy/|scripts/fetch-categories\.py|scripts/curated-sites\.json|scripts/check-searxng-settings\.py|scripts/version\.py)'; then
             # :edge is master's image only once Checks has built it, some
             # ten minutes after a merge that changes the image; a train in
             # that window once tested new suites against the old image.
@@ -121,11 +121,8 @@ jobs:
             # past. Otherwise this builds, as for a change to the image.
             have="$(skopeo inspect --format '{{index .Labels "org.opencontainers.image.version"}}' "docker://$MASTER_IMAGE:edge")"
             built_at="$(git rev-list -n1 "v$have" 2>/dev/null || true)"
-            last="$(git log -1 --format=%H origin/master -- os-image kosherd/src kosherd/pyproject.toml \
-                      admin-app/src admin-app/pyproject.toml store-app/src store-app/pyproject.toml \
-                      setup-app/src setup-app/pyproject.toml myfilter-app/src myfilter-app/pyproject.toml \
-                      welcome-app/src welcome-app/pyproject.toml look-app/src look-app/pyproject.toml \
-                      search-app/kosher_search search-app/pyproject.toml mitm branding policy \
+            last="$(git log -1 --format=%H origin/master -- os-image ':(glob)services/*/src/**' 'services/*/pyproject.toml' \
+                      ':(glob)apps/*/src/**' 'apps/*/pyproject.toml' services/mitm branding policy \
                       scripts/fetch-categories.py scripts/curated-sites.json \
                       scripts/check-searxng-settings.py scripts/version.py)"
             if [ -n "$built_at" ] && git merge-base --is-ancestor "$last" "$built_at"; then

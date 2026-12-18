@@ -44,7 +44,7 @@ the host.
 git clone git@github.com:aareman/pom-os.git
 cd pom-os
 devenv shell      # or let direnv do it when you cd in
-just test         # the unit suites: about fifteen seconds, no root, no VM
+just test         # unit suites without root or a VM
 ```
 
 Entering the shell installs the git hooks. They check for merge-conflict
@@ -68,16 +68,16 @@ time on first use. `KOSHER_DEV_MODELS=1 devenv shell` brings them in, and
 
 | Path | What lives there |
 |---|---|
-| `kosherd/` | the privileged daemon, the policy engine, the filtering modules, the activity log and the `kosherctl` command line (Python) |
-| `admin-app/` | POM OS Admin, the parent's app (GTK4, libadwaita) |
-| `store-app/` | POM OS Store, open to every account |
-| `myfilter-app/` | My Filter, a read-only view of your own rules |
-| `welcome-app/` | the welcome an account sees at its first sign-in, admin or managed |
-| `look-app/` | Look, where each person picks their desktop |
-| `setup-app/` | the first-boot wizard |
-| `search-app/` | the filtered search front end in front of SearXNG |
-| `mitm/` | the mitmproxy addon that filters pages, pictures and video |
-| `portal/` | the self-hostable portal: signed policy and list updates (FastAPI) |
+| `services/kosherd/` | the privileged daemon, the policy engine, the filtering modules, the activity log and the `kosherctl` command line (Python) |
+| `apps/admin/` | POM OS Admin, the parent's app (GTK4, libadwaita) |
+| `apps/store/` | POM OS Store, open to every account |
+| `apps/myfilter/` | My Filter, a read-only view of your own rules |
+| `apps/welcome/` | the welcome an account sees at its first sign-in, admin or managed |
+| `apps/look/` | Look, where each person picks their desktop |
+| `apps/setup/` | the first-boot wizard |
+| `services/search/` | the filtered search front end in front of SearXNG |
+| `services/mitm/` | the mitmproxy addon that filters pages, pictures and video |
+| `projects/portal/` | the self-hostable portal: signed policy and list updates (FastAPI) |
 | `policy/` | the policy JSON schema and example policies |
 | `os-image/` | the Containerfile and every file the image carries, including the word lists under `os-image/lists/` |
 | `branding/` | the logo and wallpaper artwork, and the script that makes every raster from them |
@@ -95,7 +95,8 @@ projects, and the decisions that matter are pure functions with tests.
 
 ```sh
 just test                       # every unit suite
-just test tests/test_nft.py     # one file; arguments pass through to pytest
+just test-app admin -k language # one group of widget tests
+python3 -m pytest services/kosherd/tests/test_nft.py
 just render                     # render the example policy and check it with nft
 just admin-demo                 # the admin app on a pretend daemon with a sample family
 just store-demo                 # the same for the Store
@@ -202,7 +203,7 @@ running POM OS, not for whoever wrote the code.
 ## News
 
 A change that people using POM OS should hear about gets a short file in
-`kosherd/src/kosherd/data/news`, named `YYYY-MM-DD-what-it-is.md`:
+`services/kosherd/src/kosherd/data/news`, named `YYYY-MM-DD-what-it-is.md`:
 
 ```
 # Sign in to hotel and airport Wi-Fi

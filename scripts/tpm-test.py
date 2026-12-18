@@ -43,7 +43,7 @@ def main():
     try:
         if not vm.wait_ssh():
             raise RuntimeError('Secure Boot VM did not start')
-        source = (root / 'kosherd/src/kosherd/tpmunlock.py').read_text()
+        source = (root / 'services/kosherd/src/kosherd/tpmunlock.py').read_text()
         check('cat > /tmp/tpm-under-test.py', 'Upload current TPM implementation', input=source)
         setup = '''
 import importlib.util,json,subprocess

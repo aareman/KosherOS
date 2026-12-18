@@ -51,8 +51,9 @@ import io
 import json
 import random
 import re
+import runpy
 import sys
-import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -63,14 +64,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "kosherd" / "src"))
+sys.path.insert(0, str(ROOT / "services/kosherd" / "src"))
 from kosherd import content, language  # noqa: E402
 
 SHIPPED = ROOT / "os-image" / "files" / "usr" / "share" / "kosher"
 CURATED_PATH = ROOT / "os-image" / "lists" / "sweep" / "sites.json"
 
 TRANCO_URL = "https://tranco-list.eu/top-1m.csv.zip"
-ADULT_URL = "https://dsi.ut-capitole.fr/blacklists/download/adult.tar.gz"
 
 # What the proxy reads of a page (kosher_filter.MAX_SCORED_BYTES).
 SCORED_BYTES = 200_000
@@ -233,15 +233,10 @@ def download(url: str, what: str) -> bytes | None:
 
 def adult_domains() -> set[str] | None:
     """Every domain in the UT1 adult category, or None if it could not be had."""
-    data = download(ADULT_URL, "the UT1 adult category")
-    if data is None:
-        return None
-    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        name = next((m for m in tar.getnames() if m.endswith("/domains")), None)
-        member = tar.extractfile(name) if name else None
-        if member is None:
-            return None
-        return {line.decode("utf-8", "ignore").strip().lower() for line in member} - {""}
+    # Use the image builder's archive reader and pinned mirror fallback.
+    fetch = runpy.run_path(str(ROOT / "scripts/fetch-categories.py"))["ut1_domains"]
+    with tempfile.TemporaryDirectory() as workdir:
+        return set(filter(None, fetch("adult", Path(workdir)))) or None
 
 
 def popular_pages(count: int, exclude: set[str]) -> list[Page]:

@@ -154,7 +154,7 @@ def check():
     if not executable:
         raise RuntimeError("mitmdump is required for the hostname acceptance check")
     repo = Path(__file__).resolve().parents[3]
-    addon = repo / "mitm/kosher_filter.py"
+    addon = repo / "services/mitm/kosher_filter.py"
     if not addon.exists():
         addon = Path("/usr/share/kosher/mitm/kosher_filter.py")
     with tempfile.TemporaryDirectory(prefix="kosher-webguard-") as folder:
@@ -220,8 +220,8 @@ addons = [f]
 '''
         (directory / "addon.py").write_text(wrapper)
         env = dict(os.environ)
-        if (repo / "kosherd/src").exists():
-            env["PYTHONPATH"] = str(repo / "kosherd/src") + os.pathsep + env.get("PYTHONPATH", "")
+        if (repo / "services/kosherd/src").exists():
+            env["PYTHONPATH"] = str(repo / "services/kosherd/src") + os.pathsep + env.get("PYTHONPATH", "")
         argv = [executable, "--set", "connection_strategy=lazy", "--set", "rawtcp=false",
                 "--set", "upstream_cert=false", "--set", "keep_host_header=true",
                 "--set", "ssl_verify_upstream_trusted_ca=" + str(directory / "cert.pem"),
@@ -293,8 +293,8 @@ addons = [f]
                 # already checked by the proxy. No DNS lookup of this fake
                 # hostname is available to hide a failure to pin its address.
                 from unittest.mock import patch
-                if (repo / "kosherd/src").exists():
-                    sys.path.insert(0, str(repo / "kosherd/src"))
+                if (repo / "services/kosherd/src").exists():
+                    sys.path.insert(0, str(repo / "services/kosherd/src"))
                 from kosherd import webguard
                 with patch.dict(os.environ, {"SSL_CERT_FILE": str(directory / "cert.pem")}):
                     for scheme, origin in (("http", http_origin), ("https", tls_origin)):

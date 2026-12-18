@@ -1,7 +1,7 @@
 name: Weekly release
 
 # Once a week, the newest version gets its GitHub release if there is news:
-# a file under kosherd/src/kosherd/data/news since the last release. The notes
+# a file under services/kosherd/src/kosherd/data/news since the last release. The notes
 # lead with those and fold the small fixes away (scripts/release-notes.py
 # --roundup). A week without news gets no release; run this by hand with
 # `anyway` to make one, for a version to promote to stable.

@@ -195,6 +195,6 @@ in
   '';
 
   enterTest = ''
-    cd kosherd && python3 -m pytest tests/ -q
+    cd services/kosherd && python3 -m pytest tests/ -q
   '';
 }

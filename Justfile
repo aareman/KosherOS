@@ -57,34 +57,32 @@ test *ARGS:
     # A missing pyyaml silently skips the workflow tests, which is how three
     # broken CI files reached GitHub. Say so rather than skip quietly.
     @python3 -c "import yaml" 2>/dev/null || echo "WARNING: pyyaml missing — the workflow tests will skip. Re-enter 'devenv shell'."
-    cd kosherd && python3 -m pytest tests/ -q {{ARGS}}
-    PYTHONPATH=kosherd/src:search-app python3 -m pytest search-app/tests -q {{ARGS}}
-    # The widget suites start their own Xvfb (tests/conftest.py) and point
-    # GTK at it, so nothing appears on the desktop. xvfb-run alone did not
-    # manage that: GTK4 picks Wayland first, and xvfb-run only sets DISPLAY.
-    PYTHONPATH=kosherd/src:admin-app/src python3 -m pytest admin-app/tests -q {{ARGS}}
-    PYTHONPATH=kosherd/src:store-app/src python3 -m pytest store-app/tests -q {{ARGS}}
-    PYTHONPATH=kosherd/src:setup-app/src python3 -m pytest setup-app/tests -q {{ARGS}}
-    PYTHONPATH=kosherd/src:myfilter-app/src python3 -m pytest myfilter-app/tests -q {{ARGS}}
-    PYTHONPATH=kosherd/src:welcome-app/src python3 -m pytest welcome-app/tests -q {{ARGS}}
-    PYTHONPATH=kosherd/src:look-app/src python3 -m pytest look-app/tests -q {{ARGS}}
+    cd services/kosherd && python3 -m pytest tests/ -q {{ARGS}}
+    python3 -m pytest services/search/tests -q {{ARGS}}
+    # Run each suite separately. GTK widget tests use their own Xvfb.
+    for suite in apps/*/tests; do python3 -m pytest "$suite" -q {{ARGS}} || exit 1; done
     python3 scripts/wizard-check.py
-    cd portal && PYTHONPATH=src:../kosherd/src python3 -m pytest tests/ -q {{ARGS}}
+    python3 -m pytest projects/portal/tests -q {{ARGS}}
+
+# Run one app's tests, e.g. just test-app admin -k language
+[group('test')]
+test-app APP *ARGS:
+    python3 -m pytest "apps/{{APP}}/tests" -q {{ARGS}}
 
 # kosherd's suite with a coverage report and the 85% floor CI holds it to.
-# The D-Bus surface is excluded (kosherd/pyproject.toml): it needs a live
+# The D-Bus surface is excluded (services/kosherd/pyproject.toml): it needs a live
 # bus, and the VM suites cover it.
 [group('test')]
 test-cov:
-    cd kosherd && python3 -m pytest tests/ -q \
+    cd services/kosherd && python3 -m pytest tests/ -q \
         --cov=kosherd --cov-report=term-missing:skip-covered \
         --cov-fail-under=85
 
 # Render the example policy and syntax-check the ruleset with the real nft.
 [group('test')]
 render:
-    cd kosherd && PYTHONPATH=src python3 -m kosherd.cli validate ../policy/examples/family.json
-    cd kosherd && PYTHONPATH=src python3 -m kosherd.cli render-nft ../policy/examples/family.json | unshare -rn nft --check -f /dev/stdin
+    cd services/kosherd && PYTHONPATH=src python3 -m kosherd.cli validate ../../policy/examples/family.json
+    cd services/kosherd && PYTHONPATH=src python3 -m kosherd.cli render-nft ../../policy/examples/family.json | unshare -rn nft --check -f /dev/stdin
     @echo "example policy renders to a valid ruleset"
 
 # The commit checks over every file, not only what is staged.
@@ -177,18 +175,18 @@ pr-test TARGET="HEAD" *ARGS:
 # every control acts on the sample data so changes show across screens.
 [group('apps')]
 admin-demo:
-    env PYTHONPATH=kosherd/src:admin-app/src python3 -m kosheradmin.demo
+    env PYTHONPATH=services/kosherd/src:apps/admin/src python3 -m kosheradmin.demo
 
 # The same for the Store: approved apps, two installed, installs that play out.
 [group('apps')]
 store-demo:
-    env PYTHONPATH=kosherd/src:store-app/src python3 -m kosherstore.demo
+    env PYTHONPATH=services/kosherd/src:apps/store/src python3 -m kosherstore.demo
 
 # The self-hosted portal, locally (admin token printed once).
 [group('apps')]
 portal-run:
     @mkdir -p build/portal
-    cd portal && KOSHER_PORTAL_DB=../build/portal/portal.db \
+    cd projects/portal && KOSHER_PORTAL_DB=../../build/portal/portal.db \
         KOSHER_PORTAL_ADMIN_TOKEN="${KOSHER_PORTAL_ADMIN_TOKEN:-dev-admin-token}" \
         PYTHONPATH=src python3 -m uvicorn kosherportal.main:app --reload --port 8000
 
@@ -237,7 +235,7 @@ deploy VM="kosher-dev":
 # locked-down GUI VM (kosher-gui, as root by key — the image has no sudo).
 [group('dev vm')]
 deploy-kosherd VM="kosher-fedora":
-    rsync -a -e "{{vmssh}}" kosherd/src/kosherd/ policy/schema/policy.schema.json \
+    rsync -a -e "{{vmssh}}" services/kosherd/src/kosherd/ policy/schema/policy.schema.json \
         os-image/files/usr/share/polkit-1/actions/org.kosherlinux.policy \
         os-image/files/etc/polkit-1/rules.d/49-kosher-admin.rules \
         {{VM}}:/tmp/kosherd-src/
@@ -255,7 +253,7 @@ deploy-kosherd VM="kosher-fedora":
 # Same push for the admin app (GUI VM), then just relaunch the app in the VM.
 [group('dev vm')]
 deploy-admin VM="kosher-gui":
-    rsync -a -e "{{vmssh}}" admin-app/src/kosheradmin/ {{VM}}:/tmp/kosheradmin-src/
+    rsync -a -e "{{vmssh}}" apps/admin/src/kosheradmin/ {{VM}}:/tmp/kosheradmin-src/
     {{vmssh}} {{VM}} "S=\$([ \$(id -u) = 0 ] || echo sudo); \
         (\$S bootc usr-overlay >/dev/null 2>&1 || true); \
         \$S rsync -a /tmp/kosheradmin-src/ \$(\$S python3 -c 'import kosheradmin,os;print(os.path.dirname(kosheradmin.__file__))')/"
@@ -546,8 +544,8 @@ hooks:
 fetch-models:
     mkdir -p build/models
     curl -fsSL -o build/models/yolox_nano.onnx \
-        "$(PYTHONPATH=kosherd/src python3 -c 'from kosherd import persons; print(persons.MODEL_URL)')"
-    cd build/models && echo "$(PYTHONPATH=../../kosherd/src python3 -c 'from kosherd import persons; print(persons.MODEL_SHA256)')  yolox_nano.onnx" | sha256sum -c -
+        "$(PYTHONPATH=services/kosherd/src python3 -c 'from kosherd import persons; print(persons.MODEL_URL)')"
+    cd build/models && echo "$(PYTHONPATH=../../services/kosherd/src python3 -c 'from kosherd import persons; print(persons.MODEL_SHA256)')  yolox_nano.onnx" | sha256sum -c -
     @echo "person model ready at build/models/yolox_nano.onnx (KOSHER_PERSON_MODEL points here in the dev shell)"
     @echo "the runtime is opt-in: enter the shell with KOSHER_DEV_MODELS=1 devenv shell (compiles onnxruntime once)"
 

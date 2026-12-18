@@ -16,7 +16,7 @@ ROOT = Path(os.environ['MEDIA_PERF_ROOT'])
 OUT = Path(os.environ['MEDIA_PERF_OUT'])
 ASSETS = Path(os.environ['MEDIA_PERF_ASSETS'])
 SCENARIO = os.environ['MEDIA_PERF_SCENARIO']
-spec = importlib.util.spec_from_file_location('measured_filter', ROOT / 'mitm/kosher_filter.py')
+spec = importlib.util.spec_from_file_location('measured_filter', ROOT / 'services/mitm/kosher_filter.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 module.activity_mod.record = lambda *args, **kwargs: None

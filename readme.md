@@ -200,20 +200,13 @@ prompt never appears in the middle of a long build. Once a VM is up, a root shel
 
 | Path | What lives there |
 |---|---|
-| `kosherd/` | the privileged daemon, the policy engine, the activity log and the `kosherctl` CLI (Python) |
-| `admin-app/` | POM OS Admin: the family board, the activity feed, a page per person (GTK4, libadwaita) |
-| `store-app/` | POM OS Store: install approved apps (GTK4, open to every account) |
-| `myfilter-app/` | My Filter: a read-only view of your own account's rules (GTK4, open to every account) |
-| `welcome-app/` | Welcome: what this computer is and where things are, once per account (GTK4) |
-| `look-app/` | Look: choose your own desktop and tune the taskbar (GTK4, open to every account) |
-| `setup-app/` | POM OS Setup: the first-boot wizard (GTK4) |
-| `search-app/` | the filtered search front end in front of SearXNG |
-| `mitm/` | the mitmproxy addon that does the page, picture and video filtering |
-| `portal/` | the self-hostable portal: signed policy sync for enrolled devices (FastAPI) |
+| [apps/](apps/) | Desktop applications shipped with POM OS. Start here for Admin, Look, My Filter, Setup, Store and Welcome. |
+| [services/](services/) | On-device processes, including the privileged daemon, web filter and search service. |
+| [projects/](projects/) | Software deployed separately, including the optional self-hosted portal. |
 | `policy/` | the policy JSON schema and examples, the contract between device, admin app and portal |
 | `os-image/` | the distribution itself: the Containerfile and every file the image carries |
 | `branding/` | logo and wallpaper source art, and the script that makes every raster from them |
-| `scripts/` | list fetching, live checks, the stage-1 VM installer |
+| [scripts/](scripts/) | Developer tools for builds, VM testing, filter data, installers and releases. |
 | `docs/` | [architecture](docs/architecture.md), [content filtering](docs/content-filtering.md), [media filtering](docs/media-filtering.md), [time limits](docs/time-limits.md), [search](docs/search.md), [desktop](docs/desktop.md), [branding](docs/branding.md), [deployment](docs/deployment.md), [licensing](docs/licensing.md), [testing](docs/testing.md), [standalone](docs/standalone.md) |
 | `legacy/` | the retired e2guardian/Ubuntu prototype, kept for reference |
 

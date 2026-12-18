@@ -20,7 +20,7 @@ from mitmproxy import http
 ROOT = Path(os.environ['AMAZON_PERF_ROOT'])
 OUT = Path(os.environ['AMAZON_PERF_OUT'])
 LEVEL = os.environ.get('AMAZON_PERF_LEVEL', 'immodest')
-spec = importlib.util.spec_from_file_location('amazon_measured_filter', ROOT/'mitm/kosher_filter.py')
+spec = importlib.util.spec_from_file_location('amazon_measured_filter', ROOT/'services/mitm/kosher_filter.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 module.activity_mod.record = lambda *args, **kwargs: None

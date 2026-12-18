@@ -64,12 +64,13 @@ Nothing on this page needs sudo. Membership of the `kvm` group is enough.
 ## Unit tests
 
 ```sh
-just test                       # everything, in about fifteen seconds
-just test tests/test_nft.py     # one file; arguments pass through to pytest
+just test                       # all suites
+just test-app admin -k language # one group of widget tests
+python3 -m pytest services/kosherd/tests/test_nft.py
 just test-cov                   # with a coverage report and an 85% floor
 ```
 
-The daemon's suite is the largest and lives in `kosherd/tests/`. Each app
+The daemon's suite is the largest and lives in `services/kosherd/tests/`. Each app
 has its own under its directory, and the search service and the portal
 have theirs. Coverage is measured over code that can run without a system
 bus; the D-Bus surface is excluded and covered by the VM layer instead,

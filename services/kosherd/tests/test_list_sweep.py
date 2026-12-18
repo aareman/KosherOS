@@ -103,3 +103,16 @@ def test_legacy_charsets_are_decoded():
     assert "שלום" in sweep.decode(hebrew.encode("windows-1255"), "text/html")
     assert "שלום" in sweep.decode(hebrew.encode("windows-1255"), "text/html; charset=windows-1255")
     assert "שלום" in sweep.decode("<p>שלום</p>".encode(), "text/html")
+
+
+def test_invalid_category_archive_uses_the_image_builders_mirror(monkeypatch):
+    import io
+
+    def response(url, timeout):
+        if url.endswith(".tar.gz"):
+            return io.BytesIO(b"<html>Temporarily unavailable</html>")
+        assert url.startswith("https://raw.githubusercontent.com/")
+        return io.BytesIO(b"Example.org\n\n")
+
+    monkeypatch.setattr(sweep.urllib.request, "urlopen", response)
+    assert sweep.adult_domains() == {"example.org"}

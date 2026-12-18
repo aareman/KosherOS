@@ -32,6 +32,7 @@ on:
       - services/kosherd/src/kosherd/textfold.py
       - services/kosherd/src/kosherd/siterules.py
       - scripts/list-sweep.py
+      - scripts/fetch-categories.py
       - .github/workflows/list-sweep.yml
 
 permissions:

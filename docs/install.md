@@ -6,9 +6,7 @@ Use a Windows PC or a Mac to prepare an installer USB, then install POM OS on a 
 
     POM OS is pre-alpha. Use a spare computer and back up anything you want to keep. Installation replaces the operating system and erases the selected destination disk. Preparing the USB also erases everything on that USB.
 
-!!! info "Installer availability"
-
-    Only use a release that includes a verified installer link. GitHub's source archives cannot start a computer. If no installer is available, [ask about testing](https://github.com/aareman/pom-os/issues/new). Developers can use the [build instructions](contributing.md#the-loops).
+[Get the installer](#1-get-the-installer){ .md-button .md-button--primary }
 
 ## System requirements
 
@@ -39,19 +37,13 @@ This is an installation guide, not a way to try a live desktop without changing 
 
 ## 1. Get the installer
 
-<!-- stable-download -->
+<!-- installer-downloads -->
 
-For testing, look for **Edge** on the [release history](releases.md). Each Edge installer follows testing updates. Use its matching checksum and signature on that same entry.
-
-Open [POM OS releases](https://github.com/aareman/pom-os/releases) and read the notes for the build you intend to test. If an installer is supplied, download its **x86_64 ISO** and follow any verification instructions supplied with that release. Keep it in Downloads so you can find it easily.
-
-If the release has no ISO, stop here and request one from the project. Do not substitute the standard Fedora installer: it installs Fedora, not POM OS.
+Save the ISO and its two verification files in the same folder. GitHub’s source archives cannot start a computer.
 
 ### Verify the download
 
-For a specific version, look for **Download the x86_64 installer** in the release notes. The link goes to `downloads.pom-os.com`. Check the file size and minimum USB capacity
-listed beside it. Download `SHA256SUMS` and `SHA256SUMS.bundle` from the
-same release's GitHub assets. Keep all three files together.
+Use the checksum file and signature bundle for the exact version you downloaded.
 
 With [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
 installed, run this command in that folder to authenticate the checksum file.

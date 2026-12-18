@@ -521,7 +521,7 @@ def test_edge_notes_use_the_tag_history_and_are_published_after_verification():
     assert "--draft=false --prerelease --latest=false" in script
 
 
-@pytest.mark.parametrize("end,expected", [("success", 0), ("failure", 1), ("cancelled", 1)])
+@pytest.mark.parametrize("end,expected", [("success", 0), ("failure", 1), ("cancelled", 1), ("unavailable", 1)])
 def test_edge_dispatch_waits_for_its_own_result(tmp_path, end, expected):
     import os
     import subprocess
@@ -532,6 +532,7 @@ def test_edge_dispatch_waits_for_its_own_result(tmp_path, end, expected):
       echo "$*" >> calls
       if [[ $* == *dispatches* ]]; then echo 735; return; fi
       [[ $* == *actions/runs/735* ]] || return 5
+      if [[ "$END" == unavailable || ! -f visible ]]; then touch visible; return 1; fi
       if [[ ! -f waiting ]]; then touch waiting; echo in_progress; else echo "$END"; fi
     }
     sleep() { :; }
@@ -541,7 +542,9 @@ def test_edge_dispatch_waits_for_its_own_result(tmp_path, end, expected):
     result = subprocess.run(["bash", "-c", fake + job["steps"][0]["run"]], cwd=tmp_path, env=env)
     assert result.returncode == expected
     calls = (tmp_path / "calls").read_text().splitlines()
-    assert len(calls) == 3
+    assert len(calls) == (8 if end == "unavailable" else 4)
+    assert sum("dispatches" in call for call in calls) == 1
+    assert all("actions/runs/735" in call for call in calls[1:])
     assert "inputs[version]=v0.35.0" in calls[0]
     assert "inputs[channel]=edge" in calls[0]
     assert "actions/runs/735" in (tmp_path / "summary").read_text()

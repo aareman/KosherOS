@@ -605,7 +605,7 @@ def test_the_client_speaks_both_methods():
     assert '"SetLayout", "(is)"' in src
     assert '"GetMyLayout"' in src
     assert '"SetMyLayout", "(s)"' in src
-    xml = (ROOT / "services/kosherd/src/kosherd/daemon.py").read_text()
+    xml = (ROOT / "services/kosherd/src/kosherd/data/org.kosherlinux.Daemon1.xml").read_text()
     assert '<method name="SetLayout">' in xml
     assert '<method name="GetMyLayout">' in xml
     assert '<method name="SetMyLayout">' in xml

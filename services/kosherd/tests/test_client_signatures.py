@@ -90,3 +90,12 @@ def test_each_call_matches_what_the_daemon_declared(line, iface, method, signatu
         f"client.py:{line}: {method} sends {signature}, the daemon takes {expected}"
     assert n == members(signature), \
         f"client.py:{line}: {method} packs {n} values into a {members(signature)}-slot tuple"
+
+
+def test_each_method_has_one_handler_and_access_rule():
+    root = ET.fromstring(daemon.INTROSPECTION_XML)
+    names = [method.attrib["name"] for method in root.iter("method")]
+    handlers = {name.removeprefix("impl_") for name in vars(daemon.Daemon)
+                if name.startswith("impl_")}
+    assert len(names) == len(set(names))
+    assert set(names) == handlers == set(daemon.ACTIONS)

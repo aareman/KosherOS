@@ -5,7 +5,7 @@ These components run on the family computer. The independently hosted
 
 | Task | Starting points |
 |---|---|
-| Follow an Admin change | [Client](kosherd/src/kosherd/client.py) → [authorization](kosherd/src/kosherd/access.py) → [daemon](kosherd/src/kosherd/daemon.py) |
+| Follow an Admin change | [Client](kosherd/src/kosherd/client.py) → [D-Bus contract](kosherd/src/kosherd/data/org.kosherlinux.Daemon1.xml) → [authorization](kosherd/src/kosherd/access.py) → [daemon](kosherd/src/kosherd/daemon.py) |
 | Change a stored setting | [Policy model](kosherd/src/kosherd/policy.py), [schema](../policy/schema/policy.schema.json), [apply the policy](kosherd/src/kosherd/apply.py) |
 | Trace a browser request | [Proxy addon](mitm/kosher_filter.py), [page rules](kosherd/src/kosherd/pagescan.py), [image checks](kosherd/src/kosherd/vision.py) |
 | Follow an AI reply | [AI proxy](kosherd/src/kosherd/ai_proxy.py), [stream handlers](kosherd/src/kosherd/ai_api.py), [structured data](kosherd/src/kosherd/ai_json.py) |

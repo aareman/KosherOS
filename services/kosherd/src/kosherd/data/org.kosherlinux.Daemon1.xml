@@ -1,0 +1,596 @@
+<node>
+  <interface name="org.kosherlinux.Daemon1.Profiles">
+    <method name="GetPolicy">
+      <arg direction="out" type="s" name="policy_json"/>
+    </method>
+    <method name="SetFilterMode">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="mode"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetWhitelist">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="as" name="domains"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="ListWhitelistBundles">
+      <arg direction="out" type="s" name="bundles_json"/>
+    </method>
+    <method name="SetWhitelistBundles">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="as" name="bundles"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetBlockedCategories">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="as" name="categories"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="GetListEdits">
+      <arg direction="in" type="s" name="list_name"/>
+      <arg direction="out" type="s" name="edits_json"/>
+    </method>
+    <method name="EditList">
+      <arg direction="in" type="s" name="list_name"/>
+      <arg direction="in" type="s" name="add_json"/>
+      <arg direction="in" type="as" name="remove"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="FilterStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="GetMySettings">
+      <arg direction="out" type="s" name="settings_json"/>
+    </method>
+    <method name="ListRequests">
+      <arg direction="out" type="s" name="requests_json"/>
+    </method>
+    <method name="ApproveRequest">
+      <arg direction="in" type="s" name="request_id"/>
+      <arg direction="in" type="b" name="whole_site"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="DismissRequest">
+      <arg direction="in" type="s" name="request_id"/>
+    </method>
+    <method name="AllowUrl">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="url"/>
+      <arg direction="in" type="b" name="whole_site"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="BypassUrl">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="url"/>
+      <arg direction="in" type="b" name="whole_site"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="GrantUrl">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="url"/>
+      <arg direction="in" type="s" name="level"/>
+      <arg direction="in" type="s" name="scope"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="ListActivity">
+      <arg direction="in" type="i" name="since"/>
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="out" type="s" name="events_json"/>
+    </method>
+    <method name="ActivitySummary">
+      <arg direction="out" type="s" name="summary_json"/>
+    </method>
+    <method name="Usage">
+      <arg direction="out" type="s" name="usage_json"/>
+    </method>
+    <method name="SetMediaLevel">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="level"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetFilterAI">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetLanguageFilter">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="setting"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetYouTube">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="settings_json"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetCalm">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="settings_json"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SearchYouTubeChannels">
+      <arg direction="in" type="s" name="query"/>
+      <arg direction="out" type="s" name="results_json"/>
+    </method>
+    <method name="SetUserAdmin">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="admin"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetLayout">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="layout"/>
+    </method>
+    <method name="SetCoverStyle">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="style"/>
+    </method>
+    <method name="SetAdBlock">
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetAdBlockAllowed">
+      <arg direction="in" type="as" name="hosts"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="GetMyLayout">
+      <arg direction="out" type="s" name="layout"/>
+    </method>
+    <method name="SetMyLayout">
+      <arg direction="in" type="s" name="layout"/>
+    </method>
+    <method name="GetMyCompositor">
+      <arg direction="out" type="s" name="compositor"/>
+    </method>
+    <method name="SetMyCompositor">
+      <arg direction="in" type="s" name="compositor"/>
+    </method>
+    <method name="SetMyKeyboard">
+      <arg direction="in" type="a{ss}" name="files"/>
+    </method>
+    <method name="SetMyAppKeys">
+      <arg direction="in" type="as" name="bindings"/>
+    </method>
+    <method name="SetKeydEnabled">
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetTimeLimits">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="settings_json"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="GetTimeUsage">
+      <arg direction="out" type="s" name="usage_json"/>
+    </method>
+    <method name="SetDeveloperTools">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetSshIn">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetTestVms">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetBuildSources">
+      <arg direction="in" type="as" name="hosts"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetBootMenuPassword">
+      <arg direction="in" type="s" name="password"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="BootMenuProtected">
+      <arg direction="out" type="b" name="protected"/>
+    </method>
+    <method name="SetNetworkAccess">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="video_calls"/>
+      <arg direction="in" type="s" name="extra_ports_json"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetLanHosts">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="as" name="hosts"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetSsh">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="anywhere"/>
+      <arg direction="in" type="s" name="hosts_json"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="ApplyProfile">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="profile"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="ListProfiles">
+      <arg direction="out" type="s" name="profiles_json"/>
+    </method>
+    <method name="SaveProfile">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="label"/>
+      <arg direction="in" type="s" name="description"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+      <arg direction="out" type="s" name="key"/>
+    </method>
+    <method name="DeleteProfile">
+      <arg direction="in" type="s" name="key"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="ListCategories">
+      <arg direction="out" type="s" name="categories_json"/>
+    </method>
+    <method name="SetUrlRules">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="rules_json"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="CreateUser">
+      <arg direction="in" type="s" name="username"/>
+      <arg direction="in" type="s" name="full_name"/>
+      <arg direction="in" type="s" name="mode"/>
+      <arg direction="out" type="i" name="uid"/>
+    </method>
+    <method name="SetGuestConfig">
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="mode"/>
+      <arg direction="in" type="as" name="whitelist"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="AdoptUser">
+      <arg direction="in" type="s" name="username"/>
+      <arg direction="in" type="s" name="mode"/>
+      <arg direction="out" type="i" name="uid"/>
+    </method>
+    <method name="RemoveUser">
+      <arg direction="in" type="i" name="uid"/>
+    </method>
+    <method name="ResetPassword">
+      <arg direction="in" type="i" name="uid"/>
+    </method>
+    <signal name="PolicyChanged">
+      <arg type="i" name="revision"/>
+    </signal>
+    <signal name="TimeWarning">
+      <arg type="i" name="uid"/>
+      <arg type="i" name="minutes_left"/>
+      <arg type="s" name="reason"/>
+    </signal>
+  </interface>
+  <interface name="org.kosherlinux.Daemon1.Apps">
+    <method name="ListCatalog">
+      <arg direction="out" type="s" name="catalog_json"/>
+    </method>
+    <method name="ListStoreApps">
+      <arg direction="out" type="s" name="store_json"/>
+    </method>
+    <method name="SetUserAppAccess">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="access"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetUserBlockedAppKinds">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="as" name="kinds"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetUserBlockedApps">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="as" name="refs"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetUserAppApproval">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="ref"/>
+      <arg direction="in" type="b" name="approved"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetSyncthingLan">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SetSyncthingEnabled">
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="ListInstalled">
+      <arg direction="out" type="as" name="refs"/>
+    </method>
+    <method name="ListInstalledDetails">
+      <arg direction="out" type="s" name="details_json"/>
+    </method>
+    <method name="ListMyInstalledDetails">
+      <arg direction="out" type="s" name="details_json"/>
+    </method>
+    <method name="SetUserApps">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="as" name="refs"/>
+    </method>
+    <method name="InstallApp">
+      <arg direction="in" type="s" name="ref"/>
+    </method>
+    <method name="InstallAppFor">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="s" name="ref"/>
+    </method>
+    <method name="RemoveApp">
+      <arg direction="in" type="s" name="ref"/>
+    </method>
+    <method name="SetUserCanInstall">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="b" name="can_install"/>
+    </method>
+    <method name="SearchApps">
+      <arg direction="in" type="s" name="query"/>
+      <arg direction="out" type="s" name="results_json"/>
+    </method>
+    <method name="ApproveApp">
+      <arg direction="in" type="s" name="ref"/>
+      <arg direction="in" type="s" name="name"/>
+      <arg direction="in" type="s" name="summary"/>
+    </method>
+    <method name="UnapproveApp">
+      <arg direction="in" type="s" name="ref"/>
+    </method>
+    <method name="ListAppUpdates">
+      <arg direction="out" type="s" name="updates_json"/>
+    </method>
+    <method name="CheckAppUpdates">
+      <arg direction="out" type="s" name="updates_json"/>
+    </method>
+    <method name="UpdateApp">
+      <arg direction="in" type="s" name="ref"/>
+    </method>
+    <method name="UpdateAllApps">
+      <arg direction="out" type="i" name="queued"/>
+    </method>
+    <method name="ListUnusedApps">
+      <arg direction="out" type="s" name="leftovers_json"/>
+    </method>
+    <method name="RemoveUnusedApps">
+      <arg direction="out" type="s" name="summary_json"/>
+    </method>
+    <signal name="AppProgress">
+      <arg type="s" name="ref"/>
+      <arg type="i" name="percent"/>
+      <arg type="s" name="status"/>
+    </signal>
+    <signal name="AppFinished">
+      <arg type="s" name="ref"/>
+      <arg type="b" name="ok"/>
+      <arg type="s" name="error"/>
+    </signal>
+  </interface>
+  <interface name="org.kosherlinux.Daemon1.System">
+    <method name="DiskUnlockStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="EnrollDiskTpm">
+      <arg direction="in" type="s" name="disk_password"/>
+    </method>
+    <method name="CheckUpdate">
+      <arg direction="out" type="s" name="status"/>
+    </method>
+    <method name="FilterLog">
+      <arg direction="in" type="i" name="lines"/>
+      <arg direction="out" type="s" name="text"/>
+    </method>
+    <method name="ApplyUpdate"/>
+    <method name="ListChannels">
+      <arg direction="out" type="s" name="channels_json"/>
+    </method>
+    <method name="SetChannel">
+      <arg direction="in" type="s" name="channel"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="DeploymentStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="SystemHealth">
+      <arg direction="out" type="s" name="health_json"/>
+    </method>
+    <method name="StartTestVm">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="q" name="ssh_port"/>
+      <arg direction="in" type="aq" name="host_ports"/>
+      <arg direction="out" type="h" name="network"/>
+      <arg direction="out" type="s" name="session_json"/>
+    </method>
+    <method name="StopTestVm">
+      <arg direction="in" type="s" name="session_id"/>
+    </method>
+    <method name="TestVmStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="Rollback">
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="TryImage">
+      <arg direction="in" type="s" name="what"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="ReturnToKept"/>
+    <method name="Reboot"/>
+    <method name="SetAutoUpdates">
+      <arg direction="in" type="s" name="schedule"/>
+      <arg direction="in" type="b" name="notify"/>
+    </method>
+    <method name="AutoUpdateStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="RunAutoUpdate">
+      <arg direction="in" type="b" name="now"/>
+      <arg direction="out" type="s" name="result_json"/>
+    </method>
+    <method name="SetAutoAppUpdates">
+      <arg direction="in" type="s" name="schedule"/>
+      <arg direction="in" type="s" name="mode"/>
+    </method>
+    <method name="AutoAppUpdateStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="RunAutoAppUpdate">
+      <arg direction="in" type="b" name="now"/>
+      <arg direction="out" type="s" name="result_json"/>
+    </method>
+    <method name="PendingAppUpdates">
+      <arg direction="out" type="s" name="pending_json"/>
+    </method>
+    <method name="PendingUpdate">
+      <arg direction="out" type="s" name="pending_json"/>
+    </method>
+    <signal name="UpdateReady">
+      <arg type="s" name="version"/>
+      <arg type="s" name="digest"/>
+      <arg type="b" name="announce"/>
+    </signal>
+    <signal name="UpdateProgress">
+      <arg type="i" name="percent"/>
+      <arg type="s" name="status"/>
+    </signal>
+    <signal name="UpdateFinished">
+      <arg type="b" name="ok"/>
+      <arg type="s" name="error"/>
+    </signal>
+  </interface>
+  <interface name="org.kosherlinux.Daemon1.Network">
+    <method name="WifiSignIn">
+      <arg direction="out" type="s" name="url"/>
+    </method>
+    <signal name="WifiSignInChanged">
+      <arg type="s" name="url"/>
+    </signal>
+    <method name="SetCaptiveMode">
+      <arg direction="in" type="i" name="uid"/>
+      <arg direction="in" type="i" name="minutes"/>
+    </method>
+    <method name="TailscaleStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="TailscaleSignIn">
+      <arg direction="in" type="s" name="guardian_password"/>
+      <arg direction="out" type="s" name="login_url"/>
+    </method>
+    <method name="TailscaleSignOut"/>
+    <method name="SetTailscaleEnabled">
+      <arg direction="in" type="b" name="enabled"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+  </interface>
+  <interface name="org.kosherlinux.Daemon1.Portal">
+    <method name="Enrol">
+      <arg direction="in" type="s" name="portal_url"/>
+      <arg direction="in" type="s" name="code"/>
+      <arg direction="in" type="s" name="guardian_password"/>
+      <arg direction="out" type="s" name="device_id"/>
+    </method>
+    <method name="Unenrol">
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+    <method name="SyncNow">
+      <arg direction="out" type="b" name="updated"/>
+    </method>
+    <method name="PortalStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+  </interface>
+  <interface name="org.kosherlinux.Daemon1.Setup">
+    <method name="IsComplete">
+      <arg direction="out" type="b" name="complete"/>
+    </method>
+    <method name="AdminExists">
+      <arg direction="out" type="b" name="exists"/>
+      <arg direction="out" type="s" name="username"/>
+    </method>
+    <method name="ExistingAccounts">
+      <arg direction="out" type="as" name="usernames"/>
+    </method>
+    <method name="CreateFirstAdmin">
+      <arg direction="in" type="s" name="username"/>
+      <arg direction="in" type="s" name="full_name"/>
+      <arg direction="in" type="s" name="password"/>
+      <arg direction="out" type="i" name="uid"/>
+    </method>
+    <method name="FinishSetupWithGuardianAccount">
+      <arg direction="in" type="s" name="username"/>
+      <arg direction="in" type="s" name="full_name"/>
+      <arg direction="in" type="s" name="password"/>
+      <arg direction="in" type="b" name="two_way"/>
+      <arg direction="in" type="s" name="grub_password"/>
+    </method>
+    <method name="FinishSetup">
+      <arg direction="in" type="s" name="guardian_password"/>
+      <arg direction="in" type="s" name="grub_password"/>
+    </method>
+    <method name="SetupDiskTpm">
+      <arg direction="in" type="s" name="disk_password"/>
+      <arg direction="in" type="b" name="enabled"/>
+    </method>
+    <method name="DiskSecurity">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="PrepareDiskRecovery">
+      <arg direction="in" type="s" name="disk_password"/>
+      <arg direction="out" type="s" name="recovery_key"/>
+    </method>
+    <method name="ConfirmDiskRecovery">
+      <arg direction="in" type="s" name="recovery_key"/>
+    </method>
+    <method name="NetworkStatus">
+      <arg direction="out" type="s" name="status_json"/>
+    </method>
+    <method name="ListWifi">
+      <arg direction="out" type="s" name="networks_json"/>
+    </method>
+    <method name="ConnectWifi">
+      <arg direction="in" type="s" name="ssid"/>
+      <arg direction="in" type="s" name="password"/>
+    </method>
+  </interface>
+  <interface name="org.kosherlinux.Daemon1.Session">
+    <method name="Unlock"/>
+    <method name="Lock"/>
+    <method name="Status">
+      <arg direction="out" type="b" name="unlocked"/>
+      <arg direction="out" type="i" name="seconds_remaining"/>
+      <arg direction="out" type="b" name="guardian_satisfied"/>
+    </method>
+    <method name="VerifyGuardian">
+      <arg direction="in" type="s" name="password"/>
+    </method>
+    <method name="VerifyGuardianAccount">
+      <arg direction="in" type="i" name="approver"/>
+      <arg direction="in" type="s" name="password"/>
+    </method>
+    <method name="GuardianNeeded">
+      <arg direction="out" type="s" name="needed_json"/>
+    </method>
+  </interface>
+  <interface name="org.kosherlinux.Daemon1.Guardian">
+    <method name="IsEnabled">
+      <arg direction="out" type="b" name="enabled"/>
+    </method>
+    <method name="SetGuardianPassword">
+      <arg direction="in" type="s" name="old_password"/>
+      <arg direction="in" type="s" name="new_password"/>
+    </method>
+    <method name="SetGuardianAccounts">
+      <arg direction="in" type="i" name="guarded"/>
+      <arg direction="in" type="i" name="guardian"/>
+      <arg direction="in" type="b" name="two_way"/>
+      <arg direction="in" type="s" name="passwords_json"/>
+    </method>
+    <method name="DisableGuardian">
+      <arg direction="in" type="s" name="guardian_password"/>
+    </method>
+  </interface>
+</node>

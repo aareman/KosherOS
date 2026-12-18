@@ -96,6 +96,7 @@
   color: var(--ink-soft);
 }
 .ko-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 0; }
+.ko-hero__warning { display: inline-block; }
 .ko-hero__note {
   display: flex;
   align-items: center;

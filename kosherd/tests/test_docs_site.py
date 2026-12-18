@@ -360,3 +360,33 @@ def test_docs_load_every_public_page_and_skip_drafts(monkeypatch):
 
     monkeypatch.setattr(bd.subprocess, "run", run)
     assert [r["tagName"] for r in bd.releases_from_github()] == ["edge-v1.2.3", "v1.2.2"]
+
+
+def test_edge_installer_requires_its_exact_version_channel_and_hash(monkeypatch):
+    from types import SimpleNamespace
+
+    spec = importlib.util.spec_from_file_location("site_installer", ROOT / "scripts/site_installer.py")
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    sha = "a" * 64
+    url = f"{hook.PUBLIC}/edge/v1.2.3/{sha}/POM-OS-Edge-1.2.3-x86_64.iso"
+    info = dict(version="v1.2.3", sha256=sha, url=url, bytes=5370544128)
+    assert hook.installer(info) is None
+    for wrong in (url.replace("1.2.3-x", "1.2.4-x"), url.replace(sha, "b" * 64),
+                  url.replace("/edge/", "/releases/"), url.replace(hook.PUBLIC, "https://example.org")):
+        assert hook.installer(info | {"url": wrong}, edge=True) is None
+    edge = hook.installer(info, edge=True)
+    stable_url = f"{hook.PUBLIC}/releases/v1.2.3/{sha}/POM-OS-1.2.3-x86_64.iso"
+    stable = hook.installer(info | {"url": stable_url})
+    page = SimpleNamespace(file=SimpleNamespace(src_uri="install.md"))
+    source = (ROOT / "docs/install.md").read_text()
+    for available in (None, stable):
+        monkeypatch.setattr(hook, "published", lambda edge=False: available if not edge else hook.installer(info, edge=True))
+        config = hook.on_config(SimpleNamespace(extra={}))
+        assert config.extra == {"installer": available, "edge_installer": edge}
+        rendered = hook.on_page_markdown(source, page, config)
+        assert "Download Edge v1.2.3 ISO" in rendered and url in rendered
+        assert "5.37 GB" in rendered and "No stable ISO" not in rendered
+        assert "/download/edge-v1.2.3/SHA256SUMS.bundle" in rendered
+        if available:
+            assert rendered.index(stable_url) < rendered.index(url)

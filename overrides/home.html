@@ -24,7 +24,7 @@
 <script>document.documentElement.classList.add("ko-js")</script>
 <main class="ko" id="home-content">
 
-  {% set iso = config.extra.installer %}
+  {% set iso = config.extra.installer or config.extra.edge_installer %}
   <header class="ko-hero">
     <div class="ko-hero__art">
       <a class="ko-zoom" href="{{ 'images/desktop.jpg' | url }}" data-dark="{{ 'images/desktop-dark.jpg' | url }}" title="Open full-size image"><img src="{{ 'images/desktop.jpg' | url }}" width="1600" height="1000"
@@ -41,7 +41,7 @@
       </p>
       <p class="ko-hero__actions ko-rise" style="--d:.52s">
         {% if iso %}
-        <a class="ko-btn ko-btn--solid" href="{{ iso.url }}">Download {{ iso.version }} ISO</a>
+        <a class="ko-btn ko-btn--solid" href="{{ iso.url }}">Download {{ iso.channel }} ISO</a>
         <a class="ko-btn" href="{{ 'install/' | url }}">Verify and install</a>
         {% else %}
         <a class="ko-btn ko-btn--solid" href="{{ 'overview/' | url }}">Read the docs</a>
@@ -50,7 +50,7 @@
       </p>
       <p class="ko-hero__note ko-rise" style="--d:.6s">
         <span class="ko-dot" aria-hidden="true"></span>
-        Early testing &middot; Use a spare computer.
+        <span>{% if iso %}{{ iso.version }} &middot; {{ iso.gb }} GB &middot; x86_64. {% endif %}<span class="ko-hero__warning">Early testing &middot; Use a spare computer.</span></span>
       </p>
     </div>
   </header>
@@ -250,12 +250,13 @@
         <p>Prepare an installer USB using Windows or macOS, then install on a separate
           Intel or AMD PC. Our guide explains the hardware requirements and each step.</p>
         {% if iso %}
-        <a class="ko-btn ko-btn--solid" href="{{ iso.url }}">Download {{ iso.version }} · x86_64 ISO</a>
+        {% if iso.channel == "Edge" %}<p>Edge receives early updates for testing.</p>{% endif %}
+        <a class="ko-btn ko-btn--solid" href="{{ iso.url }}">Download {{ iso.channel }} {{ iso.version }} ISO</a>
         <p>{{ iso.size }} bytes · SHA-256<br> <code style="overflow-wrap:anywhere">{{ iso.sha }}</code></p>
         <p><a href="{{ iso.assets }}/SHA256SUMS">Checksum file</a> ·
            <a href="{{ iso.assets }}/SHA256SUMS.bundle">Signature bundle</a></p>
         {% else %}
-        <p>Waiting for a verified stable installer. <a href="https://github.com/aareman/pom-os/releases">Check releases</a></p>
+        <p>Looking for an installer? <a href="https://github.com/aareman/pom-os/releases">Check releases</a></p>
         {% endif %}
         <a class="ko-btn" href="{{ 'install/' | url }}">Read the USB setup guide</a>
       </div>
